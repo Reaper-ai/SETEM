@@ -99,7 +99,7 @@ agent/            → this folder (memory, updates, docs)
 | 2 | small_world.py | ✅ Done | a0b3f5a |
 | 3a | hebbian_std.py | ✅ Done | 48b88f0 |
 | 3b | engram_hopfield.py | ✅ Done | 1deb818 |
-| 4 | tem_core.py | ✅ Done | (this turn) |
-| 5 | baselines.py | ⏳ Pending | — |
+| 4 | tem_core.py | ✅ Done | 46e98c0 |
+| 5 | baselines.py | ✅ Done | (this turn) |
 | utils | tracking.py | ✅ Done | 3fb23b9 |
 | utils | metrics.py | ✅ Done | 3fb23b9 |
