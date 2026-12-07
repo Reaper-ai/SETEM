@@ -30,3 +30,9 @@ All notable changes to the project.
 - `experiments/step3_explore_engrams.py` — binding, interference, decay sweep
 - Config: exp3a_hebbian.yaml
 - Verified: single binding cos=1.000; 10 pairs avg=0.756; γ=0.99 retention=0.667
+
+### Stage 3b Complete — 2026-12-08
+- `src/memory/engram_hopfield.py` — k-WTA + Modern Hopfield engram memory
+- `experiments/step3b_explore_engram_hopfield.py` — allocation, retrieval, continual learning
+- Config: exp3b_engram.yaml
+- Verified: retrieval cos=1.000; completion 0.915→1.000; Env A retained after Env B

@@ -3,9 +3,9 @@
 ## Project: Small-World Engram Tolman-Eichenbaum Machine (SW-ETEM)
 
 ### Current State
-- **Phase:** Stage 3a — Standard TEM Hebbian Memory ✅ COMPLETE
+- **Phase:** Stage 3b — Engram Hopfield Memory ✅ COMPLETE
 - **Last Updated:** 2026-12-08
-- **Active Task:** Ready for Stage 3b — Engram Hopfield Memory (`src/memory/engram_hopfield.py`)
+- **Active Task:** Ready for Stage 4 — TEM Core (`src/models/tem_core.py`)
 
 ### Stage 1 Results (2026-12-08)
 - Grid: 5×5 = 25 states, 40 edges, 8 held out (20%)

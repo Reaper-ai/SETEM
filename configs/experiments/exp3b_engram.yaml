@@ -1,0 +1,15 @@
+# configs/experiments/exp3b_engram.yaml
+# Experiment 3b: Explore Engram Hopfield Memory
+experiment_name: "step3b_engram_explore"
+n_slots: 32
+n_p: 16
+k_wta: 4
+beta: 10.0
+lr: 0.1
+age_decay: 0.99
+n_patterns: 5
+noise_level: 0.5
+seed: 42
+wandb:
+  tags: ["stage3", "memory", "engram", "hopfield", "kwta"]
+  notes: "Explore k-WTA + Modern Hopfield engram memory for continual learning"
