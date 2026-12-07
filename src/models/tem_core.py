@@ -15,11 +15,20 @@ $$\\mathbf{g}_t = \\text{norm}(W_{rec} \\mathbf{g}_{t-1} + W_{in} \\mathbf{x}_t)
 
 where $W_{rec} = W_a \\odot S$ (small-world masked recurrent weights).
 
-Memory binding:
-$$M_t = \\gamma M_{t-1} + \\eta \\cdot \\mathbf{g}_t \\otimes \\mathbf{x}_t$$
+Memory binding (two modes, see `bind_mode`):
+- "current" (legacy):  $M_t = \\gamma M_{t-1} + \\eta \\cdot \\mathbf{g}_t \\otimes \\mathbf{x}_t$
+- "successor":          $M_t = \\gamma M_{t-1} + \\eta \\cdot \\mathbf{g}_{t-1} \\otimes \\mathbf{x}_t$
+  (state-before-transition → observation-after-transition, i.e. a learned
+  successor map. Retrieval with $\\mathbf{g}_t$ then estimates
+  $\\mathbb{E}[\\mathbf{x}_{t+1} \\mid \\mathbf{g}_t]$ — the Bayes-optimal
+  next-observation predictor. Legacy "current" binding instead retrieves
+  $\\mathbf{x}_t$, which has cosine ≈ 0 with the target $\\mathbf{x}_{t+1}$
+  and can only hurt next-step prediction.)
 
 Prediction:
-$$\\hat{\\mathbf{x}}_{t+1} = \\text{norm}(M_t^\\top \\mathbf{g}_t)$$
+$$\\hat{\\mathbf{x}}_{t+1} = W_{out}\\mathbf{g}_t + \\lambda \\cdot
+\\text{retrieve}(\\mathbf{g}_t)$$
+optionally L2-normalized (`normalize_pred`, legacy behaviour).
 """
 
 from __future__ import annotations
@@ -64,6 +73,9 @@ class TEMCore(nn.Module):
         engram_slots: int = 32,
         engram_k_wta: int = 4,
         engram_beta: float = 10.0,
+        bind_mode: Literal["current", "successor"] = "current",
+        memory_hint_weight: float = 0.5,
+        normalize_pred: bool = True,
         seed: int = 42,
     ) -> None:
         """
@@ -77,6 +89,10 @@ class TEMCore(nn.Module):
             engram_slots: Number of engram slots (if memory_type="engram").
             engram_k_wta: k-WTA winners for engram allocation.
             engram_beta: Inverse temperature for engram retrieval.
+            bind_mode: "current" binds (g_t, x_t) [legacy]; "successor"
+                binds (g_{t-1}, x_t) so retrieval predicts x_{t+1}.
+            memory_hint_weight: λ, weight of memory retrieval in prediction.
+            normalize_pred: L2-normalize the final prediction (legacy).
             seed: Random seed.
         """
         super().__init__()
@@ -84,6 +100,9 @@ class TEMCore(nn.Module):
         self.n_g = n_g
         self.n_x = n_x
         self.memory_type = memory_type
+        self.bind_mode = bind_mode
+        self.memory_hint_weight = memory_hint_weight
+        self.normalize_pred = normalize_pred
 
         # Recurrent weights W_a
         self.W_a = nn.Parameter(torch.randn(n_g, n_g) * 0.1)
@@ -106,10 +125,15 @@ class TEMCore(nn.Module):
                 n_g=n_g, n_x=n_x, gamma=gamma, eta=eta
             )
         elif memory_type == "engram":
-            # Engram stores observations (n_x) keyed by state (n_g)
+            if bind_mode == "successor":
+                # Hetero-associative slot: [key(g); value(x)]
+                self.engram_n_p = n_g + n_x
+            else:
+                # Legacy: slots store observations only
+                self.engram_n_p = n_x
             self.memory = EngramHopfield(
                 n_slots=engram_slots,
-                n_p=n_x,  # Store observations, not states
+                n_p=self.engram_n_p,
                 k_wta=engram_k_wta,
                 beta=engram_beta,
                 seed=seed,
@@ -119,10 +143,17 @@ class TEMCore(nn.Module):
 
         # State
         self.g_t = torch.zeros(n_g, dtype=torch.float32)
+        self._prev_g: torch.Tensor | None = None
 
     def reset_state(self) -> None:
-        """Reset the recurrent state g_t."""
+        """Reset the recurrent state g_t (and the pending successor key)."""
         self.g_t = torch.zeros(self.n_g, dtype=torch.float32)
+        self._prev_g = None
+
+    def reset_memory(self) -> None:
+        """Clear memory and state (call between independent runs)."""
+        self.memory.reset()
+        self.reset_state()
 
     def update_state(self, x_t: torch.Tensor) -> torch.Tensor:
         """Update abstract state from observation.
@@ -152,6 +183,39 @@ class TEMCore(nn.Module):
 
         return self.g_t
 
+    def _bind_pair(self, key: torch.Tensor, value: torch.Tensor) -> None:
+        """Bind a (key, value) pair into memory without gradient flow.
+
+        Args:
+            key:   (n_g,) abstract state — the retrieval key.
+            value: (n_x,) observation bound to that key.
+        """
+        key = key.detach()
+        value = value.detach()
+
+        if self.memory_type == "hebbian":
+            # M is (n_g, n_x): key -> value
+            if key.dim() == 2:
+                key = key.mean(dim=0)
+                value = value.mean(dim=0)
+            self.memory.bind(key, value)
+        elif self.memory_type == "engram":
+            if self.bind_mode == "successor":
+                # Slot pattern = [normalized key ; normalized value]
+                if key.dim() == 2:
+                    key = key.mean(dim=0)
+                    value = value.mean(dim=0)
+                pattern = torch.cat(
+                    [F.normalize(key, p=2, dim=-1),
+                     F.normalize(value, p=2, dim=-1)]
+                )
+            else:
+                # Legacy: slot pattern = observation only
+                if value.dim() == 2:
+                    value = value.mean(dim=0)
+                pattern = value
+            self.memory.allocate(pattern)
+
     def bind_memory(self, g_t: torch.Tensor, x_t: torch.Tensor) -> None:
         """Bind current state-observation pair into memory.
 
@@ -159,17 +223,13 @@ class TEMCore(nn.Module):
             g_t: Abstract state, shape (n_g,) or (batch, n_g).
             x_t: Observation, shape (n_x,) or (batch, n_x).
         """
-        if self.memory_type == "hebbian":
-            if g_t.dim() == 2:
-                g_t = g_t.mean(dim=0)
-                x_t = x_t.mean(dim=0)
-            # Detach to avoid backprop through memory (memory is not learned)
-            self.memory.bind(g_t.detach(), x_t.detach())
-        elif self.memory_type == "engram":
-            # Engram stores observations (x_t), not states
-            if x_t.dim() == 2:
-                x_t = x_t.mean(dim=0)
-            self.memory.allocate(x_t.detach())
+        if self.bind_mode == "successor":
+            # Bind (previous state -> current observation): g_{t-1} → x_t
+            if self._prev_g is not None:
+                self._bind_pair(self._prev_g, x_t)
+        else:
+            # Legacy: bind (current state -> current observation)
+            self._bind_pair(g_t, x_t)
 
     def predict_observation(
         self, g_t: torch.Tensor | None = None, x_t: torch.Tensor | None = None
@@ -200,8 +260,15 @@ class TEMCore(nn.Module):
             if self.memory_type == "hebbian":
                 x_mem = self.memory.retrieve(g_t.detach())
             elif self.memory_type == "engram":
-                # Engram retrieves using observation as cue
-                if x_t is not None:
+                if self.bind_mode == "successor":
+                    # Hetero-associative cue: [key ; zeros] → take value part
+                    key = F.normalize(g_t.detach(), p=2, dim=-1)
+                    cue = torch.cat(
+                        [key, torch.zeros(self.n_x, dtype=key.dtype)]
+                    )
+                    x_mem = self.memory.retrieve(cue)[self.n_g:]
+                elif x_t is not None:
+                    # Legacy: retrieve with the observation as cue
                     cue = x_t.detach()
                     if cue.dim() == 2:
                         cue = cue.mean(dim=0)
@@ -212,7 +279,9 @@ class TEMCore(nn.Module):
                 x_mem = torch.zeros_like(x_proj)
 
         # Combine: learned projection + memory hint
-        x_pred = F.normalize(x_proj + 0.5 * x_mem, p=2, dim=-1)
+        x_pred = x_proj + self.memory_hint_weight * x_mem
+        if self.normalize_pred:
+            x_pred = F.normalize(x_pred, p=2, dim=-1)
 
         return x_pred
 
@@ -235,9 +304,12 @@ class TEMCore(nn.Module):
         # Update state
         g_t = self.update_state(x_t)
 
-        # Bind into memory
+        # Bind into memory (successor mode needs the previous state)
         if bind:
             self.bind_memory(g_t, x_t)
+
+        # Remember detached state for the next successor binding
+        self._prev_g = g_t.detach().clone()
 
         # Predict next observation
         x_pred = self.predict_observation(g_t, x_t=x_t)
@@ -245,6 +317,7 @@ class TEMCore(nn.Module):
         # Compute prediction error if we have target
         metadata = {
             "memory_type": self.memory_type,
+            "bind_mode": self.bind_mode,
             "state_norm": torch.norm(g_t).item(),
             "has_topology_mask": self.S is not None and self.S.sum() < self.S.numel(),
         }
