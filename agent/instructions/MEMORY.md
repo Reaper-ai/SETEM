@@ -34,7 +34,15 @@
 - Pattern completion: 0.915 → 1.000 (improvement)
 - Continual learning: Env A retention=1.000 after Env B (no forgetting)
 - W&B run: deft-wood-4 (ow1dn8fn) — synced successfully
-- Plot: experiments/plots/step3b_engram.png
+
+### Stage 4 Results (2026-12-08)
+- TEM Core: pluggable memory (hebbian/engram) + topology (small-world)
+- 2048 parameters
+- Training: loss 1.049 → 0.968 (50 epochs)
+- Small-world: σ_SW=2.15, mask density=0.125
+- Test MSE: 0.944, avg cosine: 0.290
+- W&B run: swift-wood-5 (t0evgy3i) — synced successfully
+- Plot: experiments/plots/step4_tem_core.png
 
 ### Build Rules
 - Incremental: one module per turn, verify before moving on
@@ -77,8 +85,8 @@ agent/            → this folder (memory, updates, docs)
 | 1 | tiny_grid_world.py | ✅ Done | 3fb23b9 |
 | 2 | small_world.py | ✅ Done | a0b3f5a |
 | 3a | hebbian_std.py | ✅ Done | 48b88f0 |
-| 3b | engram_hopfield.py | ✅ Done | (this turn) |
-| 4 | tem_core.py | ⏳ Pending | — |
+| 3b | engram_hopfield.py | ✅ Done | 1deb818 |
+| 4 | tem_core.py | ✅ Done | (this turn) |
 | 5 | baselines.py | ⏳ Pending | — |
 | utils | tracking.py | ✅ Done | 3fb23b9 |
 | utils | metrics.py | ✅ Done | 3fb23b9 |
