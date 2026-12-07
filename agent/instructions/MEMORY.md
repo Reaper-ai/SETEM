@@ -3,9 +3,9 @@
 ## Project: Small-World Engram Tolman-Eichenbaum Machine (SW-ETEM)
 
 ### Current State
-- **Phase:** Stage 4 — TEM Core ✅ COMPLETE
+- **Phase:** Stage 5 — Baselines ✅ COMPLETE
 - **Last Updated:** 2026-12-08
-- **Active Task:** Ready for Stage 5 — Baselines (`src/models/baselines.py`)
+- **Active Task:** All 5 stages complete! Ready for ablation studies or next research phase.
 
 ### Stage 1 Results (2026-12-08)
 - Grid: 5×5 = 25 states, 40 edges, 8 held out (20%)
@@ -40,9 +40,22 @@
 - 2048 parameters
 - Training: loss 1.049 → 0.968 (50 epochs)
 - Small-world: σ_SW=2.15, mask density=0.125
-- Test MSE: 0.944, avg cosine: 0.290
 - W&B run: swift-wood-5 (t0evgy3i) — synced successfully
-- Plot: experiments/plots/step4_tem_core.png
+
+### Stage 5 Results (2026-12-08)
+- GRU: 27,088 params, val MSE=1.162, val cos=0.305
+- Transformer: 75,472 params, val MSE=0.879, val cos=0.514
+- TEM Hebbian: 2,048 params, val MSE=1.005, val cos=0.127
+- TEM Engram: 2,048 params, val MSE=1.021, val cos=0.098
+- Omega metric added to small-world topology
+- W&B run: autumn-eon-6 (k356wrp5) — synced successfully
+- Plot: experiments/plots/step5_baselines.png
+
+### Small-World Omega Metric
+- ω = L_rand/L - C/C_rand
+- ω ≈ -1: regular lattice, ω ≈ 0: small-world, ω ≈ 1: random
+- β=0.1, k=4: ω=-0.649 (regular-leaning)
+- β=0.5: ω=0.033 (small-world)
 
 ### Build Rules
 - Incremental: one module per turn, verify before moving on

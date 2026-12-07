@@ -37,7 +37,8 @@ class SmallWorldResult:
     """Container for small-world topology generation results."""
 
     mask: torch.Tensor                    # (n, n) binary adjacency mask
-    sigma_sw: float                       # small-worldness metric
+    sigma_sw: float                       # small-worldness metric σ_SW
+    omega: float                          # small-worldness metric ω
     clustering_coeff: float               # C of generated network
     clustering_rand: float                # C of random control
     path_length: float                    # L of generated network
@@ -207,10 +208,16 @@ def compute_sigma_sw(
     adj: torch.Tensor,
     n_random: int = 10,
     seed: int = 42,
-) -> tuple[float, float, float, float, float]:
-    """Compute small-worldness sigma_SW for a given adjacency matrix.
+) -> tuple[float, float, float, float, float, float]:
+    """Compute small-worldness metrics for a given adjacency matrix.
 
     sigma_SW = (C / C_rand) / (L / L_rand)
+    omega = L_rand/L - C/C_rand
+
+    omega ∈ [-1, 1]:
+    - ω ≈ 1: regular lattice (high C, high L)
+    - ω ≈ 0: small-world (high C, low L)
+    - ω ≈ -1: random graph (low C, low L)
 
     Args:
         adj: (n, n) binary adjacency tensor.
@@ -218,7 +225,7 @@ def compute_sigma_sw(
         seed: Random seed for random controls.
 
     Returns:
-        Tuple of (sigma_sw, C, C_rand, L, L_rand).
+        Tuple of (sigma_sw, omega, C, C_rand, L, L_rand).
     """
     n = adj.shape[0]
     avg_degree = adj.sum(dim=1).mean().item()
@@ -245,7 +252,13 @@ def compute_sigma_sw(
     else:
         sigma = (C / C_rand) / (L / L_rand)
 
-    return sigma, C, C_rand, L, L_rand
+    # omega = L_rand/L - C/C_rand
+    if L == 0 or L == float("inf") or C_rand == 0:
+        omega = 0.0
+    else:
+        omega = (L_rand / L) - (C / C_rand)
+
+    return sigma, omega, C, C_rand, L, L_rand
 
 
 class SmallWorldTopology:
@@ -284,8 +297,8 @@ class SmallWorldTopology:
             self.n, self.k, self.beta, seed=self.seed
         )
 
-        # Compute sigma_SW
-        sigma, C, C_rand, L, L_rand = compute_sigma_sw(
+        # Compute sigma_SW and omega
+        sigma, omega, C, C_rand, L, L_rand = compute_sigma_sw(
             mask, n_random=self.n_random_controls, seed=self.seed
         )
 
@@ -298,11 +311,17 @@ class SmallWorldTopology:
             "seed": self.seed,
             "n_random_controls": self.n_random_controls,
             "is_small_world": sigma > 1.0,
+            "omega_regime": (
+                "regular" if omega < -0.5 else
+                "small-world" if abs(omega) < 0.5 else
+                "random"
+            ),
         }
 
         return SmallWorldResult(
             mask=mask,
             sigma_sw=sigma,
+            omega=omega,
             clustering_coeff=C,
             clustering_rand=C_rand,
             path_length=L,
@@ -327,12 +346,14 @@ if __name__ == "__main__":
         result = topo.generate()
 
         print(f"  σ_SW:           {result.sigma_sw:.3f}")
+        print(f"  ω:              {result.omega:.3f}")
         print(f"  C:              {result.clustering_coeff:.3f}")
         print(f"  C_rand:         {result.clustering_rand:.3f}")
         print(f"  L:              {result.path_length:.3f}")
         print(f"  L_rand:         {result.path_length_rand:.3f}")
         print(f"  Avg degree:     {result.avg_degree:.2f}")
         print(f"  Small-world?:   {result.metadata['is_small_world']}")
+        print(f"  ω regime:       {result.metadata['omega_regime']}")
 
     # Test with different k
     print("\n" + "=" * 60)

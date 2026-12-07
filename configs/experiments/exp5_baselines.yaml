@@ -1,0 +1,16 @@
+# configs/experiments/exp5_baselines.yaml
+# Experiment 5: Compare GRU & Transformer Baselines
+experiment_name: "step5_baselines_compare"
+n_x: 16
+hidden_dim: 64
+d_model: 64
+nhead: 4
+num_layers: 2
+n_epochs: 50
+n_sequences: 20
+seq_length: 15
+lr: 0.001
+seed: 42
+wandb:
+  tags: ["stage5", "baselines", "gru", "transformer"]
+  notes: "Compare GRU and Transformer baselines against TEM"

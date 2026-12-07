@@ -41,4 +41,11 @@ All notable changes to the project.
 - `src/models/tem_core.py` — TEM with pluggable memory + topology
 - `experiments/step4_train_vanilla_tem.py` — training loop with W&B
 - Config: exp4_tem_core.yaml
-- Verified: loss 1.049→0.968; σ_SW=2.15;2048 params; gradient flows
+- Verified: loss 1.049→0.968; σ_SW=2.15; 2048 params; gradient flows
+
+### Stage 5 Complete — 2026-12-08
+- `src/models/baselines.py` — GRU & Transformer baselines
+- `experiments/step5_ablation_runner.py` — full model comparison
+- Config: exp5_baselines.yaml
+- Added ω metric to small-world topology
+- Results: Transformer best (cos=0.514), TEM most efficient (2048 params)
