@@ -161,9 +161,12 @@ class TinyGridWorld:
             observations: (K, N, obs_dim) tensor.
             permutations: List of (N,) permutation tensors.
         """
-        # Base observations: random but fixed per state
+        # Base observations: random but fixed per state.
+        # Seeded locally so the whole dataset is reproducible from `seed`.
+        gen = torch.Generator()
+        gen.manual_seed(self.seed)
         base_obs = torch.randn(
-            self.n_states, self.obs_dim, dtype=torch.float32
+            self.n_states, self.obs_dim, dtype=torch.float32, generator=gen
         )
 
         observations = torch.zeros(
