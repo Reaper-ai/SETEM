@@ -1,0 +1,73 @@
+# configs/experiments/exp6_ablation.yaml
+# Experiment 6: TEM ablation variants + baselines
+#
+# Variants:
+#   tem_legacy        - stage5 recipe (current bind, hint 0.5, unit-norm pred,
+#                       last-step-only loss) kept as a control
+#   vanilla_tem       - dense recurrent, Hebbian memory
+#   random_sparse_tem - Erdős-Rényi sparse recurrent, Hebbian memory
+#   sw_tem            - Watts-Strogatz small-world recurrent, Hebbian memory
+#   engram_tem        - dense recurrent, Engram Hopfield memory
+#   sw_etem           - small-world recurrent + Engram (full SW-ETEM)
+experiment_name: "step6_ablation_variants"
+n_x: 16
+n_g: 32
+
+topology:
+  k: 4                 # ring-lattice degree (even)
+  beta: 0.1            # Watts-Strogatz rewiring probability
+  n_random_controls: 10
+
+training:
+  n_epochs: 50
+  n_sequences: 20
+  n_val_sequences: 5
+  seq_length: 15
+  lr: 0.001
+  grad_clip: 1.0
+
+# Fixed TEM recipe (diagnosed in probes: full-sequence loss + no output
+# normalization + successor binding + memory hint 0.25)
+tem:
+  bind_mode: "successor"      # bind g_{t-1} -> x_t (predictive memory)
+  memory_hint_weight: 0.25    # lambda in x_pred = W_out g + lambda * retrieve
+  normalize_pred: false       # targets have ||x|| ~ 4, not 1
+  full_sequence_loss: true    # average loss over all timesteps, one backward
+  gamma: 0.9                  # Hebbian decay
+  engram_slots: 32
+  engram_k_wta: 4
+  engram_beta: 10.0
+
+baselines:
+  hidden_dim: 64
+  d_model: 64
+  nhead: 4
+  num_layers: 2
+
+seeds: [42, 43, 44]
+include_baselines: true
+
+variants:
+  - name: tem_legacy
+    topology: dense
+    memory: hebbian
+    legacy: true             # current bind, hint 0.5, unit-norm, last-step loss
+  - name: vanilla_tem
+    topology: dense
+    memory: hebbian
+  - name: random_sparse_tem
+    topology: random
+    memory: hebbian
+  - name: sw_tem
+    topology: small_world
+    memory: hebbian
+  - name: engram_tem
+    topology: dense
+    memory: engram
+  - name: sw_etem
+    topology: small_world
+    memory: engram
+
+wandb:
+  tags: ["stage6", "ablation", "tem", "small-world", "engram"]
+  notes: "Ablation: vanilla / random-sparse / SW / engram / SW-ETEM vs baselines"
