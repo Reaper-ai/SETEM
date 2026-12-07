@@ -36,3 +36,9 @@ All notable changes to the project.
 - `experiments/step3b_explore_engram_hopfield.py` — allocation, retrieval, continual learning
 - Config: exp3b_engram.yaml
 - Verified: retrieval cos=1.000; completion 0.915→1.000; Env A retained after Env B
+
+### Stage 4 Complete — 2026-12-08
+- `src/models/tem_core.py` — TEM with pluggable memory + topology
+- `experiments/step4_train_vanilla_tem.py` — training loop with W&B
+- Config: exp4_tem_core.yaml
+- Verified: loss 1.049→0.968; σ_SW=2.15;2048 params; gradient flows

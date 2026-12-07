@@ -1,0 +1,22 @@
+# configs/experiments/exp4_tem_core.yaml
+# Experiment 4: TEM Core Training
+experiment_name: "step4_tem_core_train"
+n_g: 32
+n_x: 16
+memory_type: "hebbian"  # "hebbian" or "engram"
+use_small_world: true
+sw_k: 4
+sw_beta: 0.1
+gamma: 0.9
+eta: 1.0
+engram_slots: 32
+engram_k_wta: 4
+engram_beta: 10.0
+n_epochs: 50
+n_sequences: 20
+seq_length: 15
+lr: 0.001
+seed: 42
+wandb:
+  tags: ["stage4", "tem", "core", "training"]
+  notes: "Train vanilla TEM with pluggable memory and topology"
