@@ -3,17 +3,24 @@
 ## Project: Small-World Engram Tolman-Eichenbaum Machine (SW-ETEM)
 
 ### Current State
-- **Phase:** Stage 1 — Tiny Grid World Data Generator ✅ COMPLETE
+- **Phase:** Stage 2 — Small-World Topology ✅ COMPLETE
 - **Last Updated:** 2026-12-08
-- **Active Task:** Ready for Stage 2 — Small-World Topology (`src/topology/small_world.py`)
+- **Active Task:** Ready for Stage 3a — Standard TEM Hebbian Memory (`src/memory/hebbian_std.py`)
 
 ### Stage 1 Results (2026-12-08)
 - Grid: 5×5 = 25 states, 40 edges, 8 held out (20%)
 - 3 environments, obs_dim=16
 - 100 train + 20 val trajectories (length 20)
 - W&B run: prime-sea-1 (09phhebm) — synced successfully
-- All held-out edges verified absent from training adjacency
 - Plot: experiments/plots/step1_adjacency.png
+
+### Stage 2 Results (2026-12-08)
+- Watts-Strogatz generator with configurable n, k, β
+- β=0.1, k=4: σ_SW=1.27 (small-world regime)
+- β=0.1, k=6: σ_SW=1.57 (best tested)
+- Erdős-Rényi control for σ_SW calculation
+- W&B run: devoted-sound-2 (4jkabjv5) — synced successfully
+- Plot: experiments/plots/step2_small_world.png
 
 ### Build Rules
 - Incremental: one module per turn, verify before moving on
@@ -53,11 +60,11 @@ agent/            → this folder (memory, updates, docs)
 
 | Stage | Module | Status | Commit |
 |-------|--------|--------|--------|
-| 1 | tiny_grid_world.py | ⏳ Pending | — |
+| 1 | tiny_grid_world.py | ✅ Done | 3fb23b9 |
 | 2 | small_world.py | ⏳ Pending | — |
 | 3a | hebbian_std.py | ⏳ Pending | — |
 | 3b | engram_hopfield.py | ⏳ Pending | — |
 | 4 | tem_core.py | ⏳ Pending | — |
 | 5 | baselines.py | ⏳ Pending | — |
-| utils | tracking.py | ⏳ Pending | — |
-| utils | metrics.py | ⏳ Pending | — |
+| utils | tracking.py | ✅ Done | 3fb23b9 |
+| utils | metrics.py | ✅ Done | 3fb23b9 |

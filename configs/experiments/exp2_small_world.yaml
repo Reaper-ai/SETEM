@@ -1,0 +1,11 @@
+# configs/experiments/exp2_small_world.yaml
+# Experiment 2: Explore Small-World Topology
+experiment_name: "step2_small_world_explore"
+n: 25
+k: 4
+beta: 0.1
+seed: 42
+n_random_controls: 10
+wandb:
+  tags: ["stage2", "topology", "small-world", "watts-strogatz"]
+  notes: "Explore Watts-Strogatz topology with varying beta and k"
