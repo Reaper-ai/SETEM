@@ -1,0 +1,12 @@
+# configs/experiments/exp3a_hebbian.yaml
+# Experiment 3a: Explore Standard TEM Hebbian Memory
+experiment_name: "step3a_hebbian_explore"
+n_g: 16
+n_x: 16
+gamma: 0.9
+eta: 1.0
+n_test_pairs: 10
+seed: 42
+wandb:
+  tags: ["stage3", "memory", "hebbian", "tem"]
+  notes: "Explore Hebbian memory binding, retrieval, and decay behavior"
