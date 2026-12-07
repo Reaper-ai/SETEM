@@ -3,9 +3,9 @@
 ## Project: Small-World Engram Tolman-Eichenbaum Machine (SW-ETEM)
 
 ### Current State
-- **Phase:** Stage 2 — Small-World Topology ✅ COMPLETE
+- **Phase:** Stage 3a — Standard TEM Hebbian Memory ✅ COMPLETE
 - **Last Updated:** 2026-12-08
-- **Active Task:** Ready for Stage 3a — Standard TEM Hebbian Memory (`src/memory/hebbian_std.py`)
+- **Active Task:** Ready for Stage 3b — Engram Hopfield Memory (`src/memory/engram_hopfield.py`)
 
 ### Stage 1 Results (2026-12-08)
 - Grid: 5×5 = 25 states, 40 edges, 8 held out (20%)
@@ -18,9 +18,15 @@
 - Watts-Strogatz generator with configurable n, k, β
 - β=0.1, k=4: σ_SW=1.27 (small-world regime)
 - β=0.1, k=6: σ_SW=1.57 (best tested)
-- Erdős-Rényi control for σ_SW calculation
 - W&B run: devoted-sound-2 (4jkabjv5) — synced successfully
-- Plot: experiments/plots/step2_small_world.png
+
+### Stage 3a Results (2026-12-08)
+- Hebbian memory: M_t = γM_{t-1} + η·g⊗x
+- Single binding: cos=1.000 (perfect)
+- 10 sequential pairs: avg final cos=0.756 (interference)
+- γ=0.99 retention: 0.667 after 10 bindings
+- W&B run: revived-mountain-3 (2zavmnz0) — synced successfully
+- Plot: experiments/plots/step3a_hebbian.png
 
 ### Build Rules
 - Incremental: one module per turn, verify before moving on
@@ -61,8 +67,8 @@ agent/            → this folder (memory, updates, docs)
 | Stage | Module | Status | Commit |
 |-------|--------|--------|--------|
 | 1 | tiny_grid_world.py | ✅ Done | 3fb23b9 |
-| 2 | small_world.py | ✅ Done | (this turn) |
-| 3a | hebbian_std.py | ⏳ Pending | — |
+| 2 | small_world.py | ✅ Done | a0b3f5a |
+| 3a | hebbian_std.py | ✅ Done | (this turn) |
 | 3b | engram_hopfield.py | ⏳ Pending | — |
 | 4 | tem_core.py | ⏳ Pending | — |
 | 5 | baselines.py | ⏳ Pending | — |

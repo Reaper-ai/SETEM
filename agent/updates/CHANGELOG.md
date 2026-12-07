@@ -24,3 +24,9 @@ All notable changes to the project.
 - `experiments/step2_explore_small_world.py` — β and k sweep with W&B
 - Config: exp2_small_world.yaml
 - Verified: β=0.1, k=4 → σ_SW=1.27; β=0.1, k=6 → σ_SW=1.57
+
+### Stage 3a Complete — 2026-12-08
+- `src/memory/hebbian_std.py` — standard TEM Hebbian memory M_t
+- `experiments/step3_explore_engrams.py` — binding, interference, decay sweep
+- Config: exp3a_hebbian.yaml
+- Verified: single binding cos=1.000; 10 pairs avg=0.756; γ=0.99 retention=0.667
