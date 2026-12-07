@@ -49,3 +49,35 @@ All notable changes to the project.
 - Config: exp5_baselines.yaml
 - Added ω metric to small-world topology
 - Results: Transformer best (cos=0.514), TEM most efficient (2048 params)
+
+### Stage 6 Complete — 2026-12-08 — Ablation study
+- `experiments/step6_ablation_variants.py` — 6 TEM variants + 2 baselines,
+  3 seeds each, plus analytical Bayes/linear prediction ceilings
+- Config: exp6_ablation.yaml
+- Doc: `agent/docs/stage6_ablation.md`
+- Plot: `experiments/plots/step6_ablation.png`
+
+#### Fixed (bug) — ω used the wrong reference
+- `compute_sigma_sw` → `compute_small_world_metrics`, ω now uses
+  **C_latt** (ring lattice) instead of C_rand: ω = L_rand/L − C/C_latt ∈ [−1, 1]
+  (old: β=0 gave ω = −2.76, impossible; NetworkX/Telesford definition)
+- Added **SWI ∈ [0, 1]** (Neal 2017): the requested 0-to-1 metric,
+  SWI = [(L−L_latt)/(L_rand−L_latt)]·[(C−C_rand)/(C_latt−C_rand)]
+- Added `ring_lattice_mask()` (β=0 Watts-Strogatz) as the lattice reference
+- `SmallWorldResult` now carries ω, SWI, C_latt, L_latt
+- step2 experiment logs/plots σ, ω, SWI vs β (2×3 figure)
+
+#### Fixed (bug) — dataset not reproducible
+- `src/data/tiny_grid_world.py`: `torch.randn` ignored `seed`, so every run
+  generated different observations. Now uses a local `torch.Generator`
+  seeded with `seed` → identical datasets across runs.
+
+#### Changed — TEM prediction recipe (diagnosed cause of low cosine)
+- `TEMCore` gains `bind_mode`, `memory_hint_weight`, `normalize_pred`,
+  `reset_memory()`; engram uses hetero-associative `[key; value]` slots
+  in successor mode
+- Root causes of TEM's low cosine (all confirmed by probes):
+  1. loss back-propagated only the last timestep → full-sequence loss
+  2. prediction L2-normalized to ‖1‖ vs targets ‖x‖ ≈ 4 → `normalize_pred: false`
+  3. memory hint retrieved x_t (cos(x_t, x_{t+1}) ≈ 0) → successor binding
+- TEM val cosine 0.085 → 0.34–0.36 at unchanged 2,048 params
