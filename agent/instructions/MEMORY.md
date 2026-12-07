@@ -26,7 +26,15 @@
 - 10 sequential pairs: avg final cos=0.756 (interference)
 - γ=0.99 retention: 0.667 after 10 bindings
 - W&B run: revived-mountain-3 (2zavmnz0) — synced successfully
-- Plot: experiments/plots/step3a_hebbian.png
+
+### Stage 3b Results (2026-12-08)
+- Engram Hopfield: k-WTA + Modern Hopfield prototype slots
+- 5 patterns → 5 active slots (sparse allocation)
+- Retrieval: cos=1.000 for all patterns
+- Pattern completion: 0.915 → 1.000 (improvement)
+- Continual learning: Env A retention=1.000 after Env B (no forgetting)
+- W&B run: deft-wood-4 (ow1dn8fn) — synced successfully
+- Plot: experiments/plots/step3b_engram.png
 
 ### Build Rules
 - Incremental: one module per turn, verify before moving on
@@ -68,8 +76,8 @@ agent/            → this folder (memory, updates, docs)
 |-------|--------|--------|--------|
 | 1 | tiny_grid_world.py | ✅ Done | 3fb23b9 |
 | 2 | small_world.py | ✅ Done | a0b3f5a |
-| 3a | hebbian_std.py | ✅ Done | (this turn) |
-| 3b | engram_hopfield.py | ⏳ Pending | — |
+| 3a | hebbian_std.py | ✅ Done | 48b88f0 |
+| 3b | engram_hopfield.py | ✅ Done | (this turn) |
 | 4 | tem_core.py | ⏳ Pending | — |
 | 5 | baselines.py | ⏳ Pending | — |
 | utils | tracking.py | ✅ Done | 3fb23b9 |
