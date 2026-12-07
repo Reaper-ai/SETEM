@@ -18,3 +18,9 @@ All notable changes to the project.
 - `experiments/step1_explore_data.py` — config-driven experiment with W&B logging
 - Configs: wandb.yaml, tiny_grid.yaml, exp1_explore_data.yaml
 - Verified: 25 states, 40 edges, 8 held out, 100+20 trajectories, W&B synced
+
+### Stage 2 Complete — 2026-12-08
+- `src/topology/small_world.py` — Watts-Strogatz mask + Erdős-Rényi control + σ_SW
+- `experiments/step2_explore_small_world.py` — β and k sweep with W&B
+- Config: exp2_small_world.yaml
+- Verified: β=0.1, k=4 → σ_SW=1.27; β=0.1, k=6 → σ_SW=1.57

@@ -61,7 +61,7 @@ agent/            → this folder (memory, updates, docs)
 | Stage | Module | Status | Commit |
 |-------|--------|--------|--------|
 | 1 | tiny_grid_world.py | ✅ Done | 3fb23b9 |
-| 2 | small_world.py | ⏳ Pending | — |
+| 2 | small_world.py | ✅ Done | (this turn) |
 | 3a | hebbian_std.py | ⏳ Pending | — |
 | 3b | engram_hopfield.py | ⏳ Pending | — |
 | 4 | tem_core.py | ⏳ Pending | — |
