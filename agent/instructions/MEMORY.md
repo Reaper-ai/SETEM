@@ -3,9 +3,17 @@
 ## Project: Small-World Engram Tolman-Eichenbaum Machine (SW-ETEM)
 
 ### Current State
-- **Phase:** Stage 1 — Tiny Grid World Data Generator
+- **Phase:** Stage 1 — Tiny Grid World Data Generator ✅ COMPLETE
 - **Last Updated:** 2026-12-08
-- **Active Task:** Implement `src/data/tiny_grid_world.py` with W&B tracking
+- **Active Task:** Ready for Stage 2 — Small-World Topology (`src/topology/small_world.py`)
+
+### Stage 1 Results (2026-12-08)
+- Grid: 5×5 = 25 states, 40 edges, 8 held out (20%)
+- 3 environments, obs_dim=16
+- 100 train + 20 val trajectories (length 20)
+- W&B run: prime-sea-1 (09phhebm) — synced successfully
+- All held-out edges verified absent from training adjacency
+- Plot: experiments/plots/step1_adjacency.png
 
 ### Build Rules
 - Incremental: one module per turn, verify before moving on

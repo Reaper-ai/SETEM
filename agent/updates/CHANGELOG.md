@@ -10,3 +10,11 @@ All notable changes to the project.
 - W&B tracking utility design
 - Config-driven experiment pattern (no CLI args)
 - uv-based package management (no requirements.txt)
+
+### Stage 1 Complete — commit 3fb23b9
+- `src/utils/tracking.py` — WandbTracker class
+- `src/utils/metrics.py` — zero-shot acc, BWT, FLOPs, sigma_SW
+- `src/data/tiny_grid_world.py` — multi-env grid generator with held-out edges
+- `experiments/step1_explore_data.py` — config-driven experiment with W&B logging
+- Configs: wandb.yaml, tiny_grid.yaml, exp1_explore_data.yaml
+- Verified: 25 states, 40 edges, 8 held out, 100+20 trajectories, W&B synced
