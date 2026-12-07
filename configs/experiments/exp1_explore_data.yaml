@@ -1,0 +1,13 @@
+# Experiment 1: Explore Tiny Grid World Dataset
+experiment_name: "step1_tiny_grid_explore"
+grid_size: 5
+n_envs: 3
+obs_dim: 16
+heldout_frac: 0.2
+seed: 42
+traj_length: 20
+n_train_trajectories: 100
+n_val_trajectories: 20
+wandb:
+  tags: ["stage1", "data", "grid"]
+  notes: "Initial exploration of tiny grid world dataset"

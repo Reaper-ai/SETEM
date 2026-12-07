@@ -1,0 +1,4 @@
+# Weights & Biases global configuration
+entity: "gauravupreti232-github-indian-institute-of-information-"
+project: "TEM"
+mode: "online"  # "online" | "offline" | "disabled"

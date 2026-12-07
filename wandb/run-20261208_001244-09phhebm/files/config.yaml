@@ -1,0 +1,72 @@
+_wandb:
+    value:
+        cli_version: 0.31.3
+        e:
+            01a251d0-be71-7dc7-9ee2-027075508a41:
+                codePath: experiments/step1_explore_data.py
+                codePathLocal: experiments/step1_explore_data.py
+                cpu:
+                    model: 13th Gen Intel(R) Core(TM) i5-13450HX
+                cpu_count: 10
+                cpu_count_logical: 16
+                cudaVersion: "13.0"
+                disk:
+                    /:
+                        total: "236788531200"
+                        used: "201536856064"
+                email: gauravupreti232+github@gmail.com
+                executable: /home/gaurav/Programming/TEM/.venv/bin/python3
+                gpu: NVIDIA GeForce RTX 4050 Laptop GPU
+                gpu_count: 1
+                gpu_nvidia:
+                    - architecture: Ada
+                      cudaCores: 2560
+                      memoryTotal: "6439305216"
+                      name: NVIDIA GeForce RTX 4050 Laptop GPU
+                      pciBusId: "00000000:01:00.0"
+                      uuid: GPU-a160454a-c806-d3b8-827b-74b69d10b9ae
+                host: gaurav-LOQ-15IRX9
+                memory:
+                    total: "16456249344"
+                os: Linux-7.0.0-44-generic-x86_64-with-glibc2.39
+                program: /home/gaurav/Programming/TEM/experiments/step1_explore_data.py
+                python: CPython 3.11.14
+                root: /home/gaurav/Programming/TEM
+                startedAt: "2026-12-07T18:42:44.459663Z"
+                writerId: 01a251d0-be71-7dc7-9ee2-027075508a41
+        m: []
+        python_version: 3.11.14
+        t:
+            "1":
+                - 1
+            "2":
+                - 1
+            "3":
+                - 2
+                - 15
+                - 16
+            "4": 3.11.14
+            "5": 0.31.3
+            "8":
+                - 2
+                - 17
+            "12": 0.31.3
+            "13": linux-x86_64
+experiment_name:
+    value: step1_tiny_grid_explore
+grid_size:
+    value: 5
+heldout_frac:
+    value: 0.2
+n_envs:
+    value: 3
+n_train_trajectories:
+    value: 100
+n_val_trajectories:
+    value: 20
+obs_dim:
+    value: 16
+seed:
+    value: 42
+traj_length:
+    value: 20

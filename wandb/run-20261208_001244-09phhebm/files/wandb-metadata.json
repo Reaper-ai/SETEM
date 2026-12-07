@@ -1,0 +1,40 @@
+{
+  "os":  "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "python":  "CPython 3.11.14",
+  "startedAt":  "2026-12-07T18:42:44.459663Z",
+  "program":  "/home/gaurav/Programming/TEM/experiments/step1_explore_data.py",
+  "codePath":  "experiments/step1_explore_data.py",
+  "codePathLocal":  "experiments/step1_explore_data.py",
+  "email":  "gauravupreti232+github@gmail.com",
+  "root":  "/home/gaurav/Programming/TEM",
+  "host":  "gaurav-LOQ-15IRX9",
+  "executable":  "/home/gaurav/Programming/TEM/.venv/bin/python3",
+  "cpu_count":  10,
+  "cpu_count_logical":  16,
+  "gpu":  "NVIDIA GeForce RTX 4050 Laptop GPU",
+  "gpu_count":  1,
+  "disk":  {
+    "/":  {
+      "total":  "236788531200",
+      "used":  "201536856064"
+    }
+  },
+  "memory":  {
+    "total":  "16456249344"
+  },
+  "cpu":  {
+    "model":  "13th Gen Intel(R) Core(TM) i5-13450HX"
+  },
+  "gpu_nvidia":  [
+    {
+      "name":  "NVIDIA GeForce RTX 4050 Laptop GPU",
+      "memoryTotal":  "6439305216",
+      "cudaCores":  2560,
+      "architecture":  "Ada",
+      "uuid":  "GPU-a160454a-c806-d3b8-827b-74b69d10b9ae",
+      "pciBusId":  "00000000:01:00.0"
+    }
+  ],
+  "cudaVersion":  "13.0",
+  "writerId":  "01a251d0-be71-7dc7-9ee2-027075508a41"
+}

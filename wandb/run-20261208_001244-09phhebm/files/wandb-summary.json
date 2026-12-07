@@ -1,0 +1,1 @@
+{"obs_dim":16,"n_total_edges":40,"heldout_frac_actual":0.2,"_runtime":4.106,"n_train_edges":32,"n_train_trajectories":100,"n_heldout_edges":8,"n_val_trajectories":20,"_wandb":{"runtime":4.106},"_step":1,"_timestamp":1.796668966037329e+09,"n_states":25,"n_envs":3,"heldout_edges_verified":8}

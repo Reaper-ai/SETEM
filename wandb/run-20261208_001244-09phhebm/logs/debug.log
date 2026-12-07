@@ -1,0 +1,23 @@
+2026-12-08 00:12:44,462 INFO    MainThread:887968 [wandb_setup.py:_flush():81] Current SDK version is 0.31.3
+2026-12-08 00:12:44,462 INFO    MainThread:887968 [wandb_setup.py:_flush():81] Configure stats pid to 887968
+2026-12-08 00:12:44,462 INFO    MainThread:887968 [wandb_setup.py:_flush():81] Loading settings from environment variables
+2026-12-08 00:12:44,462 INFO    MainThread:887968 [wandb_init.py:setup_run_log_directory():744] Logging user logs to /home/gaurav/Programming/TEM/wandb/run-20261208_001244-09phhebm/logs/debug.log
+2026-12-08 00:12:44,462 INFO    MainThread:887968 [wandb_init.py:setup_run_log_directory():745] Logging internal logs to /home/gaurav/Programming/TEM/wandb/run-20261208_001244-09phhebm/logs/debug-internal.log
+2026-12-08 00:12:44,462 INFO    MainThread:887968 [wandb_init.py:init():788] calling init triggers
+2026-12-08 00:12:44,462 INFO    MainThread:887968 [wandb_init.py:init():793] wandb.init called with sweep_config: {}
+config: {'experiment_name': 'step1_tiny_grid_explore', 'grid_size': 5, 'n_envs': 3, 'obs_dim': 16, 'heldout_frac': 0.2, 'seed': 42, 'traj_length': 20, 'n_train_trajectories': 100, 'n_val_trajectories': 20, '_wandb': {}}
+2026-12-08 00:12:44,462 INFO    MainThread:887968 [wandb_init.py:init():836] starting backend
+2026-12-08 00:12:44,462 INFO    MainThread:887968 [wandb_init.py:init():851] sending inform_init request
+2026-12-08 00:12:44,466 INFO    MainThread:887968 [wandb_init.py:init():856] backend started and connected
+2026-12-08 00:12:44,467 INFO    MainThread:887968 [wandb_init.py:init():926] updated telemetry
+2026-12-08 00:12:44,473 INFO    MainThread:887968 [wandb_init.py:init():944] communicating run to backend with 90.0 second timeout
+2026-12-08 00:12:45,935 INFO    MainThread:887968 [wandb_run.py:_console_start():2531] atexit reg
+2026-12-08 00:12:45,935 INFO    MainThread:887968 [wandb_run.py:_redirect():2381] redirect: wrap_raw
+2026-12-08 00:12:45,936 INFO    MainThread:887968 [wandb_run.py:_redirect():2450] Wrapping output streams.
+2026-12-08 00:12:45,936 INFO    MainThread:887968 [wandb_run.py:_redirect():2473] Redirects installed.
+2026-12-08 00:12:45,937 INFO    MainThread:887968 [wandb_init.py:init():1011] run started, returning control to user process
+2026-12-08 00:12:48,579 INFO    MainThread:887968 [wandb_run.py:_finish():2303] finishing run gauravupreti232-github-indian-institute-of-information-/TEM/09phhebm
+2026-12-08 00:12:48,580 INFO    MainThread:887968 [wandb_run.py:_atexit_cleanup():2498] got exitcode: 0
+2026-12-08 00:12:48,580 INFO    MainThread:887968 [wandb_run.py:_restore():2480] restore
+2026-12-08 00:12:48,580 INFO    MainThread:887968 [wandb_run.py:_restore():2486] restore done
+2026-12-08 00:12:53,753 INFO    MainThread:887968 [wandb_run.py:_footer_sync_info():3959] logging synced files

@@ -1,0 +1,21 @@
+
+Dataset Statistics:
+  n_states: 25
+  n_envs: 3
+  obs_dim: 16
+  n_total_edges: 40
+  n_heldout_edges: 8
+  n_train_edges: 32
+  n_train_trajectories: 100
+  n_val_trajectories: 20
+  heldout_frac_actual: 0.2
+
+Sample trajectory (len=20):
+  States: [8, 3, 8, 7, 2, 7, 6, 5, 6, 1]...
+
+Observations shape: torch.Size([3, 25, 16])
+  Env 0, State 0 (first 8 dims): [0.3433002531528473, 1.5306947231292725, 1.3763165473937988, -1.598405361175537, -0.37932243943214417, 1.2794387340545654, -1.9615408182144165, -0.5952699184417725]
+
+Held-out edge verification: 8/8 edges absent from training adj.
+
+Plot saved: experiments/plots/step1_adjacency.png
