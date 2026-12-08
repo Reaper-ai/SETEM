@@ -256,27 +256,7 @@ class TEMCore(nn.Module):
             x_proj = g_t @ self.W_out.T
 
         # Memory retrieval (not differentiable through memory)
-        with torch.no_grad():
-            if self.memory_type == "hebbian":
-                x_mem = self.memory.retrieve(g_t.detach())
-            elif self.memory_type == "engram":
-                if self.bind_mode == "successor":
-                    # Hetero-associative cue: [key ; zeros] → take value part
-                    key = F.normalize(g_t.detach(), p=2, dim=-1)
-                    cue = torch.cat(
-                        [key, torch.zeros(self.n_x, dtype=key.dtype)]
-                    )
-                    x_mem = self.memory.retrieve(cue)[self.n_g:]
-                elif x_t is not None:
-                    # Legacy: retrieve with the observation as cue
-                    cue = x_t.detach()
-                    if cue.dim() == 2:
-                        cue = cue.mean(dim=0)
-                    x_mem = self.memory.retrieve(cue)
-                else:
-                    x_mem = torch.zeros_like(x_proj)
-            else:
-                x_mem = torch.zeros_like(x_proj)
+        x_mem = self.retrieve_from_memory(g_t, x_t=x_t)
 
         # Combine: learned projection + memory hint
         x_pred = x_proj + self.memory_hint_weight * x_mem
@@ -284,6 +264,48 @@ class TEMCore(nn.Module):
             x_pred = F.normalize(x_pred, p=2, dim=-1)
 
         return x_pred
+
+    def retrieve_from_memory(
+        self, g_t: torch.Tensor | None = None, x_t: torch.Tensor | None = None
+    ) -> torch.Tensor:
+        """Raw memory-only retrieval for an abstract state (no W_out term).
+
+        Returns the bound memory's estimate of the observation associated
+        with ``g_t`` — the channel used by the Stage-7 zero-shot retrieval
+        query (``x_mem`` alone, i.e. lambda = 1 and no learned projection).
+
+        Args:
+            g_t: Abstract state cue; defaults to the current state.
+            x_t: Current observation (only used by legacy engram binding).
+
+        Returns:
+            Retrieved observation, shape (n_x,) or (batch, n_x);
+            zeros if memory has nothing relevant to return.
+        """
+        if g_t is None:
+            g_t = self.g_t
+
+        with torch.no_grad():
+            if self.memory_type == "hebbian":
+                return self.memory.retrieve(g_t.detach())
+
+            if self.memory_type == "engram":
+                if self.bind_mode == "successor":
+                    # Hetero-associative cue: [key ; zeros] → take value part
+                    key = F.normalize(g_t.detach(), p=2, dim=-1)
+                    cue = torch.cat(
+                        [key, torch.zeros(self.n_x, dtype=key.dtype)]
+                    )
+                    return self.memory.retrieve(cue)[self.n_g:]
+                if x_t is not None:
+                    # Legacy: retrieve with the observation as cue
+                    cue = x_t.detach()
+                    if cue.dim() == 2:
+                        cue = cue.mean(dim=0)
+                    return self.memory.retrieve(cue)
+                return torch.zeros(self.n_x, dtype=g_t.dtype)
+
+            return torch.zeros(self.n_x, dtype=g_t.dtype)
 
     def forward(
         self, x_t: torch.Tensor, bind: bool = True
