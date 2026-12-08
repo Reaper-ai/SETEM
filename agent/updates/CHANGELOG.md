@@ -2,7 +2,7 @@
 
 All notable changes to the project.
 
-## [Unreleased] — 2026-12-08
+## [Unreleased] — 2026-12-09
 
 ### Added
 - Project skeleton: configs/, src/, experiments/, agent/
@@ -81,3 +81,45 @@ All notable changes to the project.
   2. prediction L2-normalized to ‖1‖ vs targets ‖x‖ ≈ 4 → `normalize_pred: false`
   3. memory hint retrieved x_t (cos(x_t, x_{t+1}) ≈ 0) → successor binding
 - TEM val cosine 0.085 → 0.34–0.36 at unchanged 2,048 params
+
+### Stage 7 Complete — 2026-12-09 — Zero-shot held-out edges + continual
+- `configs/exp7_zeroshot_continual.yaml` — 4 envs (E0–E2 continual, E3
+  novel ZS test), 3 seeds, t_ctx sweep [10, 20, 40], strict + revealed
+  conditions, 7 model variants, fixed Stage-6 TEM recipe
+- `experiments/step7_zeroshot_continual.py` — one sequential E0→E1→E2 run
+  per model/seed (no replay) yields both evaluations: R[k][j] probe matrix →
+  ACC/BWT, and ZS held-out-edge retrieval on E3. Two formatted tables
+  (spec-format strict + revealed control), hit-provenance analysis, W&B
+  logging, 4-panel plot
+- Doc: `agent/docs/stage7_zeroshot_continual.md`
+- Plot: `experiments/plots/step7_zeroshot_continual.png`
+
+#### Added — `TEMCore.retrieve_from_memory(g_t)`
+- Clean API for memory-only readout (no `W_out` term), factored out of
+  `predict_observation`; used by the Stage-7 ZS query. Probe evidence: on
+  covered queries pure retrieval = 2/2 correct while the trained
+  `W_out·g + 0.25·mem` = 0/16 — λ=0.25 lets the learned projection drown
+  the memory hint.
+
+#### Findings — strict protocol is information-theoretic chance
+- Held-out `(u→v)` appears nowhere (absent from `adj_train` in every env
+  AND never traversed by the strict walk; rooms are random vectors) → all
+  five TEM variants score ZS Top-1 0.000–0.021 vs chance 0.040, continual
+  ACC ≈ chance, BWT ≈ 0.
+- GRU (0.146) / transformer (0.083) exceed chance — but hit-provenance
+  attribution shows this is a **label-space artifact, not generalization**:
+  reshuffled per-env observations mean a held-out transition in E3's label
+  space is often a legal trained transition in env k's label space.
+  E0 (first stage) map explains **0** hits for every model; E2 (last stage,
+  weight recency) explains 10 of 12 attributable baseline hits.
+  Printed with every run as the `STRICT hit provenance` table.
+
+#### Findings — revealed (online-binding) condition discriminates
+- engram_tem: Top-1|covered = 0.509, ZS t40 = 0.229 (best of any model)
+- Continual ACC (revealed): TEM 0.097–0.208 vs baselines 0.028–0.035 (3–6×);
+  sw_etem leads at 0.208. Coverage of held-out queries = 0.396 at t_ctx=40.
+
+#### Changed — measurement must not perturb the continual run
+- R-probes reset/bind TEM memory, so `snapshot_memory`/`restore_memory`
+  copy the bound memory (Hebbian `M` or Engram slots) around every probe
+  batch. `deepcopy` is unusable: TEM's `g_t` carries a grad graph.

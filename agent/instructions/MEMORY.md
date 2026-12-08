@@ -3,10 +3,11 @@
 ## Project: Small-World Engram Tolman-Eichenbaum Machine (SW-ETEM)
 
 ### Current State
-- **Phase:** Stage 6 — Ablation study ✅ COMPLETE
-- **Last Updated:** 2026-12-08
-- **Active Task:** Next options — zero-shot held-out-edge test, continual
-  learning benchmark, nonlinear TEM readout head, larger grids.
+- **Phase:** Stage 7 — Zero-shot held-out-edge + continual benchmark ✅ COMPLETE
+- **Last Updated:** 2026-12-09
+- **Active Task:** Next options — raise `memory_hint_weight` / gate W_out by
+  retrieval confidence (probe showed λ=0.25 drowns the memory channel),
+  larger grids, nonlinear TEM readout head.
 
 ### Stage 1 Results (2026-12-08)
 - Grid: 5×5 = 25 states, 40 edges, 8 held out (20%)
@@ -89,6 +90,55 @@
 - W&B run: honest-lion-7 (gameh0vc) + re-run — synced
 - Plot: experiments/plots/step6_ablation.png
 
+### Stage 7 Results (2026-12-09) — Zero-shot + continual (3 seeds, mean ± std)
+Two conditions run side-by-side (user decision): **strict** = literal spec
+protocol (walk on `adj_train`, held-out edge never traversed) and
+**revealed** = online-binding control (walk on full adjacency).
+
+Table 1 — STRICT, t_ctx=40 (chance Top-1 = 1/25 = 0.040):
+| Model | ZS Top-1 | ZS Cos | Continual ACC | BWT |
+|---|---|---|---|---|
+| vanilla_tem | 0.000±0.000 | 0.043±0.048 | 0.035±0.026 | 0.010±0.015 |
+| random_sparse_tem | 0.000±0.000 | 0.021±0.041 | 0.035±0.026 | 0.000±0.026 |
+| sw_tem | 0.000±0.000 | 0.045±0.025 | 0.035±0.026 | −0.010±0.039 |
+| engram_tem | 0.021±0.029 | 0.099±0.029 | 0.021±0.000 | 0.000±0.026 |
+| sw_etem | 0.021±0.029 | 0.085±0.033 | 0.042±0.017 | 0.000±0.026 |
+| gru | 0.146±0.078 | 0.043±0.060 | 0.014±0.010 | −0.021±0.015 |
+| transformer | 0.083±0.078 | 0.093±0.079 | 0.042±0.000 | 0.031±0.026 |
+
+Table 2 — REVEALED (online binding), t_ctx sweep + continual:
+| Model | ZS t10 | ZS t20 | ZS t40 | Top-1\|cov | ACC | BWT |
+|---|---|---|---|---|---|---|
+| vanilla_tem | 0.104±0.029 | 0.042±0.029 | 0.104±0.029 | 0.259 | 0.118±0.026 | 0.083±0.053 |
+| random_sparse_tem | 0.146±0.029 | 0.083±0.059 | 0.083±0.029 | 0.259 | 0.118±0.020 | 0.042±0.039 |
+| sw_tem | 0.167±0.029 | 0.062±0.051 | 0.083±0.029 | 0.213 | 0.097±0.026 | 0.010±0.029 |
+| engram_tem | 0.125±0.000 | 0.104±0.106 | 0.229±0.156 | **0.509** | 0.181±0.010 | −0.042±0.053 |
+| sw_etem | 0.167±0.059 | 0.083±0.118 | 0.104±0.106 | 0.204 | **0.208±0.034** | 0.010±0.015 |
+| gru | 0.083±0.059 | 0.083±0.029 | 0.104±0.059 | 0.093 | 0.028±0.026 | 0.000±0.026 |
+| transformer | 0.125±0.088 | 0.062±0.088 | 0.104±0.078 | 0.204 | 0.035±0.020 | 0.021±0.029 |
+
+Key findings (full reasoning in `agent/docs/stage7_zeroshot_continual.md`):
+- **Strict = information-theoretic chance for TEM** (Top-1 0.000–0.021 vs
+  0.040): the (u→v) transition is absent from training AND the walk, and
+  rooms are random vectors → nothing to infer from.
+- **Baseline above-chance strict scores are a label-space artifact, not
+  generalization.** Reshuffled per-env labels mean a held-out transition in
+  E3's label space can be a legal trained transition in env k's label
+  space. HIT PROVENANCE (printed every run): E0 map explains **0** hits for
+  all models; E2 (LAST stage) explains 10 of 12 attributable GRU/transformer
+  hits → memorized vector maps + weight recency.
+- **Revealed discriminates:** engram_tem Top-1|covered = 0.509 and ZS t40 =
+  0.229 (best of any model); TEM continual ACC 0.097–0.208 vs baselines
+  0.028–0.035 (3–6× gap). Coverage at t40 = 0.396.
+- **λ=0.25 drowns the memory channel**: on covered queries pure
+  `retrieve_from_memory()` is right where `W_out·g + 0.25·mem` is wrong
+  (probe: 2/2 vs 0/16) → next lever is raising memory_hint_weight or
+  gating W_out.
+- New API: `TEMCore.retrieve_from_memory(g_t)`; R-probes snapshot/restore
+  memory (`deepcopy` fails: g_t carries a grad graph).
+- W&B: stage7 runs (tags stage7/zero-shot/continual/held-out-edges/tem)
+- Plot: experiments/plots/step7_zeroshot_continual.png
+
 ### Build Rules
 - Incremental: one module per turn, verify before moving on
 - No CLI arguments — all config via YAML files
@@ -106,7 +156,7 @@ src/topology/     → Stage 2: Watts-Strogatz small-world mask
 src/memory/       → Stage 3: Hebbian + Engram Hopfield
 src/models/       → Stage 4: TEM core + Stage 5: baselines
 src/utils/        → metrics + wandb tracking
-experiments/      → step1..step6 scripts (config-driven)
+experiments/      → step1..step7 scripts (config-driven)
 agent/            → this folder (memory, updates, docs)
 ```
 
@@ -142,6 +192,7 @@ agent/            → this folder (memory, updates, docs)
 | 3b | engram_hopfield.py | ✅ Done | 1deb818 |
 | 4 | tem_core.py | ✅ Done | 46e98c0 |
 | 5 | baselines.py | ✅ Done | f2043c2 |
-| 6 | step6_ablation_variants.py | ✅ Done | (this turn) |
+| 6 | step6_ablation_variants.py | ✅ Done | d2d6313 |
+| 7 | step7_zeroshot_continual.py | ✅ Done | (this turn) |
 | utils | tracking.py | ✅ Done | 3fb23b9 |
 | utils | metrics.py | ✅ Done | 3fb23b9 |
