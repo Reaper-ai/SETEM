@@ -74,7 +74,7 @@ def main(config_path: str = CONFIG_PATH) -> None:
 
     retrieval_sims = []
     for i, p in enumerate(patterns):
-        retrieved = mem.retrieve(p)
+        retrieved, _ = mem.retrieve(p)
         sim = F.cosine_similarity(
             p.unsqueeze(0), retrieved.unsqueeze(0)
         ).item()
@@ -131,7 +131,7 @@ def main(config_path: str = CONFIG_PATH) -> None:
     print("  Env A retention after learning B:")
     env_a_sims = []
     for i, p in enumerate(env_a):
-        retrieved = mem_cl.retrieve(p)
+        retrieved, _ = mem_cl.retrieve(p)
         sim = F.cosine_similarity(
             p.unsqueeze(0), retrieved.unsqueeze(0)
         ).item()
@@ -142,7 +142,7 @@ def main(config_path: str = CONFIG_PATH) -> None:
     print("  Env B retrieval:")
     env_b_sims = []
     for i, p in enumerate(env_b):
-        retrieved = mem_cl.retrieve(p)
+        retrieved, _ = mem_cl.retrieve(p)
         sim = F.cosine_similarity(
             p.unsqueeze(0), retrieved.unsqueeze(0)
         ).item()
@@ -176,7 +176,7 @@ def main(config_path: str = CONFIG_PATH) -> None:
         # Check retrieval
         sims_k = []
         for p in patterns:
-            retrieved = mem_k.retrieve(p)
+            retrieved, _ = mem_k.retrieve(p)
             sim = F.cosine_similarity(
                 p.unsqueeze(0), retrieved.unsqueeze(0)
             ).item()

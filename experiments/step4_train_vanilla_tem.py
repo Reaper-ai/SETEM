@@ -71,6 +71,7 @@ def main(config_path: str = CONFIG_PATH) -> None:
         engram_slots=exp_config["engram_slots"],
         engram_k_wta=exp_config["engram_k_wta"],
         engram_beta=exp_config["engram_beta"],
+        readout_mode="fixed",   # Stage-4 recipe (pre-dates the Stage-7.5 gate)
         seed=exp_config["seed"],
     )
 

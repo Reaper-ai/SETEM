@@ -47,7 +47,7 @@ def main(config_path: str = CONFIG_PATH) -> None:
     g1 = torch.randn(n_g)
     x1 = torch.randn(n_x)
     mem.bind(g1, x1)
-    x1_hat = mem.retrieve(g1)
+    x1_hat, _ = mem.retrieve(g1)
 
     sim1 = F.cosine_similarity(x1.unsqueeze(0), x1_hat.unsqueeze(0)).item()
     print(f"  cos(x, x_hat) after 1 binding: {sim1:.3f}")
@@ -72,7 +72,7 @@ def main(config_path: str = CONFIG_PATH) -> None:
 
         # Check retrieval for all previously bound pairs
         for i in range(t + 1):
-            x_hat = mem.retrieve(gs[i])
+            x_hat, _ = mem.retrieve(gs[i])
             sim = F.cosine_similarity(
                 xs[i].unsqueeze(0), x_hat.unsqueeze(0)
             ).item()
@@ -116,7 +116,7 @@ def main(config_path: str = CONFIG_PATH) -> None:
             mem_g.bind(gs[i], xs[i])
 
         # Check retention of first pair
-        x_hat = mem_g.retrieve(gs[0])
+        x_hat, _ = mem_g.retrieve(gs[0])
         sim = F.cosine_similarity(
             xs[0].unsqueeze(0), x_hat.unsqueeze(0)
         ).item()

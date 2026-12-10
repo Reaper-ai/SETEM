@@ -19,6 +19,13 @@ where:
 Retrieval (pattern completion):
 $$\\hat{\\mathbf{x}}_t = \\text{norm}(M_t^\\top \\mathbf{g}_t)$$
 
+Retrieval confidence (Stage 7.5 gating signal) — the normalized
+query-key match strength:
+$$c = \\|M_t^\\top \\hat{\\mathbf{g}}_t\\| / \\|M_t\\|_F \\in [0, 1]$$
+
+which, for unit keys/values, is the binding-weighted RMS match between
+the query and the keys stored in M (0 = empty memory or no key aligns).
+
 This is a transient memory — it overwrites as new experiences arrive,
 which is why the Engram Hopfield (Stage 3b) is needed for continual learning.
 """
@@ -111,7 +118,9 @@ class HebbianMemory:
 
         return self.M
 
-    def retrieve(self, g: torch.Tensor) -> torch.Tensor:
+    def retrieve(
+        self, g: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor]:
         """Retrieve sensory observation from abstract state.
 
         x_hat = norm(M^T @ g)
@@ -120,19 +129,42 @@ class HebbianMemory:
             g: Abstract state, shape (n_g,) or (batch, n_g).
 
         Returns:
-            Retrieved observation, shape (n_x,) or (batch, n_x).
+            (x_hat, confidence):
+                x_hat: Retrieved observation, L2-normalized, shape
+                    (n_x,) or (batch, n_x).
+                confidence: normalized query-key match strength
+                    ‖M^T ĝ‖ / ‖M‖_F ∈ [0, 1] (Cauchy–Schwarz, since ĝ
+                    is unit-norm). Because M = Σ_i w_i g_i ⊗ x_i with
+                    unit keys/values, this equals the binding-weighted
+                    RMS match between the query and the stored keys —
+                    0 for an empty memory or a query orthogonal to every
+                    bound key, growing as the query aligns with the
+                    bound keys. (Typical ceiling ≈ 1/√(Σw_i²)·max w_i;
+                    the gate threshold τ is learnable, so the absolute
+                    scale is absorbed per model.)
         """
         g = self._prep(g)
 
         if g.dim() == 1:
-            x_hat = self.M.T @ g
+            x_raw = self.M.T @ g
         else:
-            x_hat = g @ self.M
+            x_raw = g @ self.M
 
         # L2 normalize output
-        x_hat = F.normalize(x_hat, p=2, dim=-1)
+        x_hat = F.normalize(x_raw, p=2, dim=-1)
 
-        return x_hat
+        # Confidence: readout energy relative to the memory's total energy
+        mem_norm = torch.norm(self.M)
+        if mem_norm < 1e-8:
+            confidence = torch.zeros(
+                (), dtype=x_hat.dtype, device=x_hat.device
+            ) if g.dim() == 1 else torch.zeros(
+                g.shape[0], dtype=x_hat.dtype, device=x_hat.device
+            )
+        else:
+            confidence = (torch.norm(x_raw, dim=-1) / mem_norm).clamp(0.0, 1.0)
+
+        return x_hat, confidence
 
     def retrieve_g(self, x: torch.Tensor) -> torch.Tensor:
         """Retrieve abstract state from sensory observation (inverse binding).
@@ -196,11 +228,12 @@ if __name__ == "__main__":
     x1 = torch.randn(n_x)
 
     mem.bind(g1, x1)
-    x1_hat = mem.retrieve(g1)
+    x1_hat, conf1 = mem.retrieve(g1)
 
     sim = F.cosine_similarity(x1.unsqueeze(0), x1_hat.unsqueeze(0)).item()
     print(f"  Memory norm after 1 binding: {torch.norm(mem.M).item():.3f}")
     print(f"  cos(x1, x1_hat): {sim:.3f}")
+    print(f"  confidence: {conf1.item():.3f}")
     print(f"  ✓ Retrieved" if sim > 0.5 else "  ✗ Poor retrieval")
 
     # === Test 2: Multiple bindings ===
@@ -220,9 +253,9 @@ if __name__ == "__main__":
 
     # Check retrieval for each pair
     for i in range(n_pairs):
-        x_hat = mem.retrieve(gs[i])
+        x_hat, conf = mem.retrieve(gs[i])
         sim = F.cosine_similarity(xs[i].unsqueeze(0), x_hat.unsqueeze(0)).item()
-        print(f"    Pair {i}: cos = {sim:.3f}")
+        print(f"    Pair {i}: cos = {sim:.3f}, confidence = {conf.item():.3f}")
 
     # === Test 3: Decay effect ===
     print("\n--- Test 3: Decay effect (gamma) ---")
@@ -243,10 +276,11 @@ if __name__ == "__main__":
         for _ in range(9):
             mem.bind(torch.randn(n_g), torch.randn(n_x))
 
-        x_hat = mem.retrieve(g0)
+        x_hat, conf = mem.retrieve(g0)
         sim = F.cosine_similarity(x0.unsqueeze(0), x_hat.unsqueeze(0)).item()
         print(f"  γ={gamma:.2f}: retention cos = {sim:.3f}, "
-              f"‖M‖ = {torch.norm(mem.M).item():.3f}")
+              f"‖M‖ = {torch.norm(mem.M).item():.3f}, "
+              f"confidence = {conf.item():.3f}")
 
     # === Test 4: Batch binding ===
     print("\n--- Test 4: Batch binding ---")
@@ -272,5 +306,24 @@ if __name__ == "__main__":
     g_hat = mem.retrieve_g(x_test)
     sim_g = F.cosine_similarity(g_test.unsqueeze(0), g_hat.unsqueeze(0)).item()
     print(f"  cos(g, g_hat): {sim_g:.3f}")
+
+    # === Test 6: Confidence (query-key match strength) ===
+    print("\n--- Test 6: Retrieval confidence (match vs mismatch) ---")
+
+    mem_c = HebbianMemory(n_g=n_g, n_x=n_x, gamma=0.9)
+    for i in range(5):
+        mem_c.bind(gs[i], xs[i])
+
+    _, c_match = mem_c.retrieve(gs[0])
+    _, c_noise = mem_c.retrieve(torch.randn(n_g))
+    print(f"  Match query:  confidence = {c_match.item():.3f}")
+    print(f"  Random query: confidence = {c_noise.item():.3f}")
+    print("  ✓ discriminates" if c_match > c_noise
+          else "  ✗ does not discriminate")
+
+    mem_empty = HebbianMemory(n_g=n_g, n_x=n_x)
+    _, c_empty = mem_empty.retrieve(gs[0])
+    print(f"  Empty memory: confidence = {c_empty.item():.3f} "
+          f"{'✓' if c_empty.item() == 0.0 else '✗'}")
 
     print("\nDemo complete.")

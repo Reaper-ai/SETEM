@@ -51,6 +51,7 @@ tem:
   memory_hint_weight: 0.25
   normalize_pred: false
   full_sequence_loss: true
+  readout_mode: "fixed"       # Stage 7 baseline: x̂ = W_out g + λ·mem
   gamma: 0.9
   engram_slots: 32
   engram_k_wta: 4

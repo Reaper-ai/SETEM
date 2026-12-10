@@ -25,9 +25,20 @@ Memory binding (two modes, see `bind_mode`):
   $\\mathbf{x}_t$, which has cosine ≈ 0 with the target $\\mathbf{x}_{t+1}$
   and can only hurt next-step prediction.)
 
-Prediction:
-$$\\hat{\\mathbf{x}}_{t+1} = W_{out}\\mathbf{g}_t + \\lambda \\cdot
-\\text{retrieve}(\\mathbf{g}_t)$$
+Prediction (two readout modes, see `readout_mode`):
+- "gated" (default, Stage 7.5): confidence-gated blend
+  $$\\hat{\\mathbf{x}}_{t+1} = (1 - \\alpha_t) W_{out}\\mathbf{g}_t +
+  \\alpha_t \\cdot \\text{mem}_t, \\qquad
+  \\alpha_t = \\sigma\\big(\\gamma_{gate}(c_t - \\tau)\\big)$$
+  where $c_t \\in [0,1]$ is the memory's retrieval confidence (peak
+  Hopfield attention for the Engram, normalized query-key match strength
+  for the Hebbian) and $\\gamma_{gate}, \\tau$ are learnable scalars
+  (sharpness, threshold). High confidence → trust the recalled successor;
+  low confidence → fall back to the learned linear projection.
+- "fixed" (Stages 4–7 recipe): $\\hat{\\mathbf{x}}_{t+1} = W_{out}
+  \\mathbf{g}_t + \\lambda \\cdot \\text{retrieve}(\\mathbf{g}_t)$
+  with fixed $\\lambda$ = `memory_hint_weight`.
+
 optionally L2-normalized (`normalize_pred`, legacy behaviour).
 """
 
@@ -76,6 +87,7 @@ class TEMCore(nn.Module):
         bind_mode: Literal["current", "successor"] = "current",
         memory_hint_weight: float = 0.5,
         normalize_pred: bool = True,
+        readout_mode: Literal["fixed", "gated"] = "gated",
         seed: int = 42,
     ) -> None:
         """
@@ -91,8 +103,12 @@ class TEMCore(nn.Module):
             engram_beta: Inverse temperature for engram retrieval.
             bind_mode: "current" binds (g_t, x_t) [legacy]; "successor"
                 binds (g_{t-1}, x_t) so retrieval predicts x_{t+1}.
-            memory_hint_weight: λ, weight of memory retrieval in prediction.
+            memory_hint_weight: λ, weight of memory retrieval in prediction
+                (only used by readout_mode="fixed").
             normalize_pred: L2-normalize the final prediction (legacy).
+            readout_mode: "gated" (Stage 7.5) blends the projection and the
+                memory recall with α = σ(γ_gate·(c − τ)); "fixed" uses
+                x̂ = W_out·g + λ·mem (Stages 4–7 recipe).
             seed: Random seed.
         """
         super().__init__()
@@ -103,6 +119,7 @@ class TEMCore(nn.Module):
         self.bind_mode = bind_mode
         self.memory_hint_weight = memory_hint_weight
         self.normalize_pred = normalize_pred
+        self.readout_mode = readout_mode
 
         # Recurrent weights W_a
         self.W_a = nn.Parameter(torch.randn(n_g, n_g) * 0.1)
@@ -144,6 +161,14 @@ class TEMCore(nn.Module):
         # State
         self.g_t = torch.zeros(n_g, dtype=torch.float32)
         self._prev_g: torch.Tensor | None = None
+
+        # Confidence gate (Stage 7.5): α = σ(gate_gamma · (c − gate_tau)).
+        # Registered for both readout modes so fixed/gated runs share an
+        # identical parameter set (they are simply unused in "fixed").
+        self.gate_gamma = nn.Parameter(torch.tensor(4.0))   # sharpness γ
+        self.gate_tau = nn.Parameter(torch.tensor(0.5))     # threshold τ
+        self.last_gate: torch.Tensor | None = None          # α of last predict
+        self.last_confidence: torch.Tensor | None = None    # c of last predict
 
     def reset_state(self) -> None:
         """Reset the recurrent state g_t (and the pending successor key)."""
@@ -236,8 +261,16 @@ class TEMCore(nn.Module):
     ) -> torch.Tensor:
         """Predict next observation from current abstract state.
 
-        For Hebbian: x_hat = norm(W_out @ g_t) + memory retrieval
-        For Engram: retrieve from memory using x_t as cue
+        readout_mode="gated" (default, Stage 7.5):
+            α_t = σ(γ_gate · (c_t − τ)),  c_t = retrieval confidence
+            x̂ = (1 − α_t) · W_out g_t + α_t · mem_t
+        readout_mode="fixed" (Stages 4–7):
+            x̂ = W_out g_t + λ · mem_t
+
+        The confidence c_t comes from the memory (no gradient — bindings
+        are stored under no_grad), but γ_gate and τ are learnable: the
+        gradient of the loss w.r.t. them flows through α_t, so the model
+        learns where to place the trust threshold.
 
         Args:
             g_t: Optional override for abstract state.
@@ -255,15 +288,73 @@ class TEMCore(nn.Module):
         else:
             x_proj = g_t @ self.W_out.T
 
-        # Memory retrieval (not differentiable through memory)
-        x_mem = self.retrieve_from_memory(g_t, x_t=x_t)
+        # Memory retrieval + confidence (not differentiable through memory)
+        x_mem, confidence = self._retrieve_with_confidence(g_t, x_t=x_t)
 
-        # Combine: learned projection + memory hint
-        x_pred = x_proj + self.memory_hint_weight * x_mem
+        if self.readout_mode == "gated":
+            c = confidence.detach()
+            alpha = torch.sigmoid(self.gate_gamma * (c - self.gate_tau))
+            if alpha.dim() == 1:                 # batch: (B,) → (B, 1)
+                alpha = alpha.unsqueeze(-1)
+            x_pred = (1.0 - alpha) * x_proj + alpha * x_mem
+            self.last_gate = alpha.detach()
+        else:
+            # Fixed λ blend (Stage 4–7 recipe)
+            x_pred = x_proj + self.memory_hint_weight * x_mem
+            self.last_gate = None
+
+        self.last_confidence = (
+            confidence.detach() if torch.is_tensor(confidence) else confidence
+        )
+
         if self.normalize_pred:
             x_pred = F.normalize(x_pred, p=2, dim=-1)
 
         return x_pred
+
+    def _retrieve_with_confidence(
+        self, g_t: torch.Tensor | None = None, x_t: torch.Tensor | None = None
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Memory-only readout together with its retrieval confidence.
+
+        Returns:
+            (x_mem, confidence):
+                x_mem: Retrieved observation, shape (n_x,) or (batch, n_x).
+                confidence: c ∈ [0, 1] — peak Hopfield attention (engram)
+                    or normalized query-key match strength (hebbian).
+                    0 when the memory has nothing to return.
+        """
+        if g_t is None:
+            g_t = self.g_t
+
+        with torch.no_grad():
+            if self.memory_type == "hebbian":
+                return self.memory.retrieve(g_t.detach())
+
+            if self.memory_type == "engram":
+                if self.bind_mode == "successor":
+                    # Hetero-associative cue: [key ; zeros] → take value part
+                    key = F.normalize(g_t.detach(), p=2, dim=-1)
+                    cue = torch.cat(
+                        [key, torch.zeros(self.n_x, dtype=key.dtype)]
+                    )
+                    x_mem, confidence = self.memory.retrieve(cue)
+                    return x_mem[self.n_g:], confidence
+                if x_t is not None:
+                    # Legacy: retrieve with the observation as cue
+                    cue = x_t.detach()
+                    if cue.dim() == 2:
+                        cue = cue.mean(dim=0)
+                    return self.memory.retrieve(cue)
+                return (
+                    torch.zeros(self.n_x, dtype=g_t.dtype),
+                    torch.zeros((), dtype=g_t.dtype),
+                )
+
+            return (
+                torch.zeros(self.n_x, dtype=g_t.dtype),
+                torch.zeros((), dtype=g_t.dtype),
+            )
 
     def retrieve_from_memory(
         self, g_t: torch.Tensor | None = None, x_t: torch.Tensor | None = None
@@ -280,32 +371,12 @@ class TEMCore(nn.Module):
 
         Returns:
             Retrieved observation, shape (n_x,) or (batch, n_x);
-            zeros if memory has nothing relevant to return.
+            zeros if memory has nothing relevant to return. The matching
+            confidence is available from ``predict_observation`` metadata
+            (``confidence``) or via ``_retrieve_with_confidence``.
         """
-        if g_t is None:
-            g_t = self.g_t
-
-        with torch.no_grad():
-            if self.memory_type == "hebbian":
-                return self.memory.retrieve(g_t.detach())
-
-            if self.memory_type == "engram":
-                if self.bind_mode == "successor":
-                    # Hetero-associative cue: [key ; zeros] → take value part
-                    key = F.normalize(g_t.detach(), p=2, dim=-1)
-                    cue = torch.cat(
-                        [key, torch.zeros(self.n_x, dtype=key.dtype)]
-                    )
-                    return self.memory.retrieve(cue)[self.n_g:]
-                if x_t is not None:
-                    # Legacy: retrieve with the observation as cue
-                    cue = x_t.detach()
-                    if cue.dim() == 2:
-                        cue = cue.mean(dim=0)
-                    return self.memory.retrieve(cue)
-                return torch.zeros(self.n_x, dtype=g_t.dtype)
-
-            return torch.zeros(self.n_x, dtype=g_t.dtype)
+        x_mem, _ = self._retrieve_with_confidence(g_t, x_t=x_t)
+        return x_mem
 
     def forward(
         self, x_t: torch.Tensor, bind: bool = True
@@ -340,8 +411,13 @@ class TEMCore(nn.Module):
         metadata = {
             "memory_type": self.memory_type,
             "bind_mode": self.bind_mode,
+            "readout_mode": self.readout_mode,
             "state_norm": torch.norm(g_t).item(),
             "has_topology_mask": self.S is not None and self.S.sum() < self.S.numel(),
+            # Stage 7.5: trust gate α (None in "fixed" mode) and the
+            # retrieval confidence it is computed from
+            "gate_alpha": self.last_gate,
+            "confidence": self.last_confidence,
         }
 
         return TEMOutput(
@@ -486,5 +562,57 @@ if __name__ == "__main__":
     loss.backward()
     grad_norm = tem_loss.W_in.grad.norm().item()
     print(f"  W_in grad norm: {grad_norm:.6f}")
+
+    # === Test 7: Confidence-gated readout (Stage 7.5) ===
+    print("\n--- Test 7: Confidence-gated readout ---")
+
+    torch.manual_seed(0)
+    seq = [torch.randn(n_x) for _ in range(8)]
+
+    tem_g = TEMCore(n_g=n_g, n_x=n_x, memory_type="engram",
+                    bind_mode="successor", readout_mode="gated",
+                    normalize_pred=False)
+    tem_f = TEMCore(n_g=n_g, n_x=n_x, memory_type="engram",
+                    bind_mode="successor", readout_mode="fixed",
+                    memory_hint_weight=0.25, normalize_pred=False)
+
+    for m in (tem_g, tem_f):
+        m.reset_state()
+        for x in seq:
+            m.forward(x, bind=True)
+
+    out_g = tem_g.forward(seq[-1], bind=False)
+    out_f = tem_f.forward(seq[-1], bind=False)
+
+    print(f"  gated:  confidence={out_g.metadata['confidence'].item():.3f}, "
+          f"α={out_g.metadata['gate_alpha'].item():.3f}")
+    print(f"  fixed:  confidence={out_f.metadata['confidence'].item():.3f}, "
+          f"α={out_f.metadata['gate_alpha']}")
+    print(f"  learned gate scalars: γ={tem_g.gate_gamma.item():.3f}, "
+          f"τ={tem_g.gate_tau.item():.3f}")
+
+    diff = torch.norm(out_g.x_pred - out_f.x_pred).item()
+    print(f"  ‖x̂_gated − x̂_fixed‖ = {diff:.4f} "
+          f"{'✓ modes differ' if diff > 1e-6 else '✗ identical'}")
+
+    # Gradient must reach the gate scalars (they learn where to threshold)
+    tem_g.zero_grad()
+    loss = F.mse_loss(out_g.x_pred, torch.randn(n_x))
+    loss.backward()
+    g_gamma = tem_g.gate_gamma.grad
+    g_tau = tem_g.gate_tau.grad
+    print(f"  ∂L/∂γ_gate = {g_gamma.item():+.6f}, "
+          f"∂L/∂τ = {g_tau.item():+.6f} "
+          f"{'✓' if g_gamma is not None and g_tau is not None else '✗'}")
+
+    # Empty memory → confidence 0 → gate falls back to W_out·g
+    tem_e = TEMCore(n_g=n_g, n_x=n_x, memory_type="engram",
+                    bind_mode="successor", readout_mode="gated",
+                    normalize_pred=False)
+    out_e = tem_e.forward(seq[0], bind=False)
+    alpha_e = out_e.metadata["gate_alpha"].item()
+    print(f"  empty memory: confidence="
+          f"{out_e.metadata['confidence'].item():.3f}, α={alpha_e:.3f} "
+          f"{'✓ falls back to projection' if alpha_e < 0.6 else '✗'}")
 
     print("\nDemo complete.")

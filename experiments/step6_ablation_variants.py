@@ -186,6 +186,7 @@ def main(config_path: str = CONFIG_PATH) -> None:
             bind_mode=bind_mode,
             memory_hint_weight=hint,
             normalize_pred=normalize,
+            readout_mode="fixed",   # Stage-6 ablation predates the 7.5 gate
             seed=seed,
         )
         opt = torch.optim.Adam(model.parameters(), lr=tr_cfg["lr"])

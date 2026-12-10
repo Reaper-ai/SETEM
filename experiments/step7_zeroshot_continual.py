@@ -235,6 +235,7 @@ def main(config_path: str = CONFIG_PATH) -> None:
             bind_mode=tem_cfg["bind_mode"],
             memory_hint_weight=tem_cfg["memory_hint_weight"],
             normalize_pred=tem_cfg["normalize_pred"],
+            readout_mode=tem_cfg.get("readout_mode", "fixed"),
             seed=seed,
         )
 

@@ -1,0 +1,98 @@
+# configs/exp7b_gated_readout.yaml
+# Stage 7.5: confidence-gated memory readout vs the fixed λ readout
+#
+# Motivation (Stage 7): the bound memory already holds the right answer when
+# the context walk covered the queried edge — the pure-memory readout scored
+# Top-1|covered = 0.509 on engram_tem — yet the trained formula
+#
+#     x̂ = W_out·g + λ·mem,  λ = 0.25
+#
+# scored ≈ 0 on the same queries: the linear projection drowns a strong
+# recall. Stage 7.5 replaces the fixed blend with a confidence gate
+#
+#     α_t = σ(γ · (c_t − τ)),   x̂ = (1 − α_t)·W_out·g_t + α_t·mem_t
+#
+# where c ∈ [0,1] is the memory's retrieval confidence (peak Hopfield
+# attention for the Engram, normalized query-key match strength for the
+# Hebbian) and γ (sharpness), τ (threshold) are learnable scalars.
+# readout_mode="fixed" keeps the exact Stage-4..7 formula, so the two arms
+# differ ONLY in the readout (same data, walks, seeds, schedule, budget).
+#
+# Benchmark = exact Stage 7 protocol:
+#   sequential E0 -> E1 -> E2 (no replay) + R[k][j] probes -> ACC / BWT,
+#   then zero-shot held-out-edge queries on novel env E3 after a context
+#   walk t_ctx in {10, 20, 40}, under both walk conditions.
+experiment_name: "step7b_gated_readout"
+n_x: 16
+n_g: 32
+
+data:
+  grid_size: 5
+  n_envs: 4              # E0..E2 = continual schedule, E3 = zero-shot test env
+  heldout_frac: 0.2      # 8 held-out edges, shared across all environments
+  seed: 42
+  traj_length: 15
+  n_train_trajectories: 20
+  n_val_trajectories: 5
+
+topology:
+  k: 4                   # ring-lattice degree (even)
+  beta: 0.1              # Watts-Strogatz rewiring probability
+  n_random_controls: 10
+
+training:
+  n_epochs: 50           # per continual stage (same budget as Stage 6/7)
+  n_sequences: 20
+  seq_length: 15
+  lr: 0.001
+  grad_clip: 1.0
+
+# Fixed TEM recipe (Stage 6) — readout mode is set by the readout loop,
+# NOT here: both arms are trained separately with identical settings.
+tem:
+  bind_mode: "successor"
+  memory_hint_weight: 0.25     # λ, only used by readout_mode="fixed"
+  normalize_pred: false
+  full_sequence_loss: true
+  gamma: 0.9
+  engram_slots: 32
+  engram_k_wta: 4
+  engram_beta: 10.0
+
+# The two arms being compared (trained independently: the readout changes
+# the gradients, so each arm gets its own sequential training run)
+readout_modes: ["fixed", "gated"]
+
+zeroshot:
+  test_env: 3                      # novel env, sensory labels never trained on
+  context_lengths: [10, 20, 40]    # exploration walk lengths (Stage-7 sweep)
+  headline_context: 40             # t_ctx used in the summary tables
+  query_directions: "both"         # each held-out edge queried both ways
+
+continual:
+  schedule: [0, 1, 2]              # sequential E0 -> E1 -> E2, no replay
+  eval_context_length: 40          # walk length for every R[k][j] probe
+
+# strict    = spec protocol (walk avoids held-out edges)
+# revealed  = online-binding control (walk may traverse held-out edges)
+conditions: ["strict", "revealed"]
+
+seeds: [42, 43, 44]
+
+variants:                          # Stage-6 TEM variants (baselines excluded:
+  - name: vanilla_tem              # there is no readout to gate in a GRU/TF)
+    topology: dense
+    memory: hebbian
+  - name: sw_tem
+    topology: small_world
+    memory: hebbian
+  - name: engram_tem
+    topology: dense
+    memory: engram
+  - name: sw_etem
+    topology: small_world
+    memory: engram
+
+wandb:
+  tags: ["stage7b", "gated-readout", "zero-shot", "continual", "tem"]
+  notes: "Confidence-gated readout α=σ(γ(c−τ)) vs fixed λ=0.25 blend on the Stage-7 zero-shot + continual benchmark"

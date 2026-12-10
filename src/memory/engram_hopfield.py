@@ -18,6 +18,12 @@ where E ∈ R^{N_E × n_p} is the prototype/engram matrix, β is inverse tempera
 Pattern completion:
 $$\\hat{\\mathbf{x}} = \\text{softmax}(\\beta E \\mathbf{g})$$
 
+Retrieval confidence (Stage 7.5 gating signal):
+$$c = \\max_i \\text{softmax}(\\beta_H E \\tilde{\\mathbf{q}})_i \\in [0, 1]$$
+
+i.e. the peak of the attention distribution: 1 = one slot dominates the
+recall, 1/N_active = every active slot matches equally (ambiguous).
+
 Continual learning: new experiences allocate sparse engram slots via k-WTA,
 preserving old memories while adding new ones (no catastrophic forgetting).
 """
@@ -199,7 +205,9 @@ class EngramHopfield:
 
         return self.E
 
-    def retrieve(self, cue: torch.Tensor, top_k: int = 3) -> torch.Tensor:
+    def retrieve(
+        self, cue: torch.Tensor, top_k: int = 3
+    ) -> tuple[torch.Tensor, torch.Tensor]:
         """Retrieve pattern from cue via Modern Hopfield attention.
 
         Pattern completion:
@@ -207,10 +215,19 @@ class EngramHopfield:
 
         Args:
             cue: Query pattern, shape (n_p,).
-            top_k: Number of top slots to use for retrieval.
+            top_k: Number of top slots to use for retrieval (legacy,
+                unused — retrieval is a soft attention over all active
+                slots).
 
         Returns:
-            Retrieved pattern, shape (n_p,).
+            (retrieved, confidence):
+                retrieved: Retrieved pattern, shape (n_p,).
+                confidence: max attention weight
+                    max_i softmax(β_H E q̃)_i ∈ [0, 1] — how sharply the
+                    slot population locks onto this cue. 1.0 = a single
+                    slot dominates (certain recall); → 1/N_active when
+                    all slots match equally (ambiguous / no match);
+                    0.0 when no slot is active (empty memory).
         """
         if cue.dim() != 1:
             raise ValueError(f"Expected 1D cue, got {cue.shape}")
@@ -218,7 +235,7 @@ class EngramHopfield:
         # Only use active slots
         active_indices = torch.where(self.active_mask)[0]
         if len(active_indices) == 0:
-            return torch.zeros(self.n_p)
+            return torch.zeros(self.n_p), torch.zeros(())
 
         active_E = self.E[active_indices]
 
@@ -236,7 +253,10 @@ class EngramHopfield:
         # Weighted sum of active slots
         retrieved = attn @ active_E
 
-        return retrieved
+        # Confidence = sharpness of the attention distribution
+        confidence = attn.max()
+
+        return retrieved, confidence
 
     def pattern_completion(
         self, partial_cue: torch.Tensor, n_iterations: int = 10
@@ -354,12 +374,12 @@ if __name__ == "__main__":
 
     retrieval_sims = []
     for i, p in enumerate(patterns):
-        retrieved = mem.retrieve(p)
+        retrieved, conf = mem.retrieve(p)
         sim = F.cosine_similarity(
             p.unsqueeze(0), retrieved.unsqueeze(0)
         ).item()
         retrieval_sims.append(sim)
-        print(f"  Pattern {i}: cos = {sim:.3f}")
+        print(f"  Pattern {i}: cos = {sim:.3f}, confidence = {conf.item():.3f}")
 
     avg_retrieval = sum(retrieval_sims) / len(retrieval_sims)
     print(f"  Average: {avg_retrieval:.3f}")
@@ -405,22 +425,22 @@ if __name__ == "__main__":
     print("  Environment A retention after learning B:")
     env_a_sims = []
     for i, p in enumerate(env_a_patterns):
-        retrieved = mem2.retrieve(p)
+        retrieved, conf = mem2.retrieve(p)
         sim = F.cosine_similarity(
             p.unsqueeze(0), retrieved.unsqueeze(0)
         ).item()
         env_a_sims.append(sim)
-        print(f"    Pattern {i}: cos = {sim:.3f}")
+        print(f"    Pattern {i}: cos = {sim:.3f}, confidence = {conf.item():.3f}")
 
     print("  Environment B retrieval:")
     env_b_sims = []
     for i, p in enumerate(env_b_patterns):
-        retrieved = mem2.retrieve(p)
+        retrieved, conf = mem2.retrieve(p)
         sim = F.cosine_similarity(
             p.unsqueeze(0), retrieved.unsqueeze(0)
         ).item()
         env_b_sims.append(sim)
-        print(f"    Pattern {i}: cos = {sim:.3f}")
+        print(f"    Pattern {i}: cos = {sim:.3f}, confidence = {conf.item():.3f}")
 
     avg_a = sum(env_a_sims) / len(env_a_sims)
     avg_b = sum(env_b_sims) / len(env_b_sims)
@@ -443,16 +463,40 @@ if __name__ == "__main__":
 
         # Check retrieval
         sims_k = []
+        confs_k = []
         for p in patterns:
-            retrieved = mem_k.retrieve(p)
+            retrieved, conf = mem_k.retrieve(p)
             sim = F.cosine_similarity(
                 p.unsqueeze(0), retrieved.unsqueeze(0)
             ).item()
             sims_k.append(sim)
+            confs_k.append(conf.item())
 
         avg_sim_k = sum(sims_k) / len(sims_k)
+        avg_conf_k = sum(confs_k) / len(confs_k)
 
         print(f"  k={k:2d}: active={state.metadata['n_active']:2d}, "
-              f"avg_retrieval={avg_sim_k:.3f}")
+              f"avg_retrieval={avg_sim_k:.3f}, avg_confidence={avg_conf_k:.3f}")
+
+    # === Test 7: Confidence discriminates match vs mismatch ===
+    print("\n--- Test 7: Retrieval confidence (match vs mismatch) ---")
+
+    mem_c = EngramHopfield(n_slots=n_slots, n_p=n_p, k_wta=k_wta, beta=beta)
+    target_p = torch.randn(n_p)
+    for p in [target_p] + [torch.randn(n_p) for _ in range(3)]:
+        mem_c.allocate(p)
+
+    _, c_match = mem_c.retrieve(target_p)
+    _, c_noise = mem_c.retrieve(torch.randn(n_p))
+    print(f"  Match cue:   confidence = {c_match.item():.3f}")
+    print(f"  Random cue:  confidence = {c_noise.item():.3f}")
+    print("  ✓ discriminates" if c_match > c_noise
+          else "  ✗ does not discriminate")
+
+    # Empty memory must report zero confidence (not a fake 1.0)
+    mem_empty = EngramHopfield(n_slots=n_slots, n_p=n_p)
+    _, c_empty = mem_empty.retrieve(target_p)
+    print(f"  Empty memory: confidence = {c_empty.item():.3f} "
+          f"{'✓' if c_empty.item() == 0.0 else '✗'}")
 
     print("\nDemo complete.")

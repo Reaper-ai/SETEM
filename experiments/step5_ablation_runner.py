@@ -87,11 +87,13 @@ def main(config_path: str = CONFIG_PATH) -> None:
         "tem_hebbian": TEMCore(
             n_g=32, n_x=n_x, memory_type="hebbian",
             topology_mask=topology_mask, seed=exp_config["seed"],
+            readout_mode="fixed",   # Stage-5 recipe (pre-gate)
         ),
         "tem_engram": TEMCore(
             n_g=32, n_x=n_x, memory_type="engram",
             engram_slots=32, engram_k_wta=4,
             topology_mask=topology_mask, seed=exp_config["seed"],
+            readout_mode="fixed",   # Stage-5 recipe (pre-gate)
         ),
         "gru": GRUBaseline(n_x=n_x, hidden_dim=exp_config["hidden_dim"]),
         "transformer": TransformerBaseline(
