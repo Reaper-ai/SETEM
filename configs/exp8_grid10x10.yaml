@@ -1,0 +1,149 @@
+# configs/exp8_grid10x10.yaml
+# Stage 8: scale SW-ETEM from the 5x5 toy grid to a 10x10 grid, exploit
+# small-world sparsity for active-parameter/FLOP savings, and test a
+# lightweight 2-layer GELU MLP in the structural projection branch.
+#
+# Scale (vs Stage 7 / 7.5, which ran on 5x5 = 25 states, n_g=32, obs=16):
+#   10x10 grid            100 states, 180 undirected edges, 36 held out
+#                         -> 72 directed zero-shot queries (chance 1/100)
+#   8 environments        E0..E5 = continual schedule, E6..E7 = novel envs
+#                         for zero-shot (pooled over both)
+#   obs_dim 32, n_g 128   4x larger state space and sensory dimension
+#   topology k=16         Watts-Strogatz density rho = k/n = 16/128 = 0.125
+#                         (ER control: p = k/(n-1) -> E[rho] = 0.125 too)
+#                         -> 87.5% of W_a entries are structurally zero, so
+#                         the sparse arms pay 1/8 of the recurrent FLOPs and
+#                         report 1/8 of the active parameters
+#   engram_slots 128      one slot per state, engram_top_k=12 restricts the
+#                         Hopfield attention to the 12 best-matching slots
+#                         (128 active slots otherwise blur the recall)
+#
+# Projection branch (the new deliverable): every TEM variant below runs with
+# proj_type="linear" (x_proj = W_out g, the Stage 4-7.5 decoder) EXCEPT the
+# two *_mlp arms, which replace W_out with a compact 2-layer GELU head
+# (Linear(128,64) -> GELU -> Linear(64,32)). readout_mode + scale_match are
+# held at the Stage-7.5 headline setting (gated_matched) for every TEM arm,
+# so the MLP arms differ from their linear twins in exactly one thing.
+#
+# Unified table: Model | Active Params | rho | Val MSE | Val Cos |
+#                ZS Top-1|cov (t=100) | Continual ACC | BWT
+experiment_name: "step8_grid10x10_scale"
+n_x: 32
+n_g: 128
+
+data:
+  grid_size: 10              # 100 states (Stage 7: 5)
+  n_envs: 8                  # E0..E5 continual, E6..E7 novel zero-shot
+  heldout_frac: 0.2          # 36 of 180 edges held out -> 72 directed queries
+  seed: 42
+  traj_length: 30
+  n_train_trajectories: 24
+  n_val_trajectories: 8
+
+topology:
+  k: 16                      # ring-lattice degree, even; rho = k/n = 0.125
+  beta: 0.1                  # Watts-Strogatz rewiring probability
+  n_random_controls: 10
+
+training:
+  n_epochs: 30               # per continual stage (one model/seed = ~63 s,
+                             # so the 27 trainings cost ~28 min)
+  n_sequences: 24
+  seq_length: 30
+  lr: 0.001
+  grad_clip: 1.0
+
+# Fixed TEM recipe (Stage 6) + Stage-7.5 readout. Every TEM arm in this
+# benchmark uses the headline gated_matched readout; proj_type is per-variant.
+tem:
+  bind_mode: "successor"
+  memory_hint_weight: 0.25    # lambda, unused by readout_mode="gated"
+  normalize_pred: false
+  full_sequence_loss: true
+  readout_mode: "gated"       # all TEM arms: x̂ = (1-α)·project(g) + α·mem
+  scale_match: true           # ...with the memory term scaled to ‖project(g)‖
+  proj_type: "linear"         # default; the *_mlp variants override it
+  gamma: 0.9
+  engram_slots: 128           # one prototype per state
+  engram_k_wta: 8             # slots updated per binding (sparsity control)
+  engram_top_k: 12            # Stage 8: attention restricted to top-12 slots
+  engram_beta: 10.0
+
+baselines:
+  hidden_dim: 64
+  d_model: 64
+  nhead: 4
+  num_layers: 2
+  max_seq_len: 512            # walks reach 201 tokens, so size the PE buffer
+
+# Validation protocol (Stage 8): next-observation MSE/cosine on the held-out
+# validation walks, per env, with the memory RESET and re-bound ONLINE while
+# scoring (bind=True) — i.e. the model is scored exactly the way it is
+# trained, on trajectories it has not seen. Averaged over E0..E5.
+# (Stage 6 scored with bind=False on an accumulating memory; the change is
+# deliberate so Val MSE is comparable to the online-binding ZS protocol.)
+val:
+  envs: [0, 1, 2, 3, 4, 5]
+  bind_online: true
+
+zeroshot:
+  test_envs: [6, 7]          # two novel envs, pooled (144 directed queries)
+  context_lengths: [50, 100, 200]   # exploration walk lengths (scaled x2.5)
+  headline_context: 100       # t_ctx used in the unified table
+  query_directions: "both"    # each held-out edge queried both ways
+  conditions: ["strict", "revealed"]
+
+continual:
+  schedule: [0, 1, 2, 3, 4, 5]      # sequential E0 -> E5, no replay
+  eval_context_length: 200          # walk length for every R[k][j] probe
+  conditions: ["revealed"]          # Stage 7: strict = information-theoretic
+                                    # chance at 1/100, so it is not re-run
+
+seeds: [42, 43, 44]
+
+# 9 arms = the 7 required models (all gated_matched linear) + 2 MLP arms
+# that isolate proj_type (identical in every other respect).
+variants:
+  - name: vanilla_tem
+    topology: dense
+    memory: hebbian
+    proj: linear
+  - name: random_sparse_tem
+    topology: random
+    memory: hebbian
+    proj: linear
+  - name: sw_tem
+    topology: small_world
+    memory: hebbian
+    proj: linear
+  - name: engram_tem
+    topology: dense
+    memory: engram
+    proj: linear
+  - name: sw_etem
+    topology: small_world
+    memory: engram
+    proj: linear
+  - name: gru
+    topology: none
+    memory: none
+    proj: none
+  - name: transformer
+    topology: none
+    memory: none
+    proj: none
+  - name: engram_tem_mlp       # MLP ablation of engram_tem
+    topology: dense
+    memory: engram
+    proj: mlp
+  - name: sw_etem_mlp          # MLP ablation of sw_etem
+    topology: small_world
+    memory: engram
+    proj: mlp
+
+wandb:
+  tags: ["stage8", "scale", "10x10", "sparsity", "mlp-projection",
+          "zero-shot", "continual", "tem"]
+  notes: "SW-ETEM on the 10x10 grid (100 states, n_g=128): active-param/FLOP
+    savings at rho=0.125 and a 2-layer GELU projection head, unified
+    zero-shot + continual benchmark"

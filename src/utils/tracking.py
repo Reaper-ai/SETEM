@@ -56,6 +56,19 @@ class WandbTracker:
         else:
             self.run.log(metrics)
 
+    def log_table(
+        self, name: str, columns: list[str], data: list[list]
+    ) -> None:
+        """Log a tabular summary (e.g. a benchmark table) to the run.
+
+        Args:
+            name: Key for the logged table (e.g. "table/unified").
+            columns: Column headers.
+            data: One row per entry, aligned with `columns`.
+        """
+        table = self._wandb.Table(columns=columns, data=data)
+        self.run.log({name: table})
+
     def log_artifact(self, file_path: str | Path) -> None:
         """Log a file as an artifact to the current run."""
         artifact = self._wandb.Artifact(
