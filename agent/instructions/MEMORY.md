@@ -319,6 +319,6 @@ agent/            → this folder (memory, updates, docs)
 | 6 | step6_ablation_variants.py | ✅ Done | d2d6313 |
 | 7 | step7_zeroshot_continual.py | ✅ Done | 7b8b54d |
 | 7.5 | step7b_gated_readout.py | ✅ Done | 3b81f03 + 472475c |
-| 8 | step8_grid10x10_scale.py | ✅ Done | 140dfa0 + 39a7d7a + f945354 |
+| 8 | step8_grid10x10_scale.py | ✅ Done | 140dfa0 + 39a7d7a + 47b57e0 |
 | utils | tracking.py | ✅ Done | 3fb23b9 |
 | utils | metrics.py | ✅ Done | 3fb23b9 |
