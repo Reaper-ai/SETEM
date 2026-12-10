@@ -18,10 +18,19 @@
 # readout_mode="fixed" keeps the exact Stage-4..7 formula, so the two arms
 # differ ONLY in the readout (same data, walks, seeds, schedule, budget).
 #
+# A mechanism probe then showed the raw blend is scale-asymmetric —
+# ‖W_out·g‖ ≈ 2.0–2.4 vs ‖mem‖ ≈ 0.4–0.5 — so any weight below 1 leaves
+# the prediction projection-dominated (the real dilution behind λ=0.25).
+# The benchmark therefore runs a 2×2 factorial over readout mode × scale
+# matching; the headline spec comparison is fixed vs gated, and the
+# *_matched arms isolate the scale effect. Every arm differs ONLY in the
+# readout (same data, walks, seeds, schedule, budget).
+#
 # Benchmark = exact Stage 7 protocol:
 #   sequential E0 -> E1 -> E2 (no replay) + R[k][j] probes -> ACC / BWT,
 #   then zero-shot held-out-edge queries on novel env E3 after a context
-#   walk t_ctx in {10, 20, 40}, under both walk conditions.
+#   walk t_ctx in {10, 20, 40}, under both walk conditions, plus the
+#   achievable-gate curve (blend swept over α at eval).
 experiment_name: "step7b_gated_readout"
 n_x: 16
 n_g: 32
@@ -59,9 +68,26 @@ tem:
   engram_k_wta: 4
   engram_beta: 10.0
 
-# The two arms being compared (trained independently: the readout changes
-# the gradients, so each arm gets its own sequential training run)
-readout_modes: ["fixed", "gated"]
+# The four arms of the 2×2 factorial (readout mode × scale matching).
+# Each arm is trained independently: the readout changes the gradients, so
+# every arm gets its own sequential training run with identical settings.
+#   fixed / gated            = the Stage-7.5 spec (raw memory term)
+#   fixed_matched / gated_matched = memory term rescaled to ‖W_out·g‖ first,
+#     because the raw channels are scale-asymmetric (‖p‖ ≈ 2.0–2.4 vs
+#     ‖m‖ ≈ 0.4–0.5), which is what actually drowns the recall
+readout_arms:
+  - name: fixed
+    readout_mode: "fixed"
+    scale_match: false
+  - name: gated
+    readout_mode: "gated"
+    scale_match: false
+  - name: fixed_matched
+    readout_mode: "fixed"
+    scale_match: true
+  - name: gated_matched
+    readout_mode: "gated"
+    scale_match: true
 
 zeroshot:
   test_env: 3                      # novel env, sensory labels never trained on

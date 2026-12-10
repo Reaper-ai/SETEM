@@ -39,6 +39,16 @@ Prediction (two readout modes, see `readout_mode`):
   \\mathbf{g}_t + \\lambda \\cdot \\text{retrieve}(\\mathbf{g}_t)$
   with fixed $\\lambda$ = `memory_hint_weight`.
 
+Both modes accept `scale_match=True`, which rescales the memory term to
+$\\|W_{out}\\mathbf{g}_t\\|$ before blending. Stage 7.5 measured
+$\\|W_{out}\\mathbf{g}\\| \\approx 2.0$–$2.4$ vs
+$\\|\\text{mem}\\| \\approx 0.4$–$0.5$: the projection is 2–5× larger than
+the recall, so any weight below 1 leaves the blend projection-dominated
+(the actual dilution mechanism behind Stage 7's $\\lambda = 0.25$
+collapse). With scale matching the blend weight becomes a true mixing
+weight ($\\alpha = 0 \\to$ pure projection, $\\alpha = 1 \\to$ pure memory
+up to a positive scale, so cosine Top-1 endpoints are unchanged).
+
 optionally L2-normalized (`normalize_pred`, legacy behaviour).
 """
 
@@ -88,6 +98,7 @@ class TEMCore(nn.Module):
         memory_hint_weight: float = 0.5,
         normalize_pred: bool = True,
         readout_mode: Literal["fixed", "gated"] = "gated",
+        scale_match: bool = False,
         seed: int = 42,
     ) -> None:
         """
@@ -109,6 +120,15 @@ class TEMCore(nn.Module):
             readout_mode: "gated" (Stage 7.5) blends the projection and the
                 memory recall with α = σ(γ_gate·(c − τ)); "fixed" uses
                 x̂ = W_out·g + λ·mem (Stages 4–7 recipe).
+            scale_match: rescale the memory term to ‖W_out·g‖ before it is
+                blended (both readout modes). Stage 7.5 measured
+                ‖W_out·g‖ ≈ 2.0–2.4 vs ‖mem‖ ≈ 0.4–0.5, i.e. the linear
+                projection is 2–5× larger than the recall, so any weight
+                < 1 leaves the blend projection-dominated — the actual
+                dilution mechanism behind Stage 7's λ=0.25 collapse.
+                With scale matching α (or λ) becomes a true mixing weight:
+                α=0 → pure projection, α=1 → pure memory up to a positive
+                scale (cosine Top-1 endpoints unchanged).
             seed: Random seed.
         """
         super().__init__()
@@ -120,6 +140,7 @@ class TEMCore(nn.Module):
         self.memory_hint_weight = memory_hint_weight
         self.normalize_pred = normalize_pred
         self.readout_mode = readout_mode
+        self.scale_match = scale_match
 
         # Recurrent weights W_a
         self.W_a = nn.Parameter(torch.randn(n_g, n_g) * 0.1)
@@ -169,6 +190,7 @@ class TEMCore(nn.Module):
         self.gate_tau = nn.Parameter(torch.tensor(0.5))     # threshold τ
         self.last_gate: torch.Tensor | None = None          # α of last predict
         self.last_confidence: torch.Tensor | None = None    # c of last predict
+        self.last_scale_ratio: torch.Tensor | None = None   # ||p||/||m|| if scale_match
 
     def reset_state(self) -> None:
         """Reset the recurrent state g_t (and the pending successor key)."""
@@ -267,6 +289,10 @@ class TEMCore(nn.Module):
         readout_mode="fixed" (Stages 4–7):
             x̂ = W_out g_t + λ · mem_t
 
+        With ``scale_match=True`` the memory term is first rescaled to
+        ‖W_out g_t‖ so the blend weight is a true mixing weight (the raw
+        projection is 2–5× larger than the recall — see the constructor).
+
         The confidence c_t comes from the memory (no gradient — bindings
         are stored under no_grad), but γ_gate and τ are learnable: the
         gradient of the loss w.r.t. them flows through α_t, so the model
@@ -290,6 +316,19 @@ class TEMCore(nn.Module):
 
         # Memory retrieval + confidence (not differentiable through memory)
         x_mem, confidence = self._retrieve_with_confidence(g_t, x_t=x_t)
+
+        # Optional scale match: ||mem|| -> ||W_out g|| so that the blend
+        # weight controls the trade-off instead of the two channels' norms
+        if self.scale_match:
+            if x_proj.dim() == 1:
+                ratio = (x_proj.norm() / x_mem.norm().clamp_min(1e-8))
+            else:
+                ratio = (x_proj.norm(dim=-1, keepdim=True)
+                         / x_mem.norm(dim=-1, keepdim=True).clamp_min(1e-8))
+            x_mem = x_mem * ratio
+            self.last_scale_ratio = ratio.detach()
+        else:
+            self.last_scale_ratio = torch.ones(())
 
         if self.readout_mode == "gated":
             c = confidence.detach()
@@ -418,6 +457,10 @@ class TEMCore(nn.Module):
             # retrieval confidence it is computed from
             "gate_alpha": self.last_gate,
             "confidence": self.last_confidence,
+            "scale_ratio": (
+                float(self.last_scale_ratio.reshape(-1)[0])
+                if self.last_scale_ratio is not None else 1.0
+            ),
         }
 
         return TEMOutput(
@@ -614,5 +657,40 @@ if __name__ == "__main__":
     print(f"  empty memory: confidence="
           f"{out_e.metadata['confidence'].item():.3f}, α={alpha_e:.3f} "
           f"{'✓ falls back to projection' if alpha_e < 0.6 else '✗'}")
+
+    # === Test 8: scale_match (the Stage-7.5 dilution mechanism) ===
+    print("\n--- Test 8: scale_match — ‖W_out·g‖ vs ‖mem‖ ---")
+
+    tem_t = TEMCore(n_g=n_g, n_x=n_x, memory_type="engram",
+                    bind_mode="successor", readout_mode="gated",
+                    normalize_pred=False)
+    tem_t.reset_state()
+    for x in seq:
+        tem_t.forward(x, bind=True)
+    g_q = tem_t.g_t.clone()
+
+    tem_t.scale_match = False
+    x_raw = tem_t.predict_observation(g_q, x_t=seq[-1])
+    ratio = float(
+        (tem_t.W_out @ g_q).norm()
+        / tem_t._retrieve_with_confidence(g_q, x_t=seq[-1])[0].norm())
+    tem_t.scale_match = True
+    x_sm = tem_t.predict_observation(g_q, x_t=seq[-1])
+
+    print(f"  ‖W_out·g‖ / ‖mem‖ = {ratio:.2f}×  "
+          f"({'projection dominates' if ratio > 1.5 else 'balanced'})")
+    print(f"  metadata scale_ratio = "
+          f"{tem_t.last_scale_ratio.item():.2f} "
+          f"{'✓' if abs(tem_t.last_scale_ratio.item() - ratio) < 1e-4 else '✗'}")
+    diff = torch.norm(x_raw - x_sm).item()
+    print(f"  ‖x̂(scale_match) − x̂(raw)‖ = {diff:.4f} "
+          f"{'✓ scale matching changes the blend' if diff > 1e-6 else '✗'}")
+    # α = 1 endpoint: the rescaled memory term must have the projection's
+    # norm, so the gate's top end is genuinely memory-dominant
+    m_sm, _ = tem_t._retrieve_with_confidence(g_q, x_t=seq[-1])
+    p_sm = tem_t.W_out @ g_q
+    print(f"  ‖scaled mem‖ = {(m_sm * tem_t.last_scale_ratio).norm():.3f} "
+          f"vs ‖p‖ = {p_sm.norm():.3f} "
+          f"{'✓ endpoints match' if abs((m_sm * tem_t.last_scale_ratio).norm() - p_sm.norm()) < 1e-4 else '✗'}")
 
     print("\nDemo complete.")
