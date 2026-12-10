@@ -3,12 +3,14 @@
 ## Project: Small-World Engram Tolman-Eichenbaum Machine (SW-ETEM)
 
 ### Current State
-- **Phase:** Stage 7.5 — Confidence-gated memory readout ✅ COMPLETE
+- **Phase:** Stage 8 — 10×10 scale-up (sparsity savings + MLP head) ✅ COMPLETE
 - **Last Updated:** 2026-12-10
-- **Active Task:** Next options — larger grids (n=100), nonlinear TEM
-  readout head, calibrating gate confidence on *fresh-walk* statistics
-  (training-time confidence is uninformative: corr(α*, c) = 0.17 vs
-  0.43–0.90 at eval), engram slot capacity scaling.
+- **Active Task:** Next options — decay-sweep probe to separate the two
+  Hebbian-at-scale failure modes (γ=0.9 walk-length decay vs 1-matrix
+  capacity), a sparse `W_a` kernel to bank the ρ=0.125 FLOPs the mask
+  currently only *encodes*, calibrating Hebbian confidence so its gate can
+  open (τ≈0.59 vs c≈0.16), nonlinear readout heads on a task where the
+  structural channel is genuinely nonlinear.
 
 ### Stage 1 Results (2026-12-08)
 - Grid: 5×5 = 25 states, 40 edges, 8 held out (20%)
@@ -188,6 +190,65 @@ Table — revealed walk, t_ctx=40, Top-1\|cov (chance 0.040):
 - Plot: experiments/plots/step7b_gated_readout.png (9 panels incl.
   achievable-gate curve)
 
+### Stage 8 Results (2026-12-10) — 10×10 scale-up (3 seeds, mean ± std)
+**Scale:** 10×10 = 100 states, 180 edges (36 held out → 72 directed
+queries, **chance 1/100 = 0.010**), obs_dim 32, n_g 128, 8 envs
+(E0–E5 continual, E6–E7 novel ZS pooled → 144 queries), 6 continual
+stages. Topology k=16 → **ρ = 0.125**; engram 128 slots / k-WTA 8 /
+**top_k 12** retrieval. All TEM arms = Stage-7.5 headline `gated_matched`.
+W&B run: vital-durian-22 (oovxuxmk) — synced, 1,885 s (31 min).
+
+Unified table (revealed; R probes t=200, ZS t=100):
+| Model | Active Params | ρ | Val MSE | Val Cos | ZS Top-1\|cov | ACC | BWT |
+|---|---|---|---|---|---|---|---|
+| vanilla_tem | 24,578 | 1.000 | 1.053±0.003 | 0.169±0.003 | 0.013±0.018 | 0.007±0.002 | −0.002 |
+| random_sparse_tem | 10,314 | 0.129 | 1.014±0.003 | 0.183±0.003 | 0.000±0.000 | 0.007±0.002 | −0.006 |
+| sw_tem | 10,242 | 0.125 | 1.008±0.003 | 0.186±0.004 | 0.013±0.018 | 0.007±0.002 | −0.005 |
+| engram_tem | 24,578 | 1.000 | 1.039±0.007 | 0.246±0.002 | **0.518±0.016** | 0.132±0.013 | −0.009 |
+| **sw_etem** | **10,242** | **0.125** | **0.974±0.007** | **0.255±0.002** | 0.492±0.050 | 0.140±0.013 | +0.001 |
+| gru | 29,152 | 1.000 | 1.324±0.009 | 0.101±0.010 | 0.013±0.018 | 0.010±0.005 | +0.007 |
+| transformer | 103,904 | 1.000 | **0.916±0.021** | **0.437±0.013** | 0.013±0.018 | 0.011±0.006 | +0.007 |
+| engram_tem_mlp | 30,818 | 1.000 | 1.054±0.016 | 0.243±0.006 | 0.477±0.149 | **0.146±0.019** | +0.002 |
+| sw_etem_mlp | 16,482 | 0.125 | 0.989±0.008 | 0.250±0.004 | 0.510±0.051 | 0.139±0.017 | +0.002 |
+
+Key findings (full reasoning in `agent/docs/stage8_grid10x10.md`):
+- **Recipe transfers to 4× scale:** engram arms Top-1|cov 0.477–0.518
+  (≈50× chance) and ACC 0.132–0.146 (13–15× chance), BWT ≈ 0 with flat
+  E0→E5 retention curves; every Hebbian arm and both baselines sit at
+  chance. Stage-7.5's 0.509 → 0.518 on covered queries.
+- **Sparsity is free (slightly better):** sw_etem banks **58.3% fewer
+  active params** (10,242 vs 24,578, ρ=0.125) than dense engram_tem with
+  better Val MSE (0.974 vs 1.039) and Val Cos (0.255 vs 0.246), ZS within
+  seed noise. random_sparse ≡ sw at ρ≈0.13 → *being* sparse matters, the
+  WS pattern does not (it buys the 1/8 FLOP share).
+- **MLP head = no gain, +25% params:** ΔVal MSE +0.014 (both pairs, one
+  marginal ~1.7σ), ΔZS Top-1|cov −0.041 / +0.018 and ΔACC +0.014 / −0.001
+  all inside seed std (0.016–0.149). Linear `W_out·g` stays the default;
+  the structural channel is essentially linear (consistent with Stage 6's
+  linear ceiling).
+- **Transformer fits but does not retrieve:** best Val MSE/Cos
+  (0.916/0.437) yet chance ZS and ACC — validation loss and held-out-edge
+  retrieval are different capabilities at 4× scale too.
+- **Gate discriminates everywhere** (α|cov > α|miss, Δα = +0.023…+0.233),
+  but only engram arms open it (α 0.60–0.71, τ 0.11–0.27). Hebbian arms
+  stay shut (α 0.09–0.10: τ≈0.59 vs c≈0.16 — the Hebbian confidence
+  `‖Mᵀĝ‖/‖M‖_F` shrinks as6 stages of bindings accumulate) → 90%
+  projection, which is at chance. Leading hypothesis for the Hebbian
+  collapse: γ=0.9 decay vs 100–200-step walks (binding from mid-walk has
+  decayed to 0.9⁵⁰ ≈ 0.005 at query time) + single-matrix capacity.
+- **Strict = chance for every model** (0.000–0.009 vs 0.010); no
+  label-space-artifact hits this time (expected false hits ≈1.4/144).
+- Coverage: t50 0.116, t100 0.197, t200 0.303 — raw Top-1 grows with it
+  (engram_tem 0.058→0.104→0.150) while Top-1|cov stays ~0.4–0.55.
+- New API: `TEMCore(proj_type="linear"|"mlp", proj_hidden, engram_top_k)`
+  + `project(g_t)`; `EngramHopfield.retrieve(cue, top_k=None)`;
+  `WandbTracker.log_table()`.
+- Val protocol changed (deliberate): memory reset + **bind=True while
+  scoring**, per trajectory, averaged E0–E5 (Stage 6 used bind=False on an
+  accumulating memory) so Val MSE is comparable to the online-binding ZS.
+- Plot: experiments/plots/step8_grid10x10.png (Pareto / ZS-vs-context /
+  retention curves / gate α)
+
 ### Build Rules
 - Incremental: one module per turn, verify before moving on
 - No CLI arguments — all config via YAML files
@@ -205,7 +266,7 @@ src/topology/     → Stage 2: Watts-Strogatz small-world mask
 src/memory/       → Stage 3: Hebbian + Engram Hopfield
 src/models/       → Stage 4: TEM core + Stage 5: baselines
 src/utils/        → metrics + wandb tracking
-experiments/      → step1..step7 scripts (config-driven)
+experiments/      → step1..step8 scripts (config-driven)
 agent/            → this folder (memory, updates, docs)
 ```
 
@@ -222,6 +283,15 @@ agent/            → this folder (memory, updates, docs)
 - `full_sequence_loss: true` — mean loss over all timesteps, one backward
 - memory state persists across sequences during training; eval uses
   `bind=False` (no validation-time updates)
+- `proj_type` (Stage 8): `"linear"` (default, `x_proj = W_out g`) or
+  `"mlp"` (`Linear(n_g,h)-GELU-Linear(h,n_x)`, `proj_hidden` default
+  `max(n_g/2, n_x)`, **replaces** `W_out`). Both go through `project(g_t)`
+  so the gate / scale_match / readout are unchanged. Measured: no gain,
+  +25% params → keep `linear`.
+- `engram_top_k` (Stage 8): `None` = attention over all active slots
+  (Stages 3b–7.5), `12` = top-12 of 128 slots (sharper confidence, no
+  dilution by weakly-matching prototypes). Only affects `memory_type:
+  "engram"`.
 
 ### Key Hyperparameters (tiny_grid.yaml)
 - grid_size: 5
@@ -249,5 +319,6 @@ agent/            → this folder (memory, updates, docs)
 | 6 | step6_ablation_variants.py | ✅ Done | d2d6313 |
 | 7 | step7_zeroshot_continual.py | ✅ Done | 7b8b54d |
 | 7.5 | step7b_gated_readout.py | ✅ Done | 3b81f03 + 472475c |
+| 8 | step8_grid10x10_scale.py | ✅ Done | 140dfa0 + 39a7d7a + f945354 |
 | utils | tracking.py | ✅ Done | 3fb23b9 |
 | utils | metrics.py | ✅ Done | 3fb23b9 |

@@ -165,3 +165,80 @@ All notable changes to the project.
   sw_etem/gated_matched: Top-1|cov 0.269, ACC **0.188** (best in benchmark).
 - Blend beats both endpoints: achievable curve — matched α=0.75 → 0.266 vs
   projection 0.069 / memory 0.286; learned gated_matched lands on its curve.
+
+### Stage 8 Complete — 2026-12-10 — 10×10 scale-up, sparsity savings, MLP head
+- `src/models/tem_core.py` — `proj_type: "linear" | "mlp"` (+ `proj_hidden`,
+  default `max(n_g/2, n_x)`): the MLP **replaces** `W_out` with a compact
+  2-layer GELU head `Linear(n_g,h) → GELU → Linear(h,n_x)`; a new
+  `project(g_t)` helper hides the decoder difference so `predict_observation`,
+  the confidence gate and the `scale_match` norm ratio are identical for both.
+  New constructor args `engram_top_k`. Default stays `linear` (Stages 4–7.5
+  unaffected). Demo Test 9 covers params/grads/scale_match/default guard.
+- `src/memory/engram_hopfield.py` — `retrieve(cue, top_k=None)`: restrict the
+  Modern-Hopfield attention to the `top_k` best-matching active slots and
+  renormalize (Stage 8 uses 12 of 128 slots — a soft average over all 128
+  dilutes the recall and drags confidence toward `1/N_active`). `None`
+  preserves the exact Stage-3b…7.5 behaviour (guard test). `TEMCore` forwards
+  the flag on both engram retrieval paths.
+- `src/utils/tracking.py` — `WandbTracker.log_table()` (wandb.Table).
+- `configs/exp8_grid10x10.yaml` + `experiments/step8_grid10x10_scale.py` —
+  10×10 grid (100 states, 36 held-out edges → 72 directed queries, chance
+  1/100), obs_dim 32, n_g 128, topology k=16 (ρ = 0.125), engram 128 slots /
+  k-WTA 8 / top_k 12, 8 envs (E0–E5 continual, E6–E7 novel ZS pooled → 144
+  queries), context {50,100,200} / headline 100, R probes revealed-only
+  (Stage 7: strict = information-theoretic chance), budget 30 epochs × 24
+  traj × 30 steps × 6 stages. **9 arms × 3 seeds** = the 7 required models
+  (all `gated_matched`) + `engram_tem_mlp` / `sw_etem_mlp` (the `proj_type`
+  ablation). Prints unified table, ZS sweep, gate table, MLP-delta table and
+  sparsity accounting; 2×2 plot; all of it logged to W&B.
+- Doc: `agent/docs/stage8_grid10x10.md`
+- Plot: `experiments/plots/step8_grid10x10.png` (Pareto / ZS-vs-context /
+  retention curves / gate α)
+- W&B: vital-durian-22 (oovxuxmk), tags stage8/scale/10x10/sparsity/
+  mlp-projection/zero-shot/continual/tem — 1,885 s (31 min) for 27 trainings
+
+#### Findings — unified table (revealed; R t=200, ZS t=100, chance 0.010)
+| Model | Active Params | ρ | Val MSE | Val Cos | ZS Top-1\|cov | ACC | BWT |
+|---|---|---|---|---|---|---|---|
+| vanilla_tem | 24,578 | 1.000 | 1.053±0.003 | 0.169±0.003 | 0.013±0.018 | 0.007±0.002 | −0.002 |
+| random_sparse_tem | 10,314 | 0.129 | 1.014±0.003 | 0.183±0.003 | 0.000±0.000 | 0.007±0.002 | −0.006 |
+| sw_tem | 10,242 | 0.125 | 1.008±0.003 | 0.186±0.004 | 0.013±0.018 | 0.007±0.002 | −0.005 |
+| engram_tem | 24,578 | 1.000 | 1.039±0.007 | 0.246±0.002 | **0.518±0.016** | 0.132±0.013 | −0.009 |
+| **sw_etem** | **10,242** | **0.125** | **0.974±0.007** | **0.255±0.002** | 0.492±0.050 | 0.140±0.013 | +0.001 |
+| gru | 29,152 | 1.000 | 1.324±0.009 | 0.101±0.010 | 0.013±0.018 | 0.010±0.005 | +0.007 |
+| transformer | 103,904 | 1.000 | **0.916±0.021** | **0.437±0.013** | 0.013±0.018 | 0.011±0.006 | +0.007 |
+| engram_tem_mlp | 30,818 | 1.000 | 1.054±0.016 | 0.243±0.006 | 0.477±0.149 | **0.146±0.019** | +0.002 |
+| sw_etem_mlp | 16,482 | 0.125 | 0.989±0.008 | 0.250±0.004 | 0.510±0.051 | 0.139±0.017 | +0.002 |
+
+- **Scale holds:** engram arms Top-1|cov 0.477–0.518 (≈50× chance), ACC
+  0.132–0.146 (13–15× chance), BWT ≈ 0 with flat E0→E5 retention curves;
+  every Hebbian arm and both baselines at chance. Stage-7.5's 0.509 on
+  covered queries reproduces as 0.518.
+- **Sparsity is free (slightly better):** sw_etem banks **58.3% fewer
+  active params** (10,242 vs 24,578 at ρ=0.125 → 1/8 of the W_a FLOPs)
+  than dense engram_tem while *improving* Val MSE (−0.065) and Val Cos
+  (+0.009), with ZS and ACC inside seed noise. random_sparse ≡ sw at
+  ρ≈0.13 → being sparse is what matters, not the WS pattern.
+- **MLP head is a wash:** Δ active +6,240 (+25.4%), ΔVal MSE +0.014 in
+  both pairs, ΔZS Top-1|cov −0.041 / +0.018 and ΔACC +0.014 / −0.001 —
+  all inside the 0.016–0.149 seed std. Linear `W_out·g` stays the default;
+  the structural channel is essentially linear (Stage 6's linear ceiling).
+- **Transformer fits, does not retrieve:** best Val MSE/Cos (0.916/0.437)
+  yet chance ZS Top-1|cov (0.013) and ACC (0.011) — the Stage-6/7 split
+  between i.i.d. fit and held-out-edge retrieval survives 4× scale.
+- **Gate discriminates everywhere** (α|cov > α|miss, Δα +0.023…+0.233) but
+  only the engram arms open it (α 0.60–0.71, τ 0.11–0.27). Hebbian arms
+  stay shut: τ≈0.59 against c≈0.16 because the Hebbian confidence
+  `‖Mᵀĝ‖/‖M‖_F` shrinks as 6 stages of bindings accumulate → readout stays
+  ~90% projection, which is at chance on held-out edges.
+- **Strict = chance for all models** (0.000–0.009 vs 0.010); no
+  label-space-artifact hits (expected false hits ≈ 1.4 per 144 queries).
+- Coverage t50/t100/t200 = 0.116/0.197/0.303; raw Top-1 tracks it
+  (engram_tem 0.058 → 0.104 → 0.150) while Top-1|cov stays 0.40–0.56.
+- Hebbian collapse at scale (hypothesis, not yet probed): γ=0.9 decay vs
+  100–200-step walks (0.9⁵⁰ ≈ 0.005 by query time) + single-matrix
+  capacity — pure-mem Top-1 0.023–0.030 vs engram 0.093–0.106.
+- Val protocol change (deliberate, documented): memory reset and re-bound
+  ONLINE (`bind=True`) while scoring, per trajectory, averaged over E0–E5
+  (Stage 6 scored `bind=False` on an accumulating memory) so Val MSE is
+  comparable to the online-binding zero-shot protocol.
