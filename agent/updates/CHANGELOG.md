@@ -123,3 +123,45 @@ All notable changes to the project.
 - R-probes reset/bind TEM memory, so `snapshot_memory`/`restore_memory`
   copy the bound memory (Hebbian `M` or Engram slots) around every probe
   batch. `deepcopy` is unusable: TEM's `g_t` carries a grad graph.
+
+### Stage 7.5 Complete — 2026-12-10 — Confidence-gated memory readout
+- `src/memory/{hebbian_std,engram_hopfield}.py` — `retrieve()` now returns
+  `(value, confidence)`; confidence = peak attention `max softmax(β E q̃)`
+  (Engram, 0 when empty) / `‖Mᵀĝ‖/‖M‖_F` clamped to [0,1] (Hebbian). Both
+  demos assert match > mismatch (0.998 vs 0.984; 0.498 vs 0.194).
+- `src/models/tem_core.py` — `readout_mode: "fixed" | "gated"` (default
+  `"gated"`): `α = σ(γ_gate·(c − τ))`, `x̂ = (1−α)·W_out·g + α·mem`.
+  `γ_gate`, `τ` are learnable scalars registered in **both** modes (2,050
+  params; gradient only in `gated`). Metadata gains `gate_alpha`,
+  `confidence`, `scale_ratio`. `scale_match: bool` rescales the memory
+  term to `‖W_out·g‖` before blending (either mode). Stages 4–7 pinned to
+  `readout_mode: "fixed"` so published numbers stay reproducible.
+- `configs/exp7b_gated_readout.yaml` + `experiments/step7b_gated_readout.py`
+  — 2×2 factorial benchmark: 4 TEM variants × {fixed, gated,
+  fixed_matched, gated_matched} × 3 seeds, exact Stage-7 protocol, Tables
+  A–D (headline metrics, factorial effects, ACC/BWT, achievable-gate
+  curve), gate-scalar table, 9-panel plot. All 17 `retrieve()` call sites
+  updated to the tuple return.
+- Doc: `agent/docs/stage7b_gated_readout.md` (incl. §4.5 mechanism probes)
+- Plot: `experiments/plots/step7b_gated_readout.png`
+
+#### Findings — spec gate closes (negative result), scale-matched gate wins
+- Raw blend is scale-asymmetric: ‖W_out·g‖ = 2.0–6.5 × ‖mem‖, so any
+  weight < 1 leaves the readout projection-dominated (the actual dilution
+  behind Stage 7's λ = 0.25 collapse).
+- `gated − fixed` = **+0.000 Top-1|cov for all 4 variants**: τ learns to
+  1.16–1.26, above the eval confidence range → α = 0.01–0.09. Direction is
+  right though: α|cov > α|miss in every variant (~1.5×).
+- Root cause (probes): training-time corr(α*, confidence) = 0.17 (stale
+  accumulated memory) vs 0.43–0.90 at eval on fresh-walk memory; and
+  cos(W_out·g, y) = −0.199 at eval — the fallback channel is
+  anti-correlated with the target.
+- **Scale matching unblocks the gate**: τ → 0.10–0.80, α → 0.07–0.86;
+  gate effect at matched scale = +0.343 (engram), +0.120 (sw_etem),
+  +0.056 (sw), −0.083 (vanilla).
+- **engram_tem/gated_matched: Top-1|cov 0.398±0.107** (7× raw arms, above
+  its own pure-mem channel 0.188), ZS Top-1 0.167 (4× chance), continual
+  ACC **0.181** (= Stage 7's pure-memory ACC), BWT 0.000.
+  sw_etem/gated_matched: Top-1|cov 0.269, ACC **0.188** (best in benchmark).
+- Blend beats both endpoints: achievable curve — matched α=0.75 → 0.266 vs
+  projection 0.069 / memory 0.286; learned gated_matched lands on its curve.

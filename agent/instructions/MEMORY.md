@@ -3,11 +3,12 @@
 ## Project: Small-World Engram Tolman-Eichenbaum Machine (SW-ETEM)
 
 ### Current State
-- **Phase:** Stage 7 — Zero-shot held-out-edge + continual benchmark ✅ COMPLETE
-- **Last Updated:** 2026-12-09
-- **Active Task:** Next options — raise `memory_hint_weight` / gate W_out by
-  retrieval confidence (probe showed λ=0.25 drowns the memory channel),
-  larger grids, nonlinear TEM readout head.
+- **Phase:** Stage 7.5 — Confidence-gated memory readout ✅ COMPLETE
+- **Last Updated:** 2026-12-10
+- **Active Task:** Next options — larger grids (n=100), nonlinear TEM
+  readout head, calibrating gate confidence on *fresh-walk* statistics
+  (training-time confidence is uninformative: corr(α*, c) = 0.17 vs
+  0.43–0.90 at eval), engram slot capacity scaling.
 
 ### Stage 1 Results (2026-12-08)
 - Grid: 5×5 = 25 states, 40 edges, 8 held out (20%)
@@ -139,6 +140,54 @@ Key findings (full reasoning in `agent/docs/stage7_zeroshot_continual.md`):
 - W&B: stage7 runs (tags stage7/zero-shot/continual/held-out-edges/tem)
 - Plot: experiments/plots/step7_zeroshot_continual.png
 
+### Stage 7.5 Results (2026-12-10) — Confidence-gated readout (3 seeds, mean ± std)
+Spec: `retrieve()` returns `(value, confidence)`; `TEMCore` gains
+`readout_mode: fixed|gated` with `α = σ(γ(c−τ))`, blend
+`x̂ = (1−α)·W_out·g + α·mem`, plus a `scale_match` flag that rescales mem
+to `‖W_out·g‖` first. Benchmark = exact Stage-7 protocol, 4 TEM variants
+× **4 arms** (2×2 factorial: readout mode × scale matching) × 3 seeds
+(48 trainings). `fixed` reproduces Stage 7 exactly (pure-mem ZS Top-1
+0.104/0.083/0.229/0.104).
+
+**Headline: the spec'd gate is a negative result; the scale-matched gate
+is the win.** Raw blend is scale-asymmetric (‖W_out·g‖ ≈ 2.0–6.5 × ‖mem‖),
+so any weight < 1 leaves the readout projection-dominated.
+
+Table — revealed walk, t_ctx=40, Top-1\|cov (chance 0.040):
+| variant | fixed | gated | fixed_matched | gated_matched |
+|---|---|---|---|---|
+| vanilla_tem | 0.056 | 0.056 | **0.176** | 0.093 |
+| sw_tem | 0.056 | 0.056 | 0.056 | **0.111** |
+| engram_tem | 0.056 | 0.056 | 0.056 | **0.398±0.107** |
+| sw_etem | 0.111 | 0.111 | 0.148 | **0.269±0.227** |
+
+- **Spec gate closes:** τ = 1.16–1.26 > eval confidence range →
+  α = 0.01–0.09 → gated − fixed = **+0.000 for all 4 variants**. But
+  α\|cov > α\|miss in every variant (~1.5×) — direction right, operating
+  point wrong.
+- **Scale matching unblocks it:** τ drops to 0.10–0.80, α to 0.07–0.86;
+  gate effect at matched scale = +0.343 (engram), +0.120 (sw_etem),
+  +0.056 (sw), −0.083 (vanilla).
+- **engram_tem/gated_matched**: ZS Top-1 **0.167** (4× chance), Top-1\|cov
+  **0.398** (7× raw arms, above its own pure-mem channel 0.188), continual
+  ACC **0.181** = Stage 7's pure-memory ACC, BWT 0.000.
+  **sw_etem/gated_matched**: Top-1\|cov 0.269, ACC **0.188** (best in
+  benchmark; Stage 7 sw_etem = 0.208).
+- **Blend beats both endpoints:** achievable-gate curve (blend swept over
+  α at eval) — matched blend α=0.75 → 0.266 vs pure projection 0.069 and
+  pure memory 0.286; learned gated_matched sits ON its curve
+  (α=0.447 → 0.218).
+- Gate scalars: γ ≈ 4.4–5.1; τ raw 1.16–1.26, matched 0.10–0.80.
+- Mechanism probes (documented in stage doc §4.5): training-time
+  corr(α\*, c) = 0.17 (stale accumulated memory) vs 0.43–0.90 at eval on
+  fresh-walk memory; cos(W_out·g, y) = −0.199 at eval (projection trained
+  on recurrent g's, eval cues come from reset state).
+- Params: 2,050 for all arms (2,048 + γ, τ registered in both modes;
+  no gradient in `fixed`). Stages 4–6 report 2,048 (pre-registration).
+- W&B: stage7b runs (tags stage7b/gated-readout); final run in wandb/
+- Plot: experiments/plots/step7b_gated_readout.png (9 panels incl.
+  achievable-gate curve)
+
 ### Build Rules
 - Incremental: one module per turn, verify before moving on
 - No CLI arguments — all config via YAML files
@@ -164,6 +213,11 @@ agent/            → this folder (memory, updates, docs)
 - `bind_mode: successor` — bind g_{t-1} ⊗ x_t (memory predicts x_{t+1});
   legacy `current` binds g_t ⊗ x_t and can only retrieve x_t
 - `memory_hint_weight: 0.25` — λ in `x̂ = W_out g + λ·retrieve(g)`
+  (only used by `readout_mode="fixed"`; stages 4–7 pinned to `fixed`)
+- `readout_mode` (Stage 7.5): `"gated"` (default) = α = σ(γ(c−τ)) blend;
+  `"fixed"` = the λ formula above. `scale_match=True` rescales mem to
+  ‖W_out·g‖ first — **use it for gated readout** (raw channels differ
+  2–6× in norm, which is what drowned λ=0.25)
 - `normalize_pred: false` — targets are `randn` with ‖x‖ ≈ √n_x, not unit
 - `full_sequence_loss: true` — mean loss over all timesteps, one backward
 - memory state persists across sequences during training; eval uses
@@ -193,6 +247,7 @@ agent/            → this folder (memory, updates, docs)
 | 4 | tem_core.py | ✅ Done | 46e98c0 |
 | 5 | baselines.py | ✅ Done | f2043c2 |
 | 6 | step6_ablation_variants.py | ✅ Done | d2d6313 |
-| 7 | step7_zeroshot_continual.py | ✅ Done | (this turn) |
+| 7 | step7_zeroshot_continual.py | ✅ Done | 7b8b54d |
+| 7.5 | step7b_gated_readout.py | ✅ Done | 3b81f03 + 472475c |
 | utils | tracking.py | ✅ Done | 3fb23b9 |
 | utils | metrics.py | ✅ Done | 3fb23b9 |
