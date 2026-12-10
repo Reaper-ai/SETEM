@@ -49,6 +49,14 @@ collapse). With scale matching the blend weight becomes a true mixing
 weight ($\\alpha = 0 \\to$ pure projection, $\\alpha = 1 \\to$ pure memory
 up to a positive scale, so cosine Top-1 endpoints are unchanged).
 
+Structural branch (Stage 8, `proj_type`):
+- "linear" (default, Stages 4–7.5): $x_{proj} = W_{out}\\mathbf{g}_t$
+- "mlp": $x_{proj} = W_2\\,\\text{GELU}(W_1\\mathbf{g}_t + b_1) + b_2$,
+  a compact 2-layer GELU head ($h = $ `proj_hidden`, default
+  $\\max(n_g/2, n_x)$) that replaces $W_{out}$ — a nonlinear decoder for
+  the structural prediction while the memory readout, the confidence gate
+  and `scale_match` stay exactly as in Stage 7.5.
+
 optionally L2-normalized (`normalize_pred`, legacy behaviour).
 """
 
@@ -99,6 +107,9 @@ class TEMCore(nn.Module):
         normalize_pred: bool = True,
         readout_mode: Literal["fixed", "gated"] = "gated",
         scale_match: bool = False,
+        proj_type: Literal["linear", "mlp"] = "linear",
+        proj_hidden: int | None = None,
+        engram_top_k: int | None = None,
         seed: int = 42,
     ) -> None:
         """
@@ -129,6 +140,19 @@ class TEMCore(nn.Module):
                 With scale matching α (or λ) becomes a true mixing weight:
                 α=0 → pure projection, α=1 → pure memory up to a positive
                 scale (cosine Top-1 endpoints unchanged).
+            proj_type: "linear" (Stages 4–7.5, `x_proj = W_out g`) or
+                "mlp" (Stage 8): a compact 2-layer GELU head
+                `Linear(n_g, h) → GELU → Linear(h, n_x)` that REPLACES
+                W_out as the structural branch. The memory readout, the
+                confidence gate and `scale_match` are unchanged, so the
+                only difference between the two is how the structural
+                channel is decoded.
+            proj_hidden: hidden width h of the MLP branch (default
+                `max(n_g // 2, n_x)`). Ignored by `proj_type="linear"`.
+            engram_top_k: Stage 8 — attend only to the top-k engram slots
+                at retrieval (`None` = every active slot, the exact
+                Stage-3b..7.5 behaviour). Only used by
+                `memory_type="engram"`; irrelevant for the Hebbian memory.
             seed: Random seed.
         """
         super().__init__()
@@ -141,6 +165,8 @@ class TEMCore(nn.Module):
         self.normalize_pred = normalize_pred
         self.readout_mode = readout_mode
         self.scale_match = scale_match
+        self.proj_type = proj_type
+        self.engram_top_k = engram_top_k
 
         # Recurrent weights W_a
         self.W_a = nn.Parameter(torch.randn(n_g, n_g) * 0.1)
@@ -148,8 +174,26 @@ class TEMCore(nn.Module):
         # Input weights W_in: x -> g
         self.W_in = nn.Parameter(torch.randn(n_g, n_x) * 0.1)
 
-        # Output weights W_out: g -> x
-        self.W_out = nn.Parameter(torch.randn(n_x, n_g) * 0.1)
+        # Structural projection branch g -> x (Stage 8: linear or MLP).
+        # The two are mutually exclusive so each arm carries exactly one
+        # decoder — `project()` below hides the difference.
+        if proj_type == "linear":
+            self.W_out = nn.Parameter(torch.randn(n_x, n_g) * 0.1)
+            self.proj_mlp = None
+            self.proj_hidden = None
+        elif proj_type == "mlp":
+            h = int(proj_hidden) if proj_hidden else max(n_g // 2, n_x)
+            self.proj_hidden = h
+            self.W_out = None                    # replaced by the MLP head
+            self.proj_mlp = nn.Sequential(
+                nn.Linear(n_g, h),
+                nn.GELU(),
+                nn.Linear(h, n_x),
+            )
+        else:
+            raise ValueError(
+                f"Unknown proj_type: {proj_type!r} (expected 'linear' or 'mlp')"
+            )
 
         # Topology mask (fixed, not learned)
         if topology_mask is not None:
@@ -278,6 +322,30 @@ class TEMCore(nn.Module):
             # Legacy: bind (current state -> current observation)
             self._bind_pair(g_t, x_t)
 
+    def project(self, g_t: torch.Tensor) -> torch.Tensor:
+        """Structural branch: decode g_t into an observation space vector.
+
+        ``proj_type="linear"`` (Stages 4–7.5):  ``x = W_out g``
+        ``proj_type="mlp"`` (Stage 8):          ``x = W_2·GELU(W_1 g + b_1) + b_2``
+
+        Handles both a single vector ``(n_g,)`` and a batch ``(B, n_g)``.
+        The returned tensor keeps the gradient so the branch trains end
+        to end; only the memory readout is detached (see
+        ``_retrieve_with_confidence``).
+
+        Args:
+            g_t: Abstract state(s), shape (n_g,) or (B, n_g).
+
+        Returns:
+            Projected vector(s), shape (n_x,) or (B, n_x).
+        """
+        if self.proj_type == "linear":
+            if g_t.dim() == 1:
+                return self.W_out @ g_t
+            return g_t @ self.W_out.T
+        # proj_type == "mlp":  Sequential handles (B, n_g) naturally.
+        return self.proj_mlp(g_t)
+
     def predict_observation(
         self, g_t: torch.Tensor | None = None, x_t: torch.Tensor | None = None
     ) -> torch.Tensor:
@@ -285,12 +353,16 @@ class TEMCore(nn.Module):
 
         readout_mode="gated" (default, Stage 7.5):
             α_t = σ(γ_gate · (c_t − τ)),  c_t = retrieval confidence
-            x̂ = (1 − α_t) · W_out g_t + α_t · mem_t
+            x̂ = (1 − α_t) · project(g_t) + α_t · mem_t
         readout_mode="fixed" (Stages 4–7):
-            x̂ = W_out g_t + λ · mem_t
+            x̂ = project(g_t) + λ · mem_t
+
+        ``project(g_t)`` is ``W_out g_t`` for ``proj_type="linear"``
+        (Stages 4–7.5) or the 2-layer GELU head for ``proj_type="mlp"``
+        (Stage 8) — the readout logic below is identical for both.
 
         With ``scale_match=True`` the memory term is first rescaled to
-        ‖W_out g_t‖ so the blend weight is a true mixing weight (the raw
+        ‖project(g_t)‖ so the blend weight is a true mixing weight (the raw
         projection is 2–5× larger than the recall — see the constructor).
 
         The confidence c_t comes from the memory (no gradient — bindings
@@ -308,16 +380,13 @@ class TEMCore(nn.Module):
         if g_t is None:
             g_t = self.g_t
 
-        # Learned projection (differentiable)
-        if g_t.dim() == 1:
-            x_proj = self.W_out @ g_t
-        else:
-            x_proj = g_t @ self.W_out.T
+        # Learned projection (differentiable) — linear or MLP per proj_type
+        x_proj = self.project(g_t)
 
         # Memory retrieval + confidence (not differentiable through memory)
         x_mem, confidence = self._retrieve_with_confidence(g_t, x_t=x_t)
 
-        # Optional scale match: ||mem|| -> ||W_out g|| so that the blend
+        # Optional scale match: ||mem|| -> ||project(g)|| so that the blend
         # weight controls the trade-off instead of the two channels' norms
         if self.scale_match:
             if x_proj.dim() == 1:
@@ -371,20 +440,21 @@ class TEMCore(nn.Module):
                 return self.memory.retrieve(g_t.detach())
 
             if self.memory_type == "engram":
+                tk = self.engram_top_k          # Stage 8: sparse top-k attention
                 if self.bind_mode == "successor":
                     # Hetero-associative cue: [key ; zeros] → take value part
                     key = F.normalize(g_t.detach(), p=2, dim=-1)
                     cue = torch.cat(
                         [key, torch.zeros(self.n_x, dtype=key.dtype)]
                     )
-                    x_mem, confidence = self.memory.retrieve(cue)
+                    x_mem, confidence = self.memory.retrieve(cue, top_k=tk)
                     return x_mem[self.n_g:], confidence
                 if x_t is not None:
                     # Legacy: retrieve with the observation as cue
                     cue = x_t.detach()
                     if cue.dim() == 2:
                         cue = cue.mean(dim=0)
-                    return self.memory.retrieve(cue)
+                    return self.memory.retrieve(cue, top_k=tk)
                 return (
                     torch.zeros(self.n_x, dtype=g_t.dtype),
                     torch.zeros((), dtype=g_t.dtype),
@@ -692,5 +762,69 @@ if __name__ == "__main__":
     print(f"  ‖scaled mem‖ = {(m_sm * tem_t.last_scale_ratio).norm():.3f} "
           f"vs ‖p‖ = {p_sm.norm():.3f} "
           f"{'✓ endpoints match' if abs((m_sm * tem_t.last_scale_ratio).norm() - p_sm.norm()) < 1e-4 else '✗'}")
+
+    # === Test 9: proj_type="mlp" (Stage 8 structural branch) ===
+    print("\n--- Test 9: proj_type='mlp' — 2-layer GELU head ---")
+
+    torch.manual_seed(0)
+    tem_lin = TEMCore(n_g=n_g, n_x=n_x, memory_type="engram",
+                      bind_mode="successor", readout_mode="gated",
+                      scale_match=True, normalize_pred=False)
+    tem_mlp = TEMCore(n_g=n_g, n_x=n_x, memory_type="engram",
+                      bind_mode="successor", readout_mode="gated",
+                      scale_match=True, normalize_pred=False,
+                      proj_type="mlp")
+
+    n_lin = sum(p.numel() for p in tem_lin.parameters())
+    n_mlp = sum(p.numel() for p in tem_mlp.parameters())
+    h_mlp = tem_mlp.proj_hidden
+    n_mlp_head = n_g * h_mlp + h_mlp + h_mlp * n_x + n_x
+    print(f"  params: linear={n_lin}, mlp={n_mlp} "
+          f"(W_out={n_x * n_g} vs MLP head={n_mlp_head})")
+    print(f"  proj_hidden = {tem_mlp.proj_hidden} "
+          f"(default max(n_g//2, n_x))")
+    print(f"  W_out is None: {tem_mlp.W_out is None} "
+          f"{'✓' if tem_mlp.W_out is None else '✗'}")
+
+    # Same forward recipe, different decoder: outputs must differ
+    tem_lin.reset_state()
+    tem_mlp.reset_state()
+    for x in seq:
+        tem_lin.forward(x, bind=True)
+        tem_mlp.forward(x, bind=True)
+
+    out_l = tem_lin.forward(seq[-1], bind=False)
+    out_m = tem_mlp.forward(seq[-1], bind=False)
+    diff = torch.norm(out_l.x_pred - out_m.x_pred).item()
+    print(f"  ‖x̂_linear − x̂_mlp‖ = {diff:.4f} "
+          f"{'✓ decoders differ' if diff > 1e-6 else '✗ identical'}")
+
+    # Gradients must reach every MLP weight (and the gate stays intact)
+    tem_mlp.zero_grad()
+    loss = F.mse_loss(out_m.x_pred, torch.randn(n_x))
+    loss.backward()
+    grads = [p.grad for p in tem_mlp.proj_mlp.parameters()]
+    all_grad = all(g is not None and torch.isfinite(g).all() for g in grads)
+    gate_ok = (tem_mlp.gate_gamma.grad is not None
+               and tem_mlp.gate_tau.grad is not None)
+    print(f"  MLP weight grads finite & present: {all_grad} "
+          f"{'✓' if all_grad else '✗'};  gate grads: {gate_ok} "
+          f"{'✓' if gate_ok else '✗'}")
+
+    # scale_match + MLP: the ratio must use the MLP's projection norm
+    tem_mlp.scale_match = False
+    p_mlp = tem_mlp.project(g_q)
+    m_mlp, _ = tem_mlp._retrieve_with_confidence(g_q, x_t=seq[-1])
+    ratio_mlp = float(p_mlp.norm() / m_mlp.norm().clamp_min(1e-8))
+    tem_mlp.scale_match = True
+    tem_mlp.predict_observation(g_q, x_t=seq[-1])
+    print(f"  scale ratio metadata = "
+          f"{tem_mlp.last_scale_ratio.item():.2f} vs "
+          f"‖project(g)‖/‖mem‖ = {ratio_mlp:.2f} "
+          f"{'✓' if abs(tem_mlp.last_scale_ratio.item() - ratio_mlp) < 1e-4 else '✗'}")
+
+    # Default must stay linear (Stages 4–7.5 regression guard)
+    print(f"  default proj_type = {TEMCore(n_g=n_g, n_x=n_x).proj_type} "
+          f"{'✓' if TEMCore(n_g=n_g, n_x=n_x).proj_type == 'linear' else '✗'}")
 
     print("\nDemo complete.")

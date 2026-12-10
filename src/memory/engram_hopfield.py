@@ -206,7 +206,7 @@ class EngramHopfield:
         return self.E
 
     def retrieve(
-        self, cue: torch.Tensor, top_k: int = 3
+        self, cue: torch.Tensor, top_k: int | None = None
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Retrieve pattern from cue via Modern Hopfield attention.
 
@@ -215,9 +215,15 @@ class EngramHopfield:
 
         Args:
             cue: Query pattern, shape (n_p,).
-            top_k: Number of top slots to use for retrieval (legacy,
-                unused — retrieval is a soft attention over all active
-                slots).
+            top_k: If given (Stage 8, `engram_top_k`), restrict the soft
+                attention to the `top_k` best-matching active slots and
+                renormalize. A 128-slot memory otherwise averages the
+                recall over every active prototype, which blurs the value
+                with weakly matching slots; the top-k cut keeps the
+                strongest matches and sharpens the confidence (max
+                attention over the restricted set, still ∈ [0, 1]).
+                ``None`` (default) = attention over all active slots,
+                the exact Stage-3b..7.5 behaviour.
 
         Returns:
             (retrieved, confidence):
@@ -246,6 +252,15 @@ class EngramHopfield:
         similarities = F.cosine_similarity(
             active_E, cue_norm.unsqueeze(0), dim=-1
         )
+
+        if top_k is not None and int(top_k) < similarities.numel():
+            # Stage 8: sparse (top-k) attention over the best matches only
+            k = max(int(top_k), 1)
+            top_vals, top_idx = similarities.topk(k)
+            attn = F.softmax(self.beta * top_vals, dim=-1)
+            retrieved = attn @ active_E[top_idx]
+            confidence = attn.max()
+            return retrieved, confidence
 
         # Softmax attention with temperature
         attn = F.softmax(self.beta * similarities, dim=-1)
@@ -498,5 +513,47 @@ if __name__ == "__main__":
     _, c_empty = mem_empty.retrieve(target_p)
     print(f"  Empty memory: confidence = {c_empty.item():.3f} "
           f"{'✓' if c_empty.item() == 0.0 else '✗'}")
+
+    # === Test 8: top-k retrieval (Stage 8 engram_top_k) ===
+    print("\n--- Test 8: top-k attention retrieval (engram_top_k) ---")
+
+    mem_tk = EngramHopfield(n_slots=8, n_p=n_p, beta=beta)
+    target_tk = torch.randn(n_p)
+    for p in [target_tk] + [torch.randn(n_p) for _ in range(5)]:
+        mem_tk.allocate(p)
+
+    x_all, c_all = mem_tk.retrieve(target_tk)             # all active slots
+    x_top, c_top = mem_tk.retrieve(target_tk, top_k=2)    # best 2 slots
+    x_few, c_few = mem_tk.retrieve(target_tk, top_k=1)    # single best slot
+
+    cos_all = F.cosine_similarity(x_all[None], target_tk[None]).item()
+    cos_top = F.cosine_similarity(x_top[None], target_tk[None]).item()
+    cos_few = F.cosine_similarity(x_few[None], target_tk[None]).item()
+
+    print(f"  slots active = {int(mem_tk.active_mask.sum())}, "
+          f"cue = stored pattern")
+    print(f"  top_k=None: cos={cos_all:.3f}  conf={c_all.item():.3f}")
+    print(f"  top_k=2   : cos={cos_top:.3f}  conf={c_top.item():.3f}")
+    print(f"  top_k=1   : cos={cos_few:.3f}  conf={c_few.item():.3f}")
+
+    ok_shape = x_top.shape == target_tk.shape
+    # restricting attention can only sharpen the max-attention confidence
+    ok_sharp = c_top.item() >= c_all.item() - 1e-6
+    # the restricted recall still points at the cued pattern
+    ok_match = cos_top > 0.5 and cos_few > 0.5
+    # and it is genuinely a different (sharper) weighted sum
+    ok_diff = not torch.allclose(x_top, x_all)
+    for flag, msg in [(ok_shape, "shape preserved"),
+                      (ok_sharp, "top-k confidence ≥ full confidence"),
+                      (ok_match, "top-k recall still matches the cue"),
+                      (ok_diff, "top-k recall differs from full attention")]:
+        print(f"  {'✓' if flag else '✗'} {msg}")
+
+    # Default must stay the legacy behaviour (all active slots)
+    x_default, c_default = mem_tk.retrieve(target_tk)
+    ok_default = (torch.allclose(x_default, x_all)
+                  and torch.allclose(c_default, c_all))
+    print(f"  {'✓' if ok_default else '✗'} default top_k=None == "
+          f"Stage-3b..7.5 behaviour")
 
     print("\nDemo complete.")
