@@ -1,0 +1,140 @@
+# configs/exp9_family_trees.yaml
+# Stage 9: non-Euclidean relational graphs — hierarchical family trees.
+#
+# Stages 1-8 proved SW-ETEM on 2D spatial grids (up to 10x10, 100 states).
+# Stage 9 tests TEM's second core pillar: relational generalization on
+# hierarchical graphs where the structure is hub-and-cluster (parents are
+# hubs, generations are clusters) rather than metric.
+#
+# Data (src/data/family_tree.py):
+#   8 family trees        E0..E5 = continual schedule, E6..E7 = novel families
+#                         for zero-shot (pooled -> 144 guided-prefix queries)
+#   depth 4, 36 nodes     same relational algebra in every family; node
+#                         observations = i.i.d. pool vectors reshuffled per
+#                         family (chance Top-1 = 1/36 = 0.028)
+#   base relations        parent/child, spouse, sibling, self_stay (walked)
+#   held out              grandparent, grandchild, uncle_aunt, niece_nephew,
+#                         cousin — NEVER traversed by any context walk, so
+#                         the shortcut edge itself cannot be read off
+#   queries               guided prefix: [x, line(x)] -> parents(line(x))
+#                         (grandparent) / siblings(line(x)) (uncle_aunt);
+#                         [x, line(x), s] -> children(s) (cousin, one query
+#                         per aunt/uncle s). The model predicts the FINAL
+#                         base hop after the prefix — 72 queries/family
+#                         (12 grandparent, 12 uncle_aunt, 48 cousin).
+#
+# Scale/recipe: Stage-8 winners — n_g=128, topology k=16 (rho=0.125),
+# engram 128 slots / k-WTA 8 / top_k 12, readout gated + scale_match,
+# proj_type linear (the Stage-8 MLP head showed no gain).
+#
+# Unified table: Model | Active Params | rho | Val MSE | Val Cos |
+#                ZS Transitive Top-1 | Continual ACC | BWT
+# Table 2: per-relation breakdown (grandparent / uncle_aunt / cousin).
+experiment_name: "step9_family_trees"
+n_x: 32
+n_g: 128
+
+data:
+  n_families: 8                # E0..E5 continual, E6..E7 novel zero-shot
+  depth: 4                     # 4 generations, 36 individuals per tree
+  obs_dim: 32
+  n_founder_couples: 2
+  kids_per_couple: 3
+  seed: 42
+  traj_length: 30
+  n_train_trajectories: 24
+  n_val_trajectories: 8
+
+topology:
+  k: 16                        # ring-lattice degree; rho = k/n = 0.125
+  beta: 0.1                    # Watts-Strogatz rewiring probability
+  n_random_controls: 10
+
+training:
+  n_epochs: 30                 # per continual stage (one model/seed ~60 s,
+                               # 21 trainings -> ~21 min)
+  n_sequences: 24
+  seq_length: 30
+  lr: 0.001
+  grad_clip: 1.0
+
+# Fixed TEM recipe (Stage 6) + Stage-7.5 readout + Stage-8 size. Every TEM
+# arm uses the headline gated_matched readout with the linear decoder.
+tem:
+  bind_mode: "successor"
+  memory_hint_weight: 0.25     # lambda, unused by readout_mode="gated"
+  normalize_pred: false
+  full_sequence_loss: true
+  readout_mode: "gated"        # x̂ = (1-α)·project(g) + α·mem
+  scale_match: true            # ...with the memory term scaled to ‖project(g)‖
+  proj_type: "linear"          # Stage 8: the MLP head added params, no gain
+  gamma: 0.9
+  engram_slots: 128
+  engram_k_wta: 8
+  engram_top_k: 12
+  engram_beta: 10.0
+
+baselines:
+  hidden_dim: 64
+  d_model: 64
+  nhead: 4
+  num_layers: 2
+  max_seq_len: 512             # walks reach 201 tokens, size the PE buffer
+
+# Validation: next-observation MSE/cosine on held-out validation walks,
+# memory RESET and re-bound ONLINE while scoring (bind=True), per family,
+# averaged over E0..E5 (Stage-8 protocol).
+val:
+  families: [0, 1, 2, 3, 4, 5]
+  bind_online: true
+
+zeroshot:
+  test_families: [6, 7]        # two novel families, pooled (144 queries)
+  context_lengths: [50, 100, 200]
+  headline_context: 100        # t_ctx used in the unified table
+  relations: ["grandparent", "uncle_aunt", "cousin"]
+
+continual:
+  schedule: [0, 1, 2, 3, 4, 5]       # sequential E0 -> E5, no replay
+  eval_context_length: 200           # walk length for every R[k][j] probe
+
+seeds: [42, 43, 44]
+
+# 7 arms: the 5 TEM variants (all gated_matched, linear proj) + 2 baselines.
+variants:
+  - name: vanilla_tem
+    topology: dense
+    memory: hebbian
+    proj: linear
+  - name: random_sparse_tem
+    topology: random
+    memory: hebbian
+    proj: linear
+  - name: sw_tem
+    topology: small_world
+    memory: hebbian
+    proj: linear
+  - name: engram_tem
+    topology: dense
+    memory: engram
+    proj: linear
+  - name: sw_etem
+    topology: small_world
+    memory: engram
+    proj: linear
+  - name: gru
+    topology: none
+    memory: none
+    proj: none
+  - name: transformer
+    topology: none
+    memory: none
+    proj: none
+
+wandb:
+  tags: ["stage9", "family-trees", "relational", "transitive-inference",
+          "zero-shot", "continual", "sparsity", "tem"]
+  notes: "SW-ETEM on hierarchical family trees (36 individuals, depth 4):
+    transitive shortcut relations held out of all walks — guided-prefix
+    zero-shot retrieval of grandparent/uncle_aunt/cousin targets after
+    base parent/sibling/spouse transitions, plus the continual benchmark"
