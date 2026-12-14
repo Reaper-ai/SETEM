@@ -155,30 +155,49 @@ class FamilyTree:
                     parents[k] = (a, b)
                     blood.append(k)
 
-            # pair children across families (never with a sibling)
+            # Pair children across families (never with a sibling). A
+            # greedy pass in one random order can strand kids whose only
+            # untaken candidates are siblings, forcing extra marry-ins and
+            # inflating the tree past the 40-vector observation pool — so
+            # retry the shuffle and keep the attempt with the fewest
+            # leftovers (0 for even blood counts, 1 for odd).
             order = list(blood)
-            self.rng.shuffle(order)
-            taken: set[int] = set()
-            new_couples: list[tuple[int, int]] = []
-            for a in order:
-                if a in taken:
-                    continue
-                cands = [b for b in order
-                         if b not in taken and b != a
-                         and parents[b] != parents[a]]
-                if cands:
-                    b = int(cands[self.rng.randint(len(cands))])
-                    taken.update((a, b))
-                    spouse[a], spouse[b] = b, a
-                    new_couples.append((a, b))
-                else:                       # odd leftover marries in
-                    m = nid
-                    nid += 1
-                    gen[m] = g
-                    parents[m] = ()
-                    spouse[a], spouse[m] = m, a
-                    taken.add(a)
-                    new_couples.append((a, m))
+            best_pairs: list[tuple[int, int]] = []
+            best_left: list[int] = list(order)
+            for _ in range(64):
+                cand_order = order.copy()
+                self.rng.shuffle(cand_order)
+                taken: set[int] = set()
+                pairs: list[tuple[int, int]] = []
+                leftovers: list[int] = []
+                for a in cand_order:
+                    if a in taken:
+                        continue
+                    cands = [b for b in cand_order
+                             if b not in taken and b != a
+                             and parents[b] != parents[a]]
+                    if cands:
+                        b = int(cands[self.rng.randint(len(cands))])
+                        taken.update((a, b))
+                        pairs.append((a, b))
+                    else:                   # all untaken are siblings
+                        leftovers.append(a)
+                        taken.add(a)
+                if len(leftovers) < len(best_left):
+                    best_pairs, best_left = pairs, leftovers
+                    if not best_left:
+                        break
+
+            new_couples = list(best_pairs)
+            for a in best_left:             # unavoidable leftover marries in
+                m = nid
+                nid += 1
+                gen[m] = g
+                parents[m] = ()
+                spouse[a], spouse[m] = m, a
+                new_couples.append((a, m))
+            for a, b in best_pairs:
+                spouse[a], spouse[b] = b, a
             couples = new_couples
 
         return parents, spouse, gen
@@ -353,17 +372,21 @@ class FamilyTree:
             perms.append(perm)
             obs_list.append(pool[perm[:n]].clone())
 
-            # ---- trajectories on the walk graph
-            train_trajs.append([self._walk(adj_train, self.traj_length)
-                                for _ in range(self.n_train_trajectories)])
-            val_trajs.append([self._walk(adj_train, self.traj_length)
-                              for _ in range(self.n_val_trajectories)])
-
             adjacency.append(adj_full)
             adjacency_train.append(adj_train)
             shortcut_edges.append(
                 torch.tensor(sorted(shortcuts), dtype=torch.long)
                 if shortcuts else torch.zeros(0, 2, dtype=torch.long))
+
+        # trajectories in a SECOND pass, so every family's structure,
+        # queries and observations are independent of the trajectory budget
+        # (a demo run and a full run see identical data)
+        for f in range(self.n_families):
+            adj = adjacency_train[f]
+            train_trajs.append([self._walk(adj, self.traj_length)
+                                for _ in range(self.n_train_trajectories)])
+            val_trajs.append([self._walk(adj, self.traj_length)
+                              for _ in range(self.n_val_trajectories)])
 
         n_edges = int(sum(int(a.sum().item()) for a in adjacency_train)
                       // self.n_families)

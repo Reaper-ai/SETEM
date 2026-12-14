@@ -28,7 +28,10 @@ individuals are split between the two relations by index parity; cousin
 prefixes are distinct by construction. Every shortcut (x -> target) is
 verified absent from the walk graph, every prefix hop verified walkable.
 
-Benchmark (7 arms x 3 seeds, one sequential run per model x seed):
+Benchmark (8 arms x 3 seeds, one sequential run per model x seed —
+the 7 required models plus `random_sparse_etem`, an Erdos-Renyi + engram
+control added to deconfound the small-world question: without it,
+`sw_etem` vs `random_sparse_tem` would mix mask pattern with memory type):
 
   Continual   E0 -> ... -> E5, no replay. After stage k, probe every family
               j with a frozen-weight base walk (t=200) and run its 72
@@ -680,45 +683,62 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
          for n, r in results.items()],
     )
 
-    # --- Table 3: small-world vs random-sparse head-to-head
-    print("\n" + "=" * 84)
-    print("  TABLE 3 — Watts-Strogatz (sw_etem) vs unstructured "
-          "random-sparse (random_sparse_tem)")
-    print("  " + "-" * 80)
-    print(f"  {'metric':26s} {'random_sparse':>16s} {'sw_etem':>16s} "
-          f"{'Δ (sw − rs)':>14s}")
-    print("  " + "-" * 80)
-    rs_, sw_ = results.get("random_sparse_tem"), results.get("sw_etem")
-    if rs_ and sw_:
-        def d3(r):
-            return f"{r[0]:.3f}±{r[1]:.3f}"
-        rows_t3 = [
-            ("active params", f"{rs_['active_params']:16d}",
-             f"{sw_['active_params']:16d}",
-             f"{sw_['active_params'] - rs_['active_params']:+14d}"),
-            ("rho", f"{rs_['rho']:16.3f}", f"{sw_['rho']:16.3f}",
-             f"{sw_['rho'] - rs_['rho']:+14.3f}"),
-        ]
-        for label, a, b in [
-            ("Val MSE", rs_["val_mse"], sw_["val_mse"]),
-            ("Val Cos", rs_["val_cos"], sw_["val_cos"]),
+    # --- Table 3: small-world vs random-sparse, 2x2 (pattern x memory)
+    print("\n" + "=" * 118)
+    print("  TABLE 3 — small-world vs random-sparse, 2×2 (mask pattern × "
+          "memory): does the WS pattern help at fixed memory?")
+    print("  " + "-" * 114)
+    print(f"  {'metric':18s} | {'rs_tem':>15s} {'sw_tem':>15s} {'Δ':>9s} "
+          f"| {'rs_etem':>15s} {'sw_etem':>15s} {'Δ':>9s}")
+    print("  " + "-" * 114)
+    arms4 = ("random_sparse_tem", "sw_tem", "random_sparse_etem", "sw_etem")
+    if all(a in results for a in arms4):
+        rs_h, sw_h, rs_e, sw_e = (results[a] for a in arms4)
+
+        def cell(v):     # agg (mean, std) pair or plain scalar
+            return (f"{v[0]:.3f}±{v[1]:.3f}" if isinstance(v, tuple)
+                    else f"{v:.3f}")
+
+        def delta(a, b):
+            a0 = a[0] if isinstance(a, tuple) else a
+            b0 = b[0] if isinstance(b, tuple) else b
+            return f"{b0 - a0:+.3f}"
+
+        def zs(r, key, rel=None):
+            z = r["zs"][headline_ctx]
+            return z["by_rel"][rel][key] if rel else z[key]
+
+        metrics = [
+            ("active params", rs_h["active_params"], sw_h["active_params"],
+             rs_e["active_params"], sw_e["active_params"]),
+            ("rho", rs_h["rho"], sw_h["rho"], rs_e["rho"], sw_e["rho"]),
+            ("Val MSE", rs_h["val_mse"], sw_h["val_mse"],
+             rs_e["val_mse"], sw_e["val_mse"]),
+            ("Val Cos", rs_h["val_cos"], sw_h["val_cos"],
+             rs_e["val_cos"], sw_e["val_cos"]),
             (f"ZS Top-1 t{headline_ctx}",
-             rs_["zs"][headline_ctx]["top1"], sw_["zs"][headline_ctx]["top1"]),
-            ("ZS chained", rs_["zs"][headline_ctx]["top1_chained"],
-             sw_["zs"][headline_ctx]["top1_chained"]),
-            ("Continual ACC", rs_["acc"], sw_["acc"]),
-            ("BWT", rs_["bwt"], sw_["bwt"]),
-        ] + [(f"ZS {rel}", rs_["zs"][headline_ctx]["by_rel"][rel]["top1"],
-              sw_["zs"][headline_ctx]["by_rel"][rel]["top1"])
-             for rel in rels]:
-            rows_t3.append((label, d3(a), d3(b), f"{b[0] - a[0]:+.3f}"))
-        for label, a, b, d in rows_t3:
-            print(f"  {label:26s} {a:>16s} {b:>16s} {d:>14s}")
-    print("  " + "-" * 80)
-    print("  Both masks encode rho = 0.125; the question is whether the "
-          "small-world PATTERN\n  (hub-and-cluster data aside) changes any "
-          "accuracy metric beyond the ER control.")
-    print("=" * 84)
+             zs(rs_h, "top1"), zs(sw_h, "top1"),
+             zs(rs_e, "top1"), zs(sw_e, "top1")),
+            ("ZS chained", zs(rs_h, "top1_chained"), zs(sw_h, "top1_chained"),
+             zs(rs_e, "top1_chained"), zs(sw_e, "top1_chained")),
+            ("Continual ACC", rs_h["acc"], sw_h["acc"],
+             rs_e["acc"], sw_e["acc"]),
+            ("BWT", rs_h["bwt"], sw_h["bwt"], rs_e["bwt"], sw_e["bwt"]),
+        ] + [(f"ZS {rel}",
+              zs(rs_h, "top1", rel), zs(sw_h, "top1", rel),
+              zs(rs_e, "top1", rel), zs(sw_e, "top1", rel))
+             for rel in rels]
+        for label, a1, b1, a2, b2 in metrics:
+            print(f"  {label:18s} | {cell(a1):>15s} {cell(b1):>15s} "
+                  f"{delta(a1, b1):>9s} | {cell(a2):>15s} {cell(b2):>15s} "
+                  f"{delta(a2, b2):>9s}")
+    print("  " + "-" * 114)
+    print("  Δ = sw − rs within each memory regime; both masks encode "
+          "rho ≈ 0.125, so Δ isolates the PATTERN effect. random_sparse_etem "
+          "was added\n  beyond the 7 required arms to deconfound the "
+          "original sw_etem-vs-random_sparse_tem gap (which mixed memory "
+          "type\n  with mask pattern).")
+    print("=" * 118)
 
     # -------------------------------------------------------- visualization
     try:
@@ -801,34 +821,39 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
         ax.legend(fontsize=7, ncol=2)
         ax.grid(True, alpha=0.3)
 
-        # (d) small-world vs random-sparse head-to-head
+        # (d) small-world vs random-sparse in both memory regimes
         ax = axes[1, 1]
-        rs_, sw_ = results.get("random_sparse_tem"), results.get("sw_etem")
-        if rs_ and sw_:
+        arms4 = ["random_sparse_tem", "sw_tem",
+                 "random_sparse_etem", "sw_etem"]
+        if all(a in results for a in arms4):
             labels = rels + ["ZS pooled", "ACC"]
-            rs_v = [rs_["zs"][headline_ctx]["by_rel"][rel]["top1"]
-                    for rel in rels]
-            sw_v = [sw_["zs"][headline_ctx]["by_rel"][rel]["top1"]
-                    for rel in rels]
-            rs_v += [rs_["zs"][headline_ctx]["top1"], rs_["acc"]]
-            sw_v += [sw_["zs"][headline_ctx]["top1"], sw_["acc"]]
+            bar_colors = {"random_sparse_tem": "#795548",
+                          "sw_tem": "#2196F3",
+                          "random_sparse_etem": "#A1887F",
+                          "sw_etem": "#4CAF50"}
+
+            def series(name):
+                r = results[name]
+                z = r["zs"][headline_ctx]
+                return ([z["by_rel"][rel]["top1"] for rel in rels]
+                        + [z["top1"], r["acc"]])
+
             x = np.arange(len(labels))
-            w = 0.36
-            ax.bar(x - w / 2, [v[0] for v in rs_v], w,
-                   yerr=[v[1] for v in rs_v], capsize=2,
-                   color="#795548", alpha=0.9, label="random_sparse_tem")
-            ax.bar(x + w / 2, [v[0] for v in sw_v], w,
-                   yerr=[v[1] for v in sw_v], capsize=2,
-                   color="#4CAF50", alpha=0.9, label="sw_etem")
+            w = 0.2
+            for i, arm in enumerate(arms4):
+                v = series(arm)
+                ax.bar(x + (i - 1.5) * w, [q[0] for q in v], w,
+                       yerr=[q[1] for q in v], capsize=2, alpha=0.9,
+                       color=bar_colors[arm], label=arm)
             ax.axhline(chance, color="red", ls="--", lw=1.5,
                        label=f"chance ({chance:.3f})")
             ax.set_xticks(x)
             ax.set_xticklabels(labels, rotation=20, ha="right", fontsize=8)
             ax.set_ylabel("Top-1 / ACC")
             ax.set_title("(d) Small-world vs random-sparse "
-                         "(both ρ = 0.125)", fontsize=10)
+                         "(both ρ = 0.125, both memory types)", fontsize=10)
             ax.set_ylim(0, None)
-            ax.legend(fontsize=8)
+            ax.legend(fontsize=7)
             ax.grid(True, alpha=0.3, axis="y")
 
         plt.tight_layout()

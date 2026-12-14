@@ -52,7 +52,7 @@ topology:
 
 training:
   n_epochs: 30                 # per continual stage (one model/seed ~60 s,
-                               # 21 trainings -> ~21 min)
+                               # 24 trainings -> ~24 min)
   n_sequences: 24
   seq_length: 30
   lr: 0.001
@@ -100,7 +100,9 @@ continual:
 
 seeds: [42, 43, 44]
 
-# 7 arms: the 5 TEM variants (all gated_matched, linear proj) + 2 baselines.
+# 8 arms: the 7 required models (5 TEM variants, all gated_matched linear,
+# + 2 baselines) + random_sparse_etem, a deconfounding control (ER + engram)
+# so sw_etem vs random_sparse_etem isolates the small-world pattern.
 variants:
   - name: vanilla_tem
     topology: dense
@@ -122,6 +124,10 @@ variants:
     topology: small_world
     memory: engram
     proj: linear
+  - name: random_sparse_etem    # deconfounding control (beyond the 7 required
+    topology: random            # arms): Erdos-Renyi mask + engram memory, so
+    memory: engram              # sw_etem vs random_sparse_etem isolates the
+    proj: linear                # small-world PATTERN at fixed memory
   - name: gru
     topology: none
     memory: none
