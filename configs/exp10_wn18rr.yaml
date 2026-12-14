@@ -1,0 +1,158 @@
+# configs/exp10_wn18rr.yaml
+# Stage 10: REAL multi-relational knowledge graph — WN18RR, K=5 sequential
+# continual tasks, packaged for Kaggle T4/P100 (16 GB VRAM), 5 seeds.
+#
+# Stages 1-9 proved SW-ETEM on synthetic 2D grids and synthetic family
+# trees. Stage 10 scales to a real KB: WN18RR (40,559 entities, 11
+# relations, 86,835 train triples) partitioned by BFS frontier expansion
+# into K=5 DISJOINT connected subgraphs of ~1,000 entities each, trained
+# sequentially (E0 -> E4, no replay).
+#
+# Data (src/data/wn18rr_continual.py):
+#   triples           HF `KGraph/WN18RR` with mirror fallbacks, cached to
+#                     data/wn18rr_cache.npz -> offline Kaggle after 1 run
+#   directed edges    (h,r,t) -> (h -r-> t) + (t -r^-1-> h): 11 x 2 = 22
+#                     directed relations; walks add `jump_reset` teleport
+#                     with probability p_jump (never an edge)
+#   partition         BFS frontier expansion, seed = highest-degree
+#                     unclaimed node -> 5 disjoint connected induced
+#                     subgraphs (~1,000 entities each)
+#   holdout           15% of each task's pairs (BOTH directions), removed
+#                     only while a NON-bridge (Tarjan, recomputed after
+#                     every removal) -> training graph stays connected and
+#                     every held-out (u,v) keeps an alternate train path
+#   queries           guided-path: shortest train path u -> ... -> p -> v,
+#                     prefix [u..p] (never walks the held-out edge),
+#                     targets = held-out successors of p, merged by
+#                     identical prefix (well-posed, no collisions)
+#   observations      one global i.i.d. pool, obs_dim=64 per entity
+#
+# Scale/recipe: Stage-8/9 winners at n_g=256 — topology k=32 (rho=0.125),
+# engram 256 slots / k-WTA 16 / top_k 16, readout gated + scale_match,
+# proj_type linear.
+#
+# Unified table: Model | Active Params | rho | Val MSE | Val Cos |
+#                ZS Link Top-1|cov | Continual ACC | BWT
+# 2x2 plot: (a) ZS link Top-1 bars  (b) context scaling
+#           (c) continual retention E0->E4  (d) sw vs rs in both memories
+experiment_name: "step10_wn18rr_kaggle"
+n_x: 64
+n_g: 256
+
+data:
+  n_tasks: 5                   # K = 5 sequential continual tasks
+  entities_per_task: 1000      # BFS frontier claim per task
+  obs_dim: 64                  # i.i.d. sensory vector per entity
+  holdout_frac: 0.15           # of pairs, non-bridge constrained
+  p_jump: 0.15                 # jump_reset teleport probability
+  max_prefix_len: 8            # guided-path queries longer are dropped
+  seed: 42
+  traj_length: 30
+  n_train_trajectories: 16
+  n_val_trajectories: 6
+  use_mock_graph: false        # demo swaps in the synthetic fallback
+  hf_dataset_id: "KGraph/WN18RR"
+  hf_fallback_ids: ["VLyb/WN18RR", "d1egoprog/WN18RR"]
+  cache_path: "data/wn18rr_cache.npz"
+
+topology:
+  k: 32                        # ring-lattice degree; rho = k/n = 0.125
+  beta: 0.1                    # Watts-Strogatz rewiring probability
+  n_random_controls: 10
+
+training:
+  n_epochs: 20                 # per continual stage (~40 model-seeds ->
+                               # full run fits a Kaggle 9h session with
+                               # checkpoint resumption)
+  lr: 0.001
+  grad_clip: 1.0
+
+# Fixed TEM recipe (Stage 6) + Stage-7.5 readout + Stage-8/9 size.
+tem:
+  bind_mode: "successor"
+  memory_hint_weight: 0.25     # lambda, unused by readout_mode="gated"
+  normalize_pred: false
+  full_sequence_loss: true
+  readout_mode: "gated"        # x̂ = (1-α)·project(g) + α·mem
+  scale_match: true            # ...with the memory term scaled to ‖project(g)‖
+  proj_type: "linear"
+  gamma: 0.9
+  engram_slots: 256
+  engram_k_wta: 16             # k_wta/slots = 1/16, the Stage-8 ratio
+  engram_top_k: 16
+  engram_beta: 10.0
+
+baselines:
+  hidden_dim: 64
+  d_model: 64
+  nhead: 4
+  num_layers: 2
+  max_seq_len: 512             # walks reach 400 tokens + prefix
+
+# Validation: next-observation MSE/cosine on held-out validation walks of
+# ALL 5 tasks, memory RESET and re-bound ONLINE while scoring, final model
+# (Stage-8 protocol).
+val:
+  tasks: [0, 1, 2, 3, 4]
+  bind_online: true
+
+# Zero-shot LINK evaluation: held-out edges are never walked/trained; the
+# context walk binds the task train graph, then each guided-prefix query
+# asks for the final hop. Pooled over all 5 tasks after the final stage.
+zeroshot:
+  context_lengths: [100, 200, 400]
+  headline_context: 200        # t_ctx used in the unified table
+  chained: true                # model-chained diagnostic (off in demo)
+
+continual:
+  schedule: [0, 1, 2, 3, 4]    # sequential E0 -> E4, no replay
+  eval_context_length: 200     # walk length for every R[k][j] probe
+
+results_dir: "results/stage10_wn18rr"
+
+seeds: [42, 43, 44, 45, 46]
+
+# 8 arms: the 7 required models (5 TEM variants, all gated linear, +
+# 2 baselines) + random_sparse_etem (ER + engram) so sw_etem vs
+# random_sparse_etem isolates the small-world PATTERN at fixed memory.
+variants:
+  - name: vanilla_tem
+    topology: dense
+    memory: hebbian
+    proj: linear
+  - name: random_sparse_tem
+    topology: random
+    memory: hebbian
+    proj: linear
+  - name: sw_tem
+    topology: small_world
+    memory: hebbian
+    proj: linear
+  - name: engram_tem
+    topology: dense
+    memory: engram
+    proj: linear
+  - name: sw_etem
+    topology: small_world
+    memory: engram
+    proj: linear
+  - name: random_sparse_etem    # deconfounding control (beyond the 7 required
+    topology: random            # arms): Erdos-Renyi mask + engram memory, so
+    memory: engram              # sw_etem vs random_sparse_etem isolates the
+    proj: linear                # small-world PATTERN at fixed memory
+  - name: gru
+    topology: none
+    memory: none
+    proj: none
+  - name: transformer
+    topology: none
+    memory: none
+    proj: none
+
+wandb:
+  tags: ["stage10", "wn18rr", "knowledge-graph", "link-prediction",
+          "continual", "zero-shot", "sparsity", "tem", "kaggle"]
+  notes: "SW-ETEM on real WN18RR: 5 disjoint connected subgraphs (~1,000
+    entities each) from BFS frontier expansion, 15% non-bridge holdout for
+    zero-shot guided-path link queries, 22 directed relations + jump_reset,
+    sequential E0->E4 without replay, 8 arms x 5 seeds on Kaggle T4/P100."

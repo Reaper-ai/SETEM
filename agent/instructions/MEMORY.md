@@ -3,16 +3,16 @@
 ## Project: Small-World Engram Tolman-Eichenbaum Machine (SW-ETEM)
 
 ### Current State
-- **Phase:** Stage 9 — family trees (non-spatial relational graphs) ✅ COMPLETE
-- **Last Updated:** 2026-12-14
-- **Active Task:** Next options — autonomous multi-hop chaining (the
-  model-chained diagnostic is at chance for all 8 arms: without the
-  ground-truth prefix, argmin-per-hop composition collapses — train for
-  it, or add a hop-pointer readout), a decay-sweep probe to separate the
-  two Hebbian-at-scale failure modes (γ=0.9 walk-length decay vs 1-matrix
-  capacity), a sparse `W_a` kernel to bank the ρ=0.125 FLOPs the mask
+- **Phase:** Stage 10 — real WN18RR knowledge graph ✅ COMPLETE
+- **Last Updated:** 2026-12-15
+- **Active Task:** Next options — autonomous multi-hop chaining
+  (guided-prefix is 2–3× above model-chained everywhere; chained now
+  clears chance at 12–19× but vanilla_tem chains best, not the engram
+  arms), a sparse `W_a` kernel to bank the ρ=0.125 FLOPs the mask
   currently only *encodes*, calibrating Hebbian confidence so its gate
-  can open (τ≈0.59 vs c≈0.16).
+  can open (τ≈0.59 vs c≈0.16), or a WN18RR full-graph (non-partitioned)
+  zero-shot link-prediction comparison against standard KGE baselines
+  (TransE/ComplEx) to anchor Top-1 0.060 against the literature.
 
 ### Stage 1 Results (2026-12-08)
 - Grid: 5×5 = 25 states, 40 edges, 8 held out (20%)
@@ -316,6 +316,66 @@ Key findings (full reasoning in `agent/docs/stage9_family_trees.md`):
 - Plot: experiments/plots/step9_family_trees.png (by-relation bars /
   walk scaling / retention / 4-arm 2×2)
 
+### Stage 10 Results (2026-12-15) — real WN18RR knowledge graph (5 seeds, mean ± std)
+**Scale:** WN18RR (VLyb mirror; 40,559 entities after7 self-loop drops,
+11 relations → **22 directed + jump_reset**, 86,835 train triples), BFS
+partitioned into **K=5 disjoint connected tasks × 1,000 entities**
+(train edges [3134, 2178, 2482, 2228, 2632]), **13.5% holdout** via
+Tarjan-bridge-constrained removal (both directed forms of a pair
+together; every held-out edge keeps an alternate train path), 1,627
+guided-path queries (mean prefix 3.52, 36 dropped > 8), chance Top-1 =
+**0.0012**, obs_dim 64, n_g 256, k=32 → ρ=0.125, engram 256/16/top_k 16
+(Stage-8 ratios), 8 arms × 5 seeds = 40 trainings, E0→E4 no replay.
+Offline `data/wn18rr_cache.npz`; Kaggle bundle `dist/sw_etem_kaggle.zip`.
+W&B run: fallen-cosmos-26 (dtpym0ts) — synced, 3,722 s (62 min, CPU).
+
+Unified table (ZS t=200 pooled over 5 tasks, R probes t=200):
+| Model | Active Params | ρ | Val MSE | Val Cos | ZS Link Top-1\|cov | ACC | BWT |
+|---|---|---|---|---|---|---|---|
+| vanilla_tem | 98,306 | 1.000 | 1.0250±0.0016 | 0.1458±0.0008 | 0.0323±0.0033\|0.062 | 0.0275±0.0036 | −0.0306±0.0062 |
+| random_sparse_tem | 41,018 | 0.126 | 1.0166±0.0013 | 0.1149±0.0017 | 0.0313±0.0044\|0.062 | 0.0260±0.0038 | −0.0311±0.0063 |
+| sw_tem | 40,962 | 0.125 | 1.0156±0.0010 | 0.1167±0.0009 | 0.0309±0.0022\|0.062 | 0.0262±0.0025 | −0.0303±0.0070 |
+| engram_tem | 98,306 | 1.000 | 1.0219±0.0027 | 0.1610±0.0029 | 0.0572±0.0077\|0.062 | 0.0502±0.0081 | −0.0109±0.0046 |
+| **sw_etem** | **40,962** | **0.125** | **1.0032±0.0014** | 0.1438±0.0022 | **0.0597±0.0071**\|0.062 | **0.0523±0.0062** | −0.0089±0.0036 |
+| random_sparse_etem | 41,018 | 0.126 | 1.0033±0.0033 | 0.1427±0.0041 | 0.0573±0.0121\|0.062 | 0.0505±0.0103 | **−0.0061±0.0036** |
+| gru | 33,280 | 1.000 | 1.2363±0.0121 | 0.0332±0.0058 | 0.0337±0.0044\|0.062 | 0.0284±0.0043 | −0.0710±0.0200 |
+| transformer | 108,032 | 1.000 | 1.2120±0.0147 | 0.0609±0.0068 | 0.0391±0.0112\|0.062 | 0.0339±0.0108 | −0.0509±0.0268 |
+
+Key findings (full reasoning in `agent/docs/stage10_wn18rr.md`):
+- **Recipe transfers to a real KB:** all arms 26–50× chance (0.0012);
+  sw_etem leads ZS **0.0597 (50×)** and ACC **0.0523 (43×)** with 58.3%
+  fewer active params than dense engram_tem (40,962 vs 98,306) and
+  better Val MSE — sparsity stays free on heterogeneous multi-relational
+  structure.
+- **Supportability:** Top-1 on *covered* queries (final hop observed in
+  the walk) = **0.41–0.44 for engram arms** (~350× chance) vs 0.05–0.06
+  Hebbian, 0.01–0.05 baselines; uncovered still 0.028–0.041.
+- **WS ≈ ER again (3rd stage):** ΔZS +0.0025, ΔACC +0.0017, ΔVal MSE
+  −0.0001 — all ≪ σ (0.007–0.012). Sparse matters, pattern doesn't.
+- **Fit-vs-retrieve split inverts — architecture-level claim
+  retracted:** on i.i.d. obs the baselines fit *worst* (GRU Val MSE
+  1.236, transformer 1.212 vs TEM 1.003–1.025). Train loss 0.66–0.68
+  (baselines) vs 0.80 (TEM) with 16 trajs/task → baselines memorize
+  (train→val gap 0.55), TEM generalizes (0.20). Stage-9's transformer
+  dominance was a property of smooth relational structure.
+- **Context scaling separates memory types:** engram arms climb with
+  t_ctx (0.0398 → 0.0597 → 0.0626 for t=100/200/400, tracking coverage
+  0.023/0.062/0.114) while Hebbian/baselines flat (0.031–0.041).
+- **Chaining clears chance for the first time** (Stage 9: at chance):
+  0.014–0.023 = 12–19×, though still 2–3× below guided-prefix; best
+  chainer is vanilla_tem (0.0225) — weak signal at this chance level.
+- Engram drives retention: BWT engram −0.006…−0.011 vs Hebbian −0.030
+  vs transformer −0.051 vs GRU −0.071; gate α ≈ 0.34 (engram) vs
+  0.22–0.23 (Hebbian); blend beats both endpoints (0.0597 vs pure-mem
+  0.0375 vs pure-proj 0.0414).
+- Protocol: coverage bit-identical across arms at every t (walks are
+  seed-fixed); holdout 13.5% (bridge constraint binds before 15% on
+  hierarchical WN18RR); checkpoint/resume verified 3 ways (full skip,
+  eval-only from ckpt_stage5 with identical R, mid-training from
+  ckpt_stage4 incl. optimizer).
+- Plot: experiments/plots/step10_wn18rr.png (ZS bars / context scaling
+  / retention / 4-arm 2×2)
+
 ### Build Rules
 - Incremental: one module per turn, verify before moving on
 - No CLI arguments — all config via YAML files
@@ -328,12 +388,15 @@ Key findings (full reasoning in `agent/docs/stage9_family_trees.md`):
 ### Architecture
 ```
 configs/          → YAML configs (global + per-experiment)
-src/data/         → Stage 1: grid world generator
+src/data/         → Stage 1: grid world, Stage 9: family trees,
+                    Stage 10: WN18RR continual loader (HF + npz cache)
 src/topology/     → Stage 2: Watts-Strogatz small-world mask
 src/memory/       → Stage 3: Hebbian + Engram Hopfield
 src/models/       → Stage 4: TEM core + Stage 5: baselines
 src/utils/        → metrics + wandb tracking
-experiments/      → step1..step8 scripts (config-driven)
+scripts/          → package_kaggle.py (Stage 10 Kaggle bundle)
+experiments/      → step1..step10 scripts (config-driven)
+kaggle_runner.py  → Stage 10 Kaggle entry point
 agent/            → this folder (memory, updates, docs)
 ```
 
@@ -388,5 +451,6 @@ agent/            → this folder (memory, updates, docs)
 | 7.5 | step7b_gated_readout.py | ✅ Done | 3b81f03 + 472475c |
 | 8 | step8_grid10x10_scale.py | ✅ Done | 140dfa0 + 39a7d7a + 47b57e0 |
 | 9 | family_tree.py | ✅ Done | 3c5515d + 0b64f51 + 141d05b |
+| 10 | wn18rr_continual.py | ✅ Done | (this commit) |
 | utils | tracking.py | ✅ Done | 3fb23b9 |
 | utils | metrics.py | ✅ Done | 3fb23b9 |

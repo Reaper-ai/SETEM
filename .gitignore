@@ -12,3 +12,7 @@ wheels/
 # W&B local run artifacts
 wandb/
 
+# Large regenerable Stage-10 artifacts (checkpoint .pt files, HF cache)
+results/
+data/*.npz
+

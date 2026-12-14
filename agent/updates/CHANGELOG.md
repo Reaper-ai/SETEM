@@ -330,3 +330,80 @@ All notable changes to the project.
   little on small families.
 - Coverage t=100 = 0.618 (final hop is a base edge — far more
   supportable than Stage 8's held-out-edge protocol at 0.197).
+
+### Stage 10 Complete — 2026-12-15 — real WN18RR knowledge graph (K=5 continual, Kaggle)
+
+**Added**
+- `src/data/wn18rr_continual.py` — WN18RR loader (HF
+  `KGraph/WN18RR` → `VLyb/WN18RR` → `d1egoprog/WN18RR` fallbacks,
+  offline `data/wn18rr_cache.npz` after first download), BFS frontier
+  partition into K=5 **disjoint connected** 1,000-entity tasks,
+  15% holdout by seeded Tarjan-bridge-constrained pair removal (both
+  directed forms together; every held-out edge keeps an alternate train
+  path; measured 13.5%), 22 directed relations (11 × {fwd, inv}) +
+  `jump_reset` teleport walks, guided-path collision-free link queries,
+  budget-independent two-pass trajectories, mock fallback
+  (`use_mock_graph: true`) for <30 s demos.
+- `configs/exp10_wn18rr.yaml` — n_g 256, k=32 (ρ=0.125), engram
+  256/16/top_k 16 (β=0.1), gated + scale_match + linear proj, 8 arms,
+  seeds [42–46], holdout 0.15, p_jump 0.15, max_prefix_len 8, HF ids.
+- `experiments/step10_wn18rr_kaggle.py` — 8-arm × 5-seed sequential
+  runner: per-stage checkpoints (`ckpt_stage1..5.pt` = model + optimizer
+  + R) + `results.json` resumption, W&B (auto-offline on Kaggle),
+  unified table + 2×2 tables + `experiments/plots/step10_wn18rr.png`,
+  `summary.json`; demo mode (<60 s) asserts all 3 resume paths.
+- `scripts/package_kaggle.py` + `kaggle_runner.py` →
+  `dist/sw_etem_kaggle.zip` (1.1 MB: src/, configs/, runner, cache,
+  README) — verified by running the demo from the extracted bundle
+  (40 s).
+- `uv add datasets` (HF loader).
+- .gitignore: `results/`, `data/*.npz` (regenerable, never committed).
+
+**Results** — 40 model-seeds, chance Top-1 = 0.0012, W&B
+fallen-cosmos-26 (dtpym0ts), 3,722 s CPU:
+
+| Model | Active Params | ρ | Val MSE | Val Cos | ZS Link Top-1 | ACC | BWT |
+|---|---|---|---|---|---|---|---|
+| vanilla_tem | 98,306 | 1.000 | 1.0250 | 0.1458 | 0.0323 | 0.0275 | −0.0306 |
+| random_sparse_tem | 41,018 | 0.126 | 1.0166 | 0.1149 | 0.0313 | 0.0260 | −0.0311 |
+| sw_tem | 40,962 | 0.125 | 1.0156 | 0.1167 | 0.0309 | 0.0262 | −0.0303 |
+| engram_tem | 98,306 | 1.000 | 1.0219 | 0.1610 | 0.0572 | 0.0502 | −0.0109 |
+| **sw_etem** | **40,962** | **0.125** | **1.0032** | 0.1438 | **0.0597** | **0.0523** | −0.0089 |
+| random_sparse_etem | 41,018 | 0.126 | 1.0033 | 0.1427 | 0.0573 | 0.0505 | −0.0061 |
+| gru | 33,280 | 1.000 | 1.2363 | 0.0332 | 0.0337 | 0.0284 | −0.0710 |
+| transformer | 108,032 | 1.000 | 1.2120 | 0.0609 | 0.0391 | 0.0339 | −0.0509 |
+
+(5 seeds each; ±std in `agent/docs/stage10_wn18rr.md`)
+
+**Findings**
+- **The recipe transfers to a real knowledge graph:** every arm beats
+  chance 26–50×; sw_etem leads with ZS 0.0597 (50× chance) and ACC
+  0.0523 (43×) using 58.3% fewer active params than dense engram_tem —
+  sparsity stays free on heterogeneous multi-relational structure.
+- **Supportability replicates:** Top-1 on covered queries (final hop
+  observed in walk) = 0.41–0.44 for engram arms (~350× chance) vs
+  0.05–0.06 Hebbian, 0.01–0.05 baselines.
+- **WS pattern ≈ ER for the third stage running** (grids, family trees,
+  WN18RR): ΔZS +0.0025, ΔACC +0.0017 — all ≪ seed σ. Sparse matters,
+  pattern doesn't.
+- **Fit-vs-retrieve split inverts → Stage-9 claim retracted as
+  architecture-level:** on i.i.d. 64-dim observations the baselines fit
+  *worst* (GRU Val MSE 1.236, transformer 1.212 vs TEM 1.003–1.025);
+  with 16 trajs/task they memorize (train→val gap 0.55) while TEM
+  generalizes (0.20). The transformer's Stage-9 dominance was a property
+  of smooth relational structure, not of the architecture.
+- **Context scaling separates memory types:** engram arms climb with
+  t_ctx (0.0398 → 0.0597 → 0.0626 at t=100/200/400, tracking coverage
+  0.023/0.062/0.114); Hebbian/baselines flat (0.031–0.041).
+- **Model-chained composition clears chance for the first time**
+  (Stage 9: at chance): 0.014–0.023 = 12–19× chance at t=200, still
+  2–3× below guided-prefix; best chainer is vanilla_tem, not engram.
+- Engram drives retention: BWT engram −0.006…−0.011 vs Hebbian −0.030
+  vs transformer −0.051 vs GRU −0.071; blend beats both endpoints
+  (0.0597 vs pure-mem 0.0375 vs pure-proj 0.0414).
+- Checkpoint/resume verified 3 ways (full skip, eval-only from
+  `ckpt_stage5` with identical R, mid-training from `ckpt_stage4` with
+  optimizer state) — the Kaggle 9-hour-session story.
+
+**Docs:** `agent/docs/stage10_wn18rr.md`, MEMORY.md Stage-10 section +
+module row.
