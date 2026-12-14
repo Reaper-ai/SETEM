@@ -242,3 +242,91 @@ All notable changes to the project.
   ONLINE (`bind=True`) while scoring, per trajectory, averaged over E0–E5
   (Stage 6 scored `bind=False` on an accumulating memory) so Val MSE is
   comparable to the online-binding zero-shot protocol.
+
+### Stage 9 Complete — 2026-12-14 — family trees (non-spatial relational graphs)
+- `src/data/family_tree.py` — multi-family directed kinship graphs: 8
+  families (E0–E5 continual, E6–E7 novel ZS), depth 4, **36 individuals
+  each** (deterministic: cross-family pairing retries the shuffle,
+  best-of-64, keeping the attempt with fewest forced marry-ins; a single
+  greedy order could inflate a tree to 42 and overrun the 40-vector obs
+  pool). One relational algebra shared by every family; observations =
+  i.i.d. pool vectors **reshuffled per family** (chance Top-1 = 1/36 =
+  0.028). 10 directed relations: walked base `parent/child, spouse,
+  sibling, self_stay`; **held-out transitive shortcuts**
+  `grandparent/grandchild, uncle_aunt/niece_nephew, cousin` verified
+  absent from the walk graph (consanguineous-marriage edge cases
+  filtered). Guided-prefix queries — model receives the ground-truth
+  base path and predicts the FINAL base hop: `[x, line] → parents(line)`
+  (grandparent, 12/fam), `[x, line] → siblings(line)` (uncle_aunt,
+  12/fam), `[x, line, s] → children(s)` (cousin, 48/fam); collision-free
+  by construction (grandparent/uncle split by parity; cousin prefixes
+  distinct). Trajectories generated in a **second pass** so data is
+  identical regardless of trajectory budget. Demo asserts every
+  invariant (30–40 nodes, self loops, prefix hops walkable, shortcuts
+  held out, prefixes collision-free, distinct observations).
+- `configs/exp9_family_trees.yaml` + `experiments/step9_family_trees.py` —
+  Stage-8 winning TEM recipe (n_g 128, k=16 → ρ=0.125, engram 128/8/
+  top_k 12, gated + scale_match, proj linear), context {50,100,200} /
+  headline 100, budget 30 epochs × 24 traj × 30 × 6 stages. **8 arms × 3
+  seeds = 24 trainings**: the 7 required models plus
+  `random_sparse_etem` (ER + engram), an added control so `sw_etem` vs
+  `random_sparse_etem` isolates the WS **pattern** at fixed memory —
+  without it the headline comparison would mix memory type with mask
+  pattern. Prints unified table, per-relation breakdown (grandparent /
+  uncle_aunt / cousin + coverage + model-chained diagnostic + pure-mem /
+  proj channels) and the 2×2 pattern×memory table; 2×2 plot (by-relation
+  bars / walk scaling / retention / 4-arm comparison); W&B tables +
+  artifact. A model-chained channel (model picks its own intermediate
+  nodes, no ground-truth anchoring) is reported as a stricter
+  composition diagnostic.
+- Doc: `agent/docs/stage9_family_trees.md`
+- Plot: `experiments/plots/step9_family_trees.png` (a: ZS by relation,
+  b: context-walk scaling, c: retention E0→E5, d: 4-arm 2×2)
+- W&B: grateful-tree-24 (juiztobk), tags stage9/family-trees/relational/
+  transitive-inference/zero-shot/continual/sparsity/tem — 1,280 s (21
+  min) for 24 trainings
+
+#### Findings — unified table (ZS t=100 pooled E6+E7, R t=200, chance 0.028)
+| Model | Active Params | ρ | Val MSE | Val Cos | ZS Transitive Top-1 | ACC | BWT |
+|---|---|---|---|---|---|---|---|
+| vanilla_tem | 24,578 | 1.000 | 1.132±0.003 | 0.098±0.003 | 0.144±0.009 | 0.088±0.003 | −0.075±0.004 |
+| random_sparse_tem | 10,314 | 0.129 | 1.078±0.003 | 0.123±0.002 | 0.211±0.003 | 0.094±0.004 | −0.133±0.006 |
+| sw_tem | 10,242 | 0.125 | 1.079±0.002 | 0.122±0.002 | 0.206±0.003 | 0.097±0.002 | −0.122±0.018 |
+| engram_tem | 24,578 | 1.000 | 1.091±0.004 | 0.143±0.001 | 0.220±0.009 | **0.248±0.014** | **−0.016±0.030** |
+| **sw_etem** | **10,242** | **0.125** | 1.053±0.003 | 0.149±0.002 | **0.252±0.026** | 0.221±0.029 | −0.037±0.062 |
+| random_sparse_etem | 10,314 | 0.129 | **1.051±0.003** | **0.151±0.003** | 0.229±0.040 | 0.221±0.027 | −0.056±0.040 |
+| gru | 29,152 | 1.000 | 1.464±0.014 | 0.049±0.005 | 0.111±0.015 | 0.097±0.032 | −0.069±0.019 |
+| transformer | 103,904 | 1.000 | **0.129±0.094** | **0.928±0.055** | 0.109±0.017 | 0.088±0.017 | −0.169±0.026 |
+
+- **Relational pillar holds off the plane:** every arm beats chance on
+  guided-prefix transitive queries (4–9×); engram TEM leads at ZS
+  0.220–0.252 and ACC 0.221–0.248 (8–9× chance). After base
+  parent/sibling/spouse walks on *novel* families, models support
+  grandparent/uncle_aunt/cousin targets that were never walked.
+- **Sparsity still free:** sw_etem banks **58.3% fewer active params**
+  than dense engram_tem (10,242 vs 24,578) with better Val MSE (−0.038)
+  / Val Cos (+0.006) and the best pooled ZS (+0.032, ~1σ); ACC dips
+  −0.027 (~1σ). Everything but ACC favors sparse.
+- **WS pattern ≈ ER at fixed memory (deconfounded 2×2):** sw_etem vs
+  random_sparse_etem ΔZS +0.023 (std 0.026/0.040), ΔACC 0.000, ΔVal MSE
+  +0.002; Hebbian side ΔZS −0.005, ΔACC +0.003 — all inside noise. The
+  Stage-8 "being sparse matters, the pattern doesn't" conclusion
+  replicates on hub-and-cluster data, the very geometry WS mirrors.
+- **Engram drives retention, not topology:** BWT engram −0.016…−0.056 vs
+  Hebbian −0.122…−0.133 vs transformer −0.169; retention curves flat/rising
+  E0→E5 for engram arms only.
+- **Transformer fits, does not retrieve (again):** Val MSE 0.129 / Cos
+  0.928 — 10× better than all arms — yet ZS 0.109, ACC 0.088, worst BWT.
+  The fit-vs-retrieve split is architecture-level, not geometry-level.
+- **Per-relation:** cousin easiest for all arms (0.125–0.312), uncle_aunt
+  mid, grandparent hardest (Hebbian sparse = 0.000, engram 0.153–0.194);
+  engram's advantage concentrates where anchoring context is thinnest.
+- **Model-chained composition at chance for all 8 arms** (0.023–0.083 vs
+  0.028): without the ground-truth prefix, autonomous multi-hop chaining
+  collapses — the open problem this stage surfaces.
+- **Context scaling flat:** a 50-step walk already covers most of a
+  36-node family → ZS saturated at t=50 (0.21–0.26 engram), noise-level
+  drift to t=200 (0.25–0.29); unlike the 10×10 grids, longer walks buy
+  little on small families.
+- Coverage t=100 = 0.618 (final hop is a base edge — far more
+  supportable than Stage 8's held-out-edge protocol at 0.197).

@@ -3,14 +3,16 @@
 ## Project: Small-World Engram Tolman-Eichenbaum Machine (SW-ETEM)
 
 ### Current State
-- **Phase:** Stage 8 — 10×10 scale-up (sparsity savings + MLP head) ✅ COMPLETE
-- **Last Updated:** 2026-12-10
-- **Active Task:** Next options — decay-sweep probe to separate the two
-  Hebbian-at-scale failure modes (γ=0.9 walk-length decay vs 1-matrix
+- **Phase:** Stage 9 — family trees (non-spatial relational graphs) ✅ COMPLETE
+- **Last Updated:** 2026-12-14
+- **Active Task:** Next options — autonomous multi-hop chaining (the
+  model-chained diagnostic is at chance for all 8 arms: without the
+  ground-truth prefix, argmin-per-hop composition collapses — train for
+  it, or add a hop-pointer readout), a decay-sweep probe to separate the
+  two Hebbian-at-scale failure modes (γ=0.9 walk-length decay vs 1-matrix
   capacity), a sparse `W_a` kernel to bank the ρ=0.125 FLOPs the mask
-  currently only *encodes*, calibrating Hebbian confidence so its gate can
-  open (τ≈0.59 vs c≈0.16), nonlinear readout heads on a task where the
-  structural channel is genuinely nonlinear.
+  currently only *encodes*, calibrating Hebbian confidence so its gate
+  can open (τ≈0.59 vs c≈0.16).
 
 ### Stage 1 Results (2026-12-08)
 - Grid: 5×5 = 25 states, 40 edges, 8 held out (20%)
@@ -249,6 +251,71 @@ Key findings (full reasoning in `agent/docs/stage8_grid10x10.md`):
 - Plot: experiments/plots/step8_grid10x10.png (Pareto / ZS-vs-context /
   retention curves / gate α)
 
+### Stage 9 Results (2026-12-14) — family trees, relational generalization (3 seeds, mean ± std)
+**Scale:** 8 family trees, depth 4, **36 individuals each** (chance
+1/36 = 0.028), obs_dim 32, n_g 128, one relational algebra shared by all
+families; observations = i.i.d. pool vectors reshuffled per family.
+Walked base relations `parent/child, spouse, sibling, self_stay`;
+**transitive shortcuts held out of every walk**
+(`grandparent/grandchild, uncle_aunt/niece_nephew, cousin`). Queries are
+**guided-prefix**: `[x, line] → parents(line)` (grandparent 12/fam),
+`[x, line] → siblings(line)` (uncle_aunt 12/fam),
+`[x, line, s] → children(s)` (cousin 48/fam) = 72/fam, pooled E6+E7 →
+144 (collision-free by construction: grandparent/uncle split by parity).
+Topology k=16 → ρ=0.125; engram 128/8/top_k 12; gated + scale_match +
+linear proj (Stage-8 recipe). **8 arms × 3 seeds = 24 trainings** — the
+7 required + `random_sparse_etem` (ER + engram) to deconfound pattern vs
+memory. W&B run: grateful-tree-24 (juiztobk) — synced, 1,280 s (21 min).
+
+Unified table (ZS t=100 pooled E6+E7, R t=200):
+| Model | Active Params | ρ | Val MSE | Val Cos | ZS Transitive Top-1 | ACC | BWT |
+|---|---|---|---|---|---|---|---|
+| vanilla_tem | 24,578 | 1.000 | 1.132±0.003 | 0.098±0.003 | 0.144±0.009 | 0.088±0.003 | −0.075±0.004 |
+| random_sparse_tem | 10,314 | 0.129 | 1.078±0.003 | 0.123±0.002 | 0.211±0.003 | 0.094±0.004 | −0.133±0.006 |
+| sw_tem | 10,242 | 0.125 | 1.079±0.002 | 0.122±0.002 | 0.206±0.003 | 0.097±0.002 | −0.122±0.018 |
+| engram_tem | 24,578 | 1.000 | 1.091±0.004 | 0.143±0.001 | 0.220±0.009 | **0.248±0.014** | **−0.016±0.030** |
+| **sw_etem** | **10,242** | **0.125** | 1.053±0.003 | 0.149±0.002 | **0.252±0.026** | 0.221±0.029 | −0.037±0.062 |
+| random_sparse_etem | 10,314 | 0.129 | **1.051±0.003** | **0.151±0.003** | 0.229±0.040 | 0.221±0.027 | −0.056±0.040 |
+| gru | 29,152 | 1.000 | 1.464±0.014 | 0.049±0.005 | 0.111±0.015 | 0.097±0.032 | −0.069±0.019 |
+| transformer | 103,904 | 1.000 | **0.129±0.094** | **0.928±0.055** | 0.109±0.017 | 0.088±0.017 | −0.169±0.026 |
+
+Key findings (full reasoning in `agent/docs/stage9_family_trees.md`):
+- **Relational pillar holds off the plane:** every arm beats chance on
+  guided-prefix transitive queries (4–9×); engram TEM leads ZS
+  0.220–0.252 and ACC 0.221–0.248 (8–9× chance). Models support
+  grandparent/uncle_aunt/cousin targets never walked, after only base
+  parent/sibling/spouse transitions on *novel* families.
+- **Sparsity still free:** sw_etem banks **58.3% fewer active params**
+  than dense engram_tem (10,242 vs 24,578) with better Val MSE (−0.038)
+  / Val Cos (+0.006) and best pooled ZS (+0.032, ~1σ); ACC −0.027 (~1σ).
+- **WS pattern ≈ ER at fixed memory (deconfounded 2×2):** sw_etem vs
+  random_sparse_etem ΔZS +0.023 (std 0.026/0.040), ΔACC 0.000; Hebbian
+  side ΔZS −0.005, ΔACC +0.003 — all inside noise. Stage-8's "sparse
+  matters, pattern doesn't" replicates on hub-and-cluster data.
+- **Engram drives retention, not topology:** BWT engram −0.016…−0.056 vs
+  Hebbian −0.122…−0.133 vs transformer −0.169; only engram retention
+  curves stay flat/rising E0→E5.
+- **Transformer fits, does not retrieve (again):** Val MSE 0.129 / Cos
+  0.928 (10× better than all arms) yet ZS 0.109, ACC 0.088, worst BWT —
+  the fit-vs-retrieve split is architecture-level, not geometry-level.
+- **Per-relation:** cousin easiest (0.125–0.312), uncle_aunt mid,
+  grandparent hardest (Hebbian sparse 0.000, engram 0.153–0.194); the
+  engram advantage concentrates where anchoring context is thinnest.
+- **Model-chained composition at chance for all 8 arms** (0.023–0.083 vs
+  0.028): without the ground-truth prefix, autonomous argmin-per-hop
+  chaining collapses — the open problem this stage surfaces.
+- **Context scaling flat:** 50-step walks already cover most of a
+  36-node family → ZS saturated at t=50, noise drift to t=200 (unlike
+  the 10×10 grids where coverage climbed with t).
+- Coverage t=100 = 0.618 (final hop is a base edge — vs Stage 8's 0.197
+  held-out-edge protocol).
+- Generator invariants (all asserted in the demo): 30–40 nodes/family,
+  shortcuts verified absent from walks, prefix hops walkable, prefixes
+  collision-free, observations distinct per family, data identical
+  regardless of trajectory budget (two-pass generation).
+- Plot: experiments/plots/step9_family_trees.png (by-relation bars /
+  walk scaling / retention / 4-arm 2×2)
+
 ### Build Rules
 - Incremental: one module per turn, verify before moving on
 - No CLI arguments — all config via YAML files
@@ -320,5 +387,6 @@ agent/            → this folder (memory, updates, docs)
 | 7 | step7_zeroshot_continual.py | ✅ Done | 7b8b54d |
 | 7.5 | step7b_gated_readout.py | ✅ Done | 3b81f03 + 472475c |
 | 8 | step8_grid10x10_scale.py | ✅ Done | 140dfa0 + 39a7d7a + 47b57e0 |
+| 9 | family_tree.py | ✅ Done | 3c5515d + 0b64f51 |
 | utils | tracking.py | ✅ Done | 3fb23b9 |
 | utils | metrics.py | ✅ Done | 3fb23b9 |
