@@ -508,6 +508,6 @@ agent/            → this folder (memory, updates, docs)
 | 8 | step8_grid10x10_scale.py | ✅ Done | 140dfa0 + 39a7d7a + 47b57e0 |
 | 9 | family_tree.py | ✅ Done | 3c5515d + 0b64f51 + 141d05b |
 | 10 | wn18rr_continual.py | ✅ Done | dc3c734 |
-| 13 | baselines.py (EWC + replay + HopfieldTransformer) | ✅ Done | (this commit) |
+| 13 | baselines.py (EWC + replay + HopfieldTransformer) | ✅ Done | 4aa6d6c |
 | utils | tracking.py | ✅ Done | 3fb23b9 |
 | utils | metrics.py | ✅ Done | 3fb23b9 |
