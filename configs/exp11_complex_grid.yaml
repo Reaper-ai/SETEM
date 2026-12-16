@@ -1,0 +1,167 @@
+# configs/exp11_complex_grid.yaml
+# Stage 11: complex spatial grids — 4-room layouts with impassable walls,
+# single-cell doorway bottlenecks, environment-specific obstacles and 6
+# pickable object types (dynamic (location, object) binding).
+#
+# Why: Stages 1-10 used uniform Euclidean grids / static graphs. Stage 11
+# asks whether the Stage-13 upgraded suite (gru_ewc, transformer_replay,
+# hopfield_transformer) still separates from sw_etem when the world has
+# spatial bottlenecks (8 doorway gaps = the ONLY cross-room passages,
+# held out of training walks) and object bindings that change mid-stream
+# (interact/pickup action removes objects during a trajectory).
+#
+# Protocol:
+#   12x12 = 144 cells, wall row/col 6 with 8 doorway gaps (2 per wall
+#   segment), 8 environments x 8 obstacles (env-specific; connectivity
+#   guaranteed), obs_dim 48 = cell 32 + object 16 (6 shared unit type
+#   vectors + shared empty vector), actions {N,S,E,W, interact, observe}.
+#
+#   Train E0..E5 sequentially (no replay) on STRICT adjacency — doorway
+#   crossings are NEVER seen at train time. ZS on novel E6/E7 (novel
+#   obstacle + object layouts), two query families:
+#     doorway  32 directed crossing edges/env (both sides of every gap),
+#              strict + revealed walks, chance 1/|valid| = 0.0083
+#     object   multi-step cross-room prefix "around the wall" ending one
+#              hop before an object cell, answer = object TYPE there at
+#              query time (revealed walks only), chance 1/6
+#
+# Budget parity (asserted at run time): sw_etem = engram_tem =
+# random_sparse_etem = hopfield_transformer = transformer_replay =
+# engram_slots * (n_g + n_x) = 128 * (128 + 48) = 22,528 floats.
+# vanilla_tem's transient Hebbian M is (n_g, n_x) = 6,144 by construction
+# (a different memory type — reported, not in the parity set).
+#
+# Unified table:
+#   Model | Active Params | Memory Floats | Val MSE | ZS Object Top-1|cov |
+#   ZS Doorway Top-1|cov | Continual ACC | BWT
+experiment_name: "step11_complex_grid"
+seeds: [42, 43, 44]
+
+# HopfieldTransformer backbone. d_model is NOT listed: the runner sets
+# d_model = n_g per benchmark so the engram budget matches sw_etem exactly.
+hopfield:
+  nhead: 4
+  num_layers: 2
+  dropout: 0.1
+
+# Continual-learning method hyper-parameters (inherited from Stage 13,
+# where lambda=5000 was calibrated on the full 6-stage grid schedule).
+continual_methods:
+  ewc:
+    lambda: 5000.0            # Stage-13 calibration: forgetting 0.287 -> 0.004
+  replay:
+    ratio: 1                  # replay trajectories mixed per current seq
+    weight: 1.0               # loss weight of the replay term
+
+benchmark:
+  n_x: 48
+  n_g: 128
+
+  data:
+    grid_size: 12             # 144 cells, wall row/col 6, 8 doorway gaps
+    n_envs: 8                 # E0..E5 continual, E6..E7 novel zero-shot
+    obs_dim: 48               # = cell 32 + object 16
+    object_dim: 16
+    n_objects: 6              # distinct types, one instance per env
+    n_obstacles: 8            # env-specific internal obstacles
+    seed: 42                  # dataset fixed; model seeds vary separately
+    traj_length: 30
+    n_train_trajectories: 24
+    n_val_trajectories: 8
+    action_probs: {move: 0.75, observe: 0.12, interact: 0.13}
+
+  topology:
+    k: 16                     # rho = k/n = 0.125
+    beta: 0.1
+    n_random_controls: 10
+
+  training:
+    n_epochs: 30              # per continual stage (Stage-8 value)
+    lr: 0.001
+    grad_clip: 1.0
+
+  tem:
+    bind_mode: "successor"
+    memory_hint_weight: 0.25
+    normalize_pred: false
+    full_sequence_loss: true
+    readout_mode: "gated"
+    scale_match: true
+    proj_type: "linear"
+    gamma: 0.9
+    engram_slots: 128
+    engram_k_wta: 8
+    engram_top_k: 12
+    engram_beta: 10.0
+
+  baselines:
+    hidden_dim: 64
+    d_model: 64
+    nhead: 4
+    num_layers: 2
+    dim_feedforward: 128
+    dropout: 0.1
+    max_seq_len: 512          # walks reach 201 tokens + prefix <= 40
+
+  val:
+    envs: [0, 1, 2, 3, 4, 5]
+    bind_online: true
+
+  zeroshot:
+    test_envs: [6, 7]         # novel obstacle + object layouts, pooled
+    context_lengths: [50, 100, 200]
+    headline_context: 100
+    conditions: ["strict", "revealed"]   # doorway walks (strict = floor)
+    n_paths_per_object: 2     # object queries per object per env (~12/env)
+    min_path_len: 4           # prefix hops (multi-step navigation)
+    max_path_len: 40
+
+  continual:
+    schedule: [0, 1, 2, 3, 4, 5]   # sequential E0 -> E5, no replay
+    eval_context_length: 200       # walk length for every R[k][j] probe
+
+results_dir: "results/stage11_complex_grid"
+
+# 7 arms x 3 seeds = 21 model-seeds. Order = table order.
+# Memory-equipped arms all hold engram_slots * (n_g + n_x) = 22,528 floats.
+variants:
+  - name: sw_etem
+    topology: small_world
+    memory: engram
+    proj: linear
+  - name: engram_tem
+    topology: dense
+    memory: engram
+    proj: linear
+  - name: random_sparse_etem
+    topology: random
+    memory: engram
+    proj: linear
+  - name: vanilla_tem
+    topology: dense
+    memory: hebbian
+    proj: linear
+  - name: gru_ewc
+    topology: none
+    memory: none
+    proj: none
+    continual: ewc            # diagonal-Fisher EWC after every task
+  - name: transformer_replay
+    topology: none
+    memory: none
+    proj: none
+    continual: replay         # reservoir replay at the engram float budget
+  - name: hopfield_transformer
+    topology: none
+    memory: engram
+    proj: none
+    continual: none           # memory-equipped control (same readout as TEM)
+
+wandb:
+  tags: ["stage11", "complex-grid", "doorways", "objects", "bottleneck",
+          "continual", "zero-shot", "tem"]
+  notes: "Complex 12x12 multi-room grid (walls, 8 single-cell doorways,
+    env-specific obstacles, 6 pickable object types with in-stream pickup
+    dynamics): 7 arms x 3 seeds, E0-E5 sequential training with doorway
+    crossings held out, ZS object-location + doorway-shortcut queries on
+    novel E6/E7, budget parity across memory-equipped arms."

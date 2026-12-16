@@ -3,15 +3,18 @@
 ## Project: Small-World Engram Tolman-Eichenbaum Machine (SW-ETEM)
 
 ### Current State
-- **Phase:** Stage 13 — fair baseline upgrade (EWC / replay / memory
-  control) on grid + WN18RR ✅ COMPLETE
+- **Phase:** Stage 11 — complex spatial grids (walls, doorway
+  bottlenecks, pickable objects) ✅ COMPLETE
 - **Last Updated:** 2026-12-16
 - **Active Task:** Next options — sparse `W_a` kernel to bank the
-  ρ=0.125 FLOPs the mask currently only *encodes*; autonomous multi-hop
-  chaining (chained clears chance but vanilla_tem chains best); budget
-  scaling study for the replay arm (grid replay held only 21/144 seqs —
-  does 4× budget close the WN18RR ACC tie into a lead?); calibrating
-  Hebbian confidence so its gate can open (τ≈0.59 vs c≈0.16); WN18RR
+  ρ=0.125 FLOPs the mask currently only *encodes*; raise object-query
+  coverage (headline t=200 / more paths per object) so the object-ZS
+  column has power (Stage 11 top1_cov sat on ~5 pooled covered queries,
+  ±0.4 seed std); autonomous multi-hop chaining (chained clears chance
+  but vanilla_tem chains best); budget scaling study for the replay arm
+  (grid replay held only 21/144 seqs — does 4× budget close the WN18RR
+  ACC tie into a lead?); calibrating Hebbian confidence so its gate can
+  open (τ≈0.59 vs c≈0.16; Stage 11 vanilla gate α 0.26); WN18RR
   full-graph KGE comparison (TransE/ComplEx) to anchor Top-1 0.060
   against the literature.
 
@@ -431,6 +434,58 @@ Key findings (full reasoning in `agent/docs/stage13_continual_baselines.md`):
 - Plot: experiments/plots/step13_continual_baselines.png (2×2: grid
   ZS+ACC / WN18RR ZS+ACC / WN18RR retention / BWT both benchmarks)
 
+### Stage 11 Results (2026-12-16) — complex spatial grids (7 arms × 3 seeds = 21 model-seeds, mean ± std)
+
+12×12 4-room apartment: 23 wall cells + **8 single-cell doorway gaps**
+(the only cross-room passages, held OUT of training walks), 8
+env-specific obstacles/env (connectivity-gated), 6 pickable object
+types with in-stream pickup dynamics (36 pickups in the training
+stream), obs 48 = cell 32 + object 16 (shared type table + shared
+empty vector). Train E0→E5 sequentially (no replay); ZS on novel E6/E7:
+doorway (32 directed gap edges/env, chance 0.0083, strict floor +
+revealed) + object (multi-step cross-room prefix, answer = type there,
+chance 0.1667). Pooled R chance 0.0487. W&B lucky-haze-28 (8xq0ro97),
+~1,200 s CPU; budget parity asserted 22,528×5 / 6,144 / 0.
+
+| Model | Act Params | Mem Floats | Val MSE | ZS Obj t1\|cov | ZS Door t1\|cov | ACC | BWT |
+|---|---|---|---|---|---|---|---|
+| sw_etem | 14,338 | 22,528 | 0.5713 | 0.3889 | 0.3444 | 0.0961 | +0.0018 |
+| engram_tem | 28,674 | 22,528 | 0.5945 | 0.2778 | **0.5333** | **0.1066** | +0.0022 |
+| random_sparse_etem | 14,410 | 22,528 | 0.5728 | 0.3889 | 0.3333 | 0.0956 | −0.0080 |
+| vanilla_tem | 28,674 | 6,144 | 0.5998 | 0.1667 | 0.0000 | 0.0390 | −0.0015 |
+| gru_ewc | 31,216 | 0 | 0.5940 | 0.1667 | 0.0556 | 0.0402 | −0.0062 |
+| transformer_replay | 105,968 | 22,528 | **0.0899** | 0.1667 | 0.0778 | 0.0429 | −0.0035 |
+| hopfield_transformer | 342,962 | 22,528 | 0.7209 | **0.5556** | 0.3556 | 0.0798 | −0.0326 |
+| *chance* | — | 0 | — | *0.1667* | *0.0083* | *0.0487* | *0* |
+
+Key findings (full reasoning in `agent/docs/stage11_complex_grid.md`):
+- **Doorway shortcuts = memory ARCHITECTURE, not topology:** all 4
+  engram state arms 0.33–0.53 Top-1|cov (**41–64× chance**) with the
+  strict floor ≈0 (gap cells never seen at train time — composed
+  zero-shot routing) — but sw_etem 0.3444 vs random_sparse_etem 0.3333
+  (Δ +0.011, ±0.13 seed std): the small-world mask buys **nothing**
+  over its density-matched control on bottlenecks (inverts Stage 8's
+  SW lead on uniform lattices).
+- **Hebbian ≪ engram:** vanilla_tem doorway Top-1 = exactly 0.0000 in
+  every seed/condition (fit is fine) — γ-decayed M cannot carry the
+  held-out routing readout; k-WTA engram does at 40×+ chance.
+- **Fit-vs-retrieve, third stage running:** transformer_replay best
+  Val MSE by 6.4× (0.0899) yet doorway 0.0778, object at chance,
+  ACC ≈ pooled chance.
+- **Object ZS underpowered at this coverage:** coverage 0.2409 →
+  top1_cov over ~5 pooled covered queries (sw seeds 1.0/0.0/0.167 →
+  ±0.4374); raw object Top-1 0.15–0.20 ≈ chance for ALL arms — the
+  64-pooled-query doorway column is the solid ZS result here.
+- **Gate α discriminates object vs empty in all 5 gated arms**
+  (Δ +0.014 sw … +0.039 hop; levels hop 0.832 > engram 0.625 >
+  sw/rs ≈0.49 > vanilla 0.26 — the latter below τ, gate shut).
+- **ACC:** engram state arms ≈2× pooled chance (engram_tem 0.1066 >
+  sw 0.0961 ≈ rs 0.0956 > hop 0.0798 ≫ baselines ≈ chance); BWT ≈ 0
+  for all (|BWT| ≤ 0.033); engram_tem nominally tops sw here (n=3).
+- Demo 8.8 s (budget + resume assertions green). Plot:
+  experiments/plots/step11_complex_grid.png (object ZS / SW-vs-RS
+  doorway contrast / retention E0→E5 / gate α object vs empty)
+
 ### Build Rules
 - Incremental: one module per turn, verify before moving on
 - No CLI arguments — all config via YAML files
@@ -444,7 +499,9 @@ Key findings (full reasoning in `agent/docs/stage13_continual_baselines.md`):
 ```
 configs/          → YAML configs (global + per-experiment)
 src/data/         → Stage 1: grid world, Stage 9: family trees,
-                    Stage 10: WN18RR continual loader (HF + npz cache)
+                    Stage 10: WN18RR continual loader (HF + npz cache),
+                    Stage 11: complex 4-room grid (walls/doorways/
+                    obstacles/pickable objects, dynamic bindings)
 src/topology/     → Stage 2: Watts-Strogatz small-world mask
 src/memory/       → Stage 3: Hebbian + Engram Hopfield
 src/models/       → Stage 4: TEM core, Stage 5: baselines, Stage 13:
@@ -508,6 +565,7 @@ agent/            → this folder (memory, updates, docs)
 | 8 | step8_grid10x10_scale.py | ✅ Done | 140dfa0 + 39a7d7a + 47b57e0 |
 | 9 | family_tree.py | ✅ Done | 3c5515d + 0b64f51 + 141d05b |
 | 10 | wn18rr_continual.py | ✅ Done | dc3c734 |
+| 11 | complex_grid_world.py | ✅ Done | (this commit) |
 | 13 | baselines.py (EWC + replay + HopfieldTransformer) | ✅ Done | 4aa6d6c |
 | utils | tracking.py | ✅ Done | 3fb23b9 |
 | utils | metrics.py | ✅ Done | 3fb23b9 |

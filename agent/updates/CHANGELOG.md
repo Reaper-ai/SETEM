@@ -483,3 +483,91 @@ transformer_replay = hopfield_transformer = 20,480 (grid) / 81,920
 **Docs:** `agent/docs/stage13_continual_baselines.md`, MEMORY.md
 Stage-13 section + module row. Plot:
 `experiments/plots/step13_continual_baselines.png`.
+
+### Stage 11 Complete — 2026-12-16 — complex spatial grids (walls, doorway bottlenecks, pickable objects)
+
+**Files**
+- `src/data/complex_grid_world.py` — 4-room apartment generator:
+  12×12, impassable wall row/col 6 (23 cells) with **8 single-cell
+  doorway gaps** (the only cross-room passages; gaps closed in the
+  *strict* training adjacency, open in *full* for revealed eval), 8
+  env-specific obstacles/env rejected unless the full graph stays
+  connected AND each room stays internally connected (121 passable
+  full / 113 strict), 6 pickable object types one-per-type at random
+  valid cells (never in a doorway), obs 48 = cell 32 (per-env perm of
+  a shared table) + object 16 (SHARED unit type table + shared empty
+  vector). Actions {N,S,E,W, interact, observe} with p 0.75/0.12/0.13;
+  interact = **pickup** (object disappears mid-trajectory, rendered
+  per step so the flip is visible in-stream: 36 pickups / 826 observes
+  / 1,308 blocked stutters). Query builders: 32 directed doorway
+  crossing edges/env (both sides of every gap) + multi-step cross-room
+  object paths (BFS over the full graph, prefix 4…40 hops, answer =
+  object TYPE at the target, chance 1/6) with `covered` flags. Demo
+  (0.2 s) asserts wall impassability, gap passability, 4-component
+  strict graphs, trajectory legality, in-stream pickups, E6/E7 layout
+  novelty, both query sets.
+- `configs/exp11_complex_grid.yaml` — n_g 128 / n_x 48, engram
+  128/8/12, `proj_type: linear`, `readout_mode: gated`,
+  `scale_match: true`, 30 epochs/stage, 7 arms, seeds [42,43,44],
+  schedule E0→E5 (no replay), ZS context [50,100,200] headline 100
+  (strict + revealed), `n_paths_per_object: 2`,
+  `eval_context_length: 200`, EWC λ 5000 / replay 1/1.0 (Stage-13
+  calibrations).
+- `experiments/step11_complex_grid.py` — single-benchmark runner on
+  the Stage-13 machinery with three extensions: (i) two query families
+  per probe — `run_queries` tags rows doorway/object, R probes pool
+  both on every seen env and store per-family `r_dw`/`r_obj` next to
+  pooled `R` (chance 0.0487); (ii) memory-type-aware snapshot
+  (engram dict vs Hebbian `M` dict — `vanilla_tem` needs it); (iii)
+  gate probe — val trajectories streamed online, per-step α paired
+  with whether the next cell holds an object → α_obj vs α_empty (NaN
+  for the 2 ungated arms). Memory-type-aware budget assert
+  (22,528 ×5 / 6,144 / 0), unified 8-column table + raw-ZS table +
+  explicit SW-vs-random doorway contrast block, 2×2 plot, W&B
+  `seed/…`+`model/…`+`zs/…`+`continual/…` metrics + 4 tables + plot
+  artifact. Demo (1 seed, schedule [0,1]) runs 7 arms + 2 resume
+  checks in **8.8 s**.
+
+**Results** — 7 arms × 3 seeds = 21 model-seeds, ~1,200 s CPU, W&B
+`lucky-haze-28` (8xq0ro97). ZS headline t=100 revealed, pooled over
+novel E6/E7; chances: object 0.1667, doorway 0.0083, pooled R 0.0487.
+
+| Model | Act Params | Mem Floats | Val MSE | ZS Obj t1\|cov | ZS Door t1\|cov | ACC | BWT |
+|---|---|---|---|---|---|---|---|
+| sw_etem | 14,338 | 22,528 | 0.5713 | 0.3889 | 0.3444 | 0.0961 | +0.0018 |
+| engram_tem | 28,674 | 22,528 | 0.5945 | 0.2778 | **0.5333** | **0.1066** | +0.0022 |
+| random_sparse_etem | 14,410 | 22,528 | 0.5728 | 0.3889 | 0.3333 | 0.0956 | −0.0080 |
+| vanilla_tem | 28,674 | 6,144 | 0.5998 | 0.1667 | 0.0000 | 0.0390 | −0.0015 |
+| gru_ewc | 31,216 | 0 | 0.5940 | 0.1667 | 0.0556 | 0.0402 | −0.0062 |
+| transformer_replay | 105,968 | 22,528 | **0.0899** | 0.1667 | 0.0778 | 0.0429 | −0.0035 |
+| hopfield_transformer | 342,962 | 22,528 | 0.7209 | **0.5556** | 0.3556 | 0.0798 | −0.0326 |
+| *chance* | — | 0 | — | *0.1667* | *0.0083* | *0.0487* | *0* |
+
+SW vs random-sparse doorway contrast: Top-1|cov 0.3444 vs 0.3333
+(Δ +0.0111), strict floor 0.0000 both, R-probe doorway 0.0625 vs
+0.0642 (Δ −0.0017). Budget parity asserted: 22,528 (5 engram-budget
+arms) / 6,144 (Hebbian) / 0 (gru_ewc).
+
+**Findings**
+- **Doorway shortcuts = memory architecture, not topology:** all 4
+  engram state arms clear the never-seen bottleneck at 41–64× chance
+  (strict floor ≈0 ⇒ composed zero-shot routing), but SW ≈ its
+  density-matched random control (Δ +0.011, within ±0.13 seed std) —
+  inverts Stage 8's SW lead; the engram + gated readout carries it.
+- **Hebbian ≪ engram:** vanilla_tem doorway Top-1 exactly 0.0000
+  every seed/condition despite fine fit — transient `M` can't carry
+  held-out routing; k-WTA slots can.
+- **Fit-vs-retrieve, third running:** transformer_replay best Val MSE
+  by 6.4× (0.0899) yet doorway 0.0778 / object at chance / ACC ≈
+  chance — replay buys fit, not relational retrieval.
+- **Object ZS underpowered:** coverage 0.2409 → top1_cov over ~5
+  pooled covered queries (±0.4 seed std); raw object Top-1 0.15–0.20
+  ≈ chance for every arm — needs t=200 headline / more paths before
+  object-binding claims; doorway (64 pooled) is the solid column.
+- **Gate α discriminates object vs empty targets in all 5 gated
+  arms** (Δ +0.014…+0.039; hop 0.832 > engram 0.625 > sw/rs ≈0.49 >
+  vanilla 0.26 — below τ, gate shut as flagged in Stage 13).
+
+**Docs:** `agent/docs/stage11_complex_grid.md`, MEMORY.md Stage-11
+section + module row. Plot:
+`experiments/plots/step11_complex_grid.png`.
