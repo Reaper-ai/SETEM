@@ -3,16 +3,17 @@
 ## Project: Small-World Engram Tolman-Eichenbaum Machine (SW-ETEM)
 
 ### Current State
-- **Phase:** Stage 10 — real WN18RR knowledge graph ✅ COMPLETE
-- **Last Updated:** 2026-12-15
-- **Active Task:** Next options — autonomous multi-hop chaining
-  (guided-prefix is 2–3× above model-chained everywhere; chained now
-  clears chance at 12–19× but vanilla_tem chains best, not the engram
-  arms), a sparse `W_a` kernel to bank the ρ=0.125 FLOPs the mask
-  currently only *encodes*, calibrating Hebbian confidence so its gate
-  can open (τ≈0.59 vs c≈0.16), or a WN18RR full-graph (non-partitioned)
-  zero-shot link-prediction comparison against standard KGE baselines
-  (TransE/ComplEx) to anchor Top-1 0.060 against the literature.
+- **Phase:** Stage 13 — fair baseline upgrade (EWC / replay / memory
+  control) on grid + WN18RR ✅ COMPLETE
+- **Last Updated:** 2026-12-16
+- **Active Task:** Next options — sparse `W_a` kernel to bank the
+  ρ=0.125 FLOPs the mask currently only *encodes*; autonomous multi-hop
+  chaining (chained clears chance but vanilla_tem chains best); budget
+  scaling study for the replay arm (grid replay held only 21/144 seqs —
+  does 4× budget close the WN18RR ACC tie into a lead?); calibrating
+  Hebbian confidence so its gate can open (τ≈0.59 vs c≈0.16); WN18RR
+  full-graph KGE comparison (TransE/ComplEx) to anchor Top-1 0.060
+  against the literature.
 
 ### Stage 1 Results (2026-12-08)
 - Grid: 5×5 = 25 states, 40 edges, 8 held out (20%)
@@ -376,6 +377,60 @@ Key findings (full reasoning in `agent/docs/stage10_wn18rr.md`):
 - Plot: experiments/plots/step10_wn18rr.png (ZS bars / context scaling
   / retention / 4-arm 2×2)
 
+### Stage 13 Results (2026-12-16) — fair baseline upgrade (7 arms × 3 seeds × 2 benchmarks, mean ± std)
+"Unfair baseline" critique settled: added EWC (λ=5000 calibrated on the
+full 6-stage grid schedule: forgetting 0.287→0.004), budget-matched
+reservoir replay (cap = engram_slots×(n_g+n_x) exactly), and a
+memory-equipped `HopfieldTransformer` (causal Transformer + identical
+EngramHopfield + gated/scale_match readout, d_model=n_g ⇒ identical
+budget). 42 model-seeds, 5,359 s CPU, W&B dandy-cherry-27 (w189kqcf).
+Protocol fidelity: shared arms reproduce Stage-8/10 numbers exactly.
+
+Grid (ZS t=100 revealed |cov, chance 0.01):
+| Model | Active Params | Mem floats | Val MSE | ZS Top-1\|cov | ACC | BWT |
+|---|---|---|---|---|---|---|
+| sw_etem | 10,242 | 20,480 | 0.9745 | **0.4922** | **0.1397** | +0.0009 |
+| engram_tem | 24,578 | 20,480 | 1.0393 | 0.5179 | 0.1319 | −0.0093 |
+| gru | 29,152 | 0 | 1.3238 | 0.0128 | 0.0100 | +0.0074 |
+| gru_ewc | 29,152 | 0 | 0.9994 | 0.0000 | 0.0123 | +0.0028 |
+| transformer | 103,904 | 0 | 0.9159 | 0.0128 | 0.0108 | +0.0074 |
+| transformer_replay | 103,904 | 20,480 | **0.2070** | 0.0357 | 0.0123 | +0.0083 |
+| hopfield_transformer | 338,850 | 20,480 | 1.2506 | 0.2786 | 0.0795 | −0.0102 |
+
+WN18RR (ZS t=200 guided |cov, chance 0.0012):
+| Model | Active Params | Mem floats | Val MSE | ZS Top-1\|cov | ACC | BWT |
+|---|---|---|---|---|---|---|
+| sw_etem | 40,962 | 81,920 | 1.0024 | **0.4687** | 0.0535 | **−0.0113** |
+| engram_tem | 98,306 | 81,920 | 1.0218 | 0.4119 | 0.0462 | −0.0113 |
+| gru | 33,280 | 0 | 1.2275 | 0.0314 | 0.0296 | −0.0787 |
+| gru_ewc | 33,280 | 0 | 1.0558 | 0.0163 | 0.0187 | −0.0614 |
+| transformer | 108,032 | 0 | 1.2070 | 0.0121 | 0.0398 | −0.0513 |
+| transformer_replay | 108,032 | 81,920 | 1.1265 | 0.0303 | **0.0593** | −0.0162 |
+| hopfield_transformer | 1,218,370 | 81,920 | 1.2974 | 0.0477 | 0.0191 | −0.0739 |
+
+Key findings (full reasoning in `agent/docs/stage13_continual_baselines.md`):
+- **Critique settled:** zero-shot retrieval claim fully intact — no
+  upgraded arm comes within 1.8× of sw_etem's conditioned Top-1 on
+  either benchmark; budget parity asserted at run time (20,480/81,920).
+- **Replay reaches ACC parity on WN18RR** (0.0593 vs sw_etem 0.0535,
+  statistical tie) at exactly the engram budget — but stays 11× behind
+  on the grid (buffer holds only 21/144 seqs there vs 42/80 on WN18RR).
+- **Fit-vs-retrieve split survives every upgrade:** transformer_replay
+  posts the best grid Val MSE (0.2070, 4.7× better than TEM) yet ZS
+  top1_cov 0.0357; EWC lifts Val MSE (1.32→1.00 grid, 1.23→1.06 WN18RR)
+  and BWT but collapses covered-query retrieval (grid 0.0000) and is
+  flat/worse on ACC. Protecting weights protects fit, not retrieval.
+- **hopfield_transformer isolates the residual to TEM's state:**
+  memory + TEM's exact readout alone lift ZS top1_cov 22× over the raw
+  transformer (grid 0.0128→0.2786) but still trail sw_etem 1.8×/9.8×;
+  WN18RR continual metrics near-worst (ACC 0.0191, BWT −0.0739) at
+  1.22M active params (29.7× sw_etem). Residual gap = recurrent
+  path-integrated g_t (+ topology), not memory or readout.
+- EWC caveat: weight-protection can't stop interference on reshuffled
+  per-env labels (grid top1_cov → 0); GRU EWC arm never learns ZS.
+- Plot: experiments/plots/step13_continual_baselines.png (2×2: grid
+  ZS+ACC / WN18RR ZS+ACC / WN18RR retention / BWT both benchmarks)
+
 ### Build Rules
 - Incremental: one module per turn, verify before moving on
 - No CLI arguments — all config via YAML files
@@ -392,10 +447,11 @@ src/data/         → Stage 1: grid world, Stage 9: family trees,
                     Stage 10: WN18RR continual loader (HF + npz cache)
 src/topology/     → Stage 2: Watts-Strogatz small-world mask
 src/memory/       → Stage 3: Hebbian + Engram Hopfield
-src/models/       → Stage 4: TEM core + Stage 5: baselines
+src/models/       → Stage 4: TEM core, Stage 5: baselines, Stage 13:
+                    EWC / reservoir replay / HopfieldTransformer
 src/utils/        → metrics + wandb tracking
 scripts/          → package_kaggle.py (Stage 10 Kaggle bundle)
-experiments/      → step1..step10 scripts (config-driven)
+experiments/      → step1..step13 scripts (config-driven)
 kaggle_runner.py  → Stage 10 Kaggle entry point
 agent/            → this folder (memory, updates, docs)
 ```
@@ -451,6 +507,7 @@ agent/            → this folder (memory, updates, docs)
 | 7.5 | step7b_gated_readout.py | ✅ Done | 3b81f03 + 472475c |
 | 8 | step8_grid10x10_scale.py | ✅ Done | 140dfa0 + 39a7d7a + 47b57e0 |
 | 9 | family_tree.py | ✅ Done | 3c5515d + 0b64f51 + 141d05b |
-| 10 | wn18rr_continual.py | ✅ Done | (this commit) |
+| 10 | wn18rr_continual.py | ✅ Done | dc3c734 |
+| 13 | baselines.py (EWC + replay + HopfieldTransformer) | ✅ Done | (this commit) |
 | utils | tracking.py | ✅ Done | 3fb23b9 |
 | utils | metrics.py | ✅ Done | 3fb23b9 |

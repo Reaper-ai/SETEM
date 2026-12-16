@@ -1,0 +1,241 @@
+# configs/exp13_continual_baselines.yaml
+# Stage 13: continual-learning & memory-equipped baselines — removing the
+# "unfair baseline" critique.
+#
+# Stages 8-10 trained gru/transformer SEQUENTIALLY with no replay and no
+# regularisation, so their poor continual scores could be dismissed as a
+# missing-technique artifact. This stage upgrades the suite with the two
+# standard continual-learning fixes and one memory-equipped control:
+#
+#   gru_ewc              GRU + Elastic Weight Consolidation: after each
+#                        task k the empirical diagonal Fisher F_k and the
+#                        consolidation point theta*_k are frozen; later
+#                        tasks pay (lambda/2) sum_i F_i (theta_i - theta*_i)^2
+#   transformer_replay   Transformer + reservoir experience replay whose
+#                        FLOAT budget is capped at exactly SW-ETEM's
+#                        engram budget: engram_slots * (n_g + n_x)
+#   hopfield_transformer causal Transformer + the SAME EngramHopfield and
+#                        gated/scale_match readout as TEMCore (d_model = n_g
+#                        so slot n_p = n_g + n_x, identical budget),
+#                        isolating the value of TEM's recurrent
+#                        path-integrated state g_t
+#
+# Budget parity (asserted at build time, both benchmarks):
+#   sw_etem engram        = engram_slots * (n_g + n_x) floats
+#   transformer_replay    = same cap (capacity = cap // (traj_length*n_x))
+#   hopfield_transformer  = engram_slots * (d_model + n_x), d_model = n_g
+#
+# Benchmarks (protocols unchanged from their source stages):
+#   grid    Stage 8: 10x10 = 100 states, 8 envs, schedule E0..E5, ZS on
+#           novel E6/E7 (both directions of 36 held-out edges = 144
+#           queries), n_g 128, engram 128/8/12, chance 1/100
+#   wn18rr  Stage 10: 5 disjoint ~1,000-entity tasks, 15% bridge-safe
+#           holdout, guided-path link queries pooled over tasks (1,627,
+#           chance 0.0012), n_g 256, engram 256/16/16
+#
+# Unified table (one per benchmark):
+#   Model | Active Params | Memory Floats | Val MSE | ZS Top-1|cov |
+#   Continual ACC | BWT
+# 2x2 plot: (a) grid ZS Top-1|cov + ACC   (b) WN18RR ZS Link Top-1 + ACC
+#           (c) WN18RR retention E0->E4    (d) BWT grid vs WN18RR
+experiment_name: "step13_continual_baselines"
+seeds: [42, 43, 44]
+
+# HopfieldTransformer backbone (shared by both benchmarks). d_model is NOT
+# listed here: the runner sets d_model = n_g per benchmark so the engram
+# slot budget matches sw_etem exactly.
+hopfield:
+  nhead: 4
+  num_layers: 2
+  dropout: 0.1
+
+# Continual-learning method hyper-parameters (the two upgraded arms).
+continual_methods:
+  ewc:
+    lambda: 5000.0            # calibrated on the full 6-stage grid schedule
+                              # (GRU, 30 epochs/stage, consolidate after each
+                              # stage): lambda=0 -> ACC 1.335, forgetting
+                              # 0.287; lambda=5000 -> ACC 1.003, forgetting
+                              # 0.004 (lambda=3000 -> ACC 0.998; >=30000
+                              # over-regularizes: ACC 1.074)
+  replay:
+    ratio: 1                  # replay trajectories mixed per current seq
+    weight: 1.0               # loss weight of the replay term
+
+# ----------------------------------------------------------------- benchmark 1
+# Stage-8 protocol: 10x10 spatial grid, 8 environments.
+grid:
+  n_x: 32
+  n_g: 128
+
+  data:
+    grid_size: 10             # 100 states
+    n_envs: 8                 # E0..E5 continual, E6..E7 novel zero-shot
+    heldout_frac: 0.2         # 36 of 180 edges held out -> 72 directed
+    seed: 42
+    traj_length: 30
+    n_train_trajectories: 24
+    n_val_trajectories: 8
+
+  topology:
+    k: 16                     # rho = k/n = 0.125
+    beta: 0.1
+    n_random_controls: 10
+
+  training:
+    n_epochs: 30              # per continual stage (Stage-8 value)
+    lr: 0.001
+    grad_clip: 1.0
+
+  tem:
+    bind_mode: "successor"
+    memory_hint_weight: 0.25
+    normalize_pred: false
+    full_sequence_loss: true
+    readout_mode: "gated"
+    scale_match: true
+    proj_type: "linear"
+    gamma: 0.9
+    engram_slots: 128
+    engram_k_wta: 8
+    engram_top_k: 12
+    engram_beta: 10.0
+
+  baselines:
+    hidden_dim: 64
+    d_model: 64
+    nhead: 4
+    num_layers: 2
+    dim_feedforward: 128
+    dropout: 0.1
+    max_seq_len: 512          # walks reach 201 tokens
+
+  val:
+    envs: [0, 1, 2, 3, 4, 5]
+    bind_online: true
+
+  zeroshot:
+    test_envs: [6, 7]         # two novel envs, pooled (144 directed queries)
+    context_lengths: [50, 100, 200]
+    headline_context: 100
+    conditions: ["strict", "revealed"]
+
+  continual:
+    schedule: [0, 1, 2, 3, 4, 5]   # sequential E0 -> E5, no replay
+    eval_context_length: 200       # walk length for every R[k][j] probe
+    conditions: ["revealed"]
+
+# ----------------------------------------------------------------- benchmark 2
+# Stage-10 protocol: real WN18RR, 5 disjoint continual tasks.
+wn18rr:
+  n_x: 64
+  n_g: 256
+
+  data:
+    n_tasks: 5
+    entities_per_task: 1000
+    obs_dim: 64
+    holdout_frac: 0.15
+    p_jump: 0.15
+    max_prefix_len: 8
+    seed: 42
+    traj_length: 30
+    n_train_trajectories: 16
+    n_val_trajectories: 6
+    use_mock_graph: false     # demo swaps in the synthetic fallback
+    hf_dataset_id: "KGraph/WN18RR"
+    hf_fallback_ids: ["VLyb/WN18RR", "d1egoprog/WN18RR"]
+    cache_path: "data/wn18rr_cache.npz"
+
+  topology:
+    k: 32                     # rho = k/n = 0.125
+    beta: 0.1
+    n_random_controls: 10
+
+  training:
+    n_epochs: 20              # per continual stage (Stage-10 value)
+    lr: 0.001
+    grad_clip: 1.0
+
+  tem:
+    bind_mode: "successor"
+    memory_hint_weight: 0.25
+    normalize_pred: false
+    full_sequence_loss: true
+    readout_mode: "gated"
+    scale_match: true
+    proj_type: "linear"
+    gamma: 0.9
+    engram_slots: 256
+    engram_k_wta: 16
+    engram_top_k: 16
+    engram_beta: 10.0
+
+  baselines:
+    hidden_dim: 64
+    d_model: 64
+    nhead: 4
+    num_layers: 2
+    dim_feedforward: 128
+    dropout: 0.1
+    max_seq_len: 512          # walks reach 400 tokens + prefix
+
+  val:
+    tasks: [0, 1, 2, 3, 4]
+    bind_online: true
+
+  zeroshot:
+    context_lengths: [100, 200, 400]
+    headline_context: 200
+    chained: false            # model-chained diagnostic stays in Stage 10
+                              # (doubles query cost, not in this table)
+
+  continual:
+    schedule: [0, 1, 2, 3, 4] # sequential E0 -> E4, no replay
+    eval_context_length: 200
+
+results_dir: "results/stage13_continual_baselines"
+
+# 7 arms x 3 seeds x 2 benchmarks = 42 model-seeds. Order = table order.
+variants:
+  - name: sw_etem
+    topology: small_world
+    memory: engram
+    proj: linear
+  - name: engram_tem
+    topology: dense
+    memory: engram
+    proj: linear
+  - name: gru
+    topology: none
+    memory: none
+    proj: none
+  - name: gru_ewc
+    topology: none
+    memory: none
+    proj: none
+    continual: ewc            # diagonal-Fisher EWC after every task
+  - name: transformer
+    topology: none
+    memory: none
+    proj: none
+  - name: transformer_replay
+    topology: none
+    memory: none
+    proj: none
+    continual: replay         # reservoir replay at the engram float budget
+  - name: hopfield_transformer
+    topology: none
+    memory: engram
+    proj: none
+    continual: none           # memory-equipped control (same readout as TEM)
+
+wandb:
+  tags: ["stage13", "baselines", "continual", "ewc", "experience-replay",
+          "hopfield", "zero-shot", "tem", "wn18rr", "grid10x10"]
+  notes: "Fair-baseline upgrade: GRU+EWC, budget-matched Transformer replay
+    and a memory-equipped HopfieldTransformer (same EngramHopfield + gated
+    readout as TEMCore) vs sw_etem/engram_tem on the 10x10 grid (Stage-8
+    protocol) and real WN18RR (Stage-10 protocol), 7 arms x 3 seeds, with
+    identical episodic-memory float budgets across sw_etem,
+    transformer_replay and hopfield_transformer."

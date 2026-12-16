@@ -407,3 +407,79 @@ fallen-cosmos-26 (dtpym0ts), 3,722 s CPU:
 
 **Docs:** `agent/docs/stage10_wn18rr.md`, MEMORY.md Stage-10 section +
 module row.
+
+### Stage 13 Complete — 2026-12-16 — fair baseline upgrade (EWC / replay / memory control, 2 benchmarks)
+
+**Files**
+- `src/models/baselines.py` — three additions, each verified in the
+  module demo (4.7 s):
+  - `EWCRegularizer` + `empirical_diagonal_fisher` — diagonal-Fisher
+    quadratic penalty `(λ/2)Σ F_i(θ_i−θ*_i)²` for tasks > k, terms
+    accumulated across stages, `state_dict` for checkpoint resume.
+    λ calibrated empirically on the full 6-stage grid schedule
+    (GRU, 30 epochs/stage): λ=0 forgetting 0.287 → λ=5000 0.004 with
+    ACC 1.335 → 1.003 (λ=10000+ over-regularises).
+  - `ReservoirReplayBuffer` — Algorithm-R reservoir over whole
+    trajectories, `capacity = max_floats // floats_per_seq` so the cap
+    is expressed in the SAME unit as an engram memory (floats),
+    `state_dict` with numpy RNG.
+  - `HopfieldTransformer` — causal Transformer backbone + identical
+    `EngramHopfield(engram_slots, k_wta, top_k)` + byte-exact
+    `readout_mode="gated"` / `scale_match=True` readout from TEMCore;
+    `d_model = n_g` ⇒ slot n_p = n_g + n_x ⇒ budget parity by
+    construction. `bind_sequence` one-pass == step-wise loop (verified
+    6.3e-7), `reset_state`/`reset_memory`/snapshot for probes,
+    `bind=False` inert.
+- `configs/exp13_continual_baselines.yaml` — two benchmark sections
+  (grid: n_g 128, engram 128/8/12, 30 epochs; wn18rr: n_g 256, engram
+  256/16/16, 20 epochs), 7 arms, seeds [42,43,44], `ewc.lambda: 5000`,
+  `replay.ratio: 1 / weight 1.0`; WN18RR `chained: false` (diagnostic
+  stays in Stage 10).
+- `experiments/step13_continual_baselines.py` — both protocols in one
+  runner (byte-compatible with Stage 8/10), unified `run_queries`
+  dispatch, memory snapshot/restore around every probe, per-stage
+  checkpoints carrying model + optimizer + memory + EWC/replay state +
+  R, `results.json` skip/resume, unified 7-column tables + raw-ZS
+  table, budget-parity assertions, 2×2 plot, W&B prefixed
+  `grid/`+`wn18rr/` metrics + `table/{bench}_unified|_zeroshot` tables
+  + plot artifact. Demo (1 seed, schedule [0,1], mock graph, W&B off)
+  runs 14 model-seeds + 2 resume checks in 21.5 s.
+
+**Results** — 7 arms × 3 seeds × 2 benchmarks = 42 model-seeds,
+5,359 s CPU, W&B `dandy-cherry-27` (w189kqcf); shared arms reproduce
+Stage-8/10 numbers exactly (protocol fidelity).
+
+| Model | grid Val MSE | grid ZS t1\|cov | grid ACC | wn Val MSE | wn ZS t1\|cov | wn ACC | wn BWT |
+|---|---|---|---|---|---|---|---|
+| sw_etem | 0.9745 | **0.4922** | **0.1397** | 1.0024 | **0.4687** | 0.0535 | **−0.0113** |
+| engram_tem | 1.0393 | 0.5179 | 0.1319 | 1.0218 | 0.4119 | 0.0462 | −0.0113 |
+| gru | 1.3238 | 0.0128 | 0.0100 | 1.2275 | 0.0314 | 0.0296 | −0.0787 |
+| gru_ewc | 0.9994 | 0.0000 | 0.0123 | 1.0558 | 0.0163 | 0.0187 | −0.0614 |
+| transformer | **0.9159** | 0.0128 | 0.0108 | 1.2070 | 0.0121 | 0.0398 | −0.0513 |
+| transformer_replay | **0.2070** | 0.0357 | 0.0123 | 1.1265 | 0.0303 | **0.0593** | −0.0162 |
+| hopfield_transformer | 1.2506 | 0.2786 | 0.0795 | 1.2974 | 0.0477 | 0.0191 | −0.0739 |
+
+Budget parity asserted at run time: sw_etem = engram_tem =
+transformer_replay = hopfield_transformer = 20,480 (grid) / 81,920
+(WN18RR) floats; stateless arms 0.
+
+**Findings**
+- **"Unfair baseline" settled:** zero-shot retrieval claim fully
+  intact — no upgraded arm comes within 1.8× of sw_etem's conditioned
+  Top-1 on either benchmark.
+- **Replay reaches ACC parity on WN18RR** (0.0593 vs 0.0535, tie) at
+  the exact engram budget, but stays 11× behind on the grid (buffer
+  holds 21/144 seqs vs 42/80) — retention, not capability.
+- **Fit-vs-retrieve split survives all upgrades:** replay posts the
+  best grid Val MSE (0.2070, 4.7× TEM) with ZS t1|cov 0.0357; EWC
+  lifts Val MSE/BWT yet collapses covered-query retrieval to 0.0000.
+  Protecting weights protects fit, not retrieval.
+- **hopfield_transformer isolates the residual to TEM's state:**
+  memory + exact readout alone lift ZS t1|cov 22× over the raw
+  transformer (grid) yet trail sw_etem 1.8×/9.8×, with near-worst
+  WN18RR continual scores at 1.22M active params — the remaining gap
+  is the recurrent path-integrated g_t (+ topology), not memory/readout.
+
+**Docs:** `agent/docs/stage13_continual_baselines.md`, MEMORY.md
+Stage-13 section + module row. Plot:
+`experiments/plots/step13_continual_baselines.png`.
