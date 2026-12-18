@@ -3,20 +3,24 @@
 ## Project: Small-World Engram Tolman-Eichenbaum Machine (SW-ETEM)
 
 ### Current State
-- **Phase:** Stage 11 — complex spatial grids (walls, doorway
-  bottlenecks, pickable objects) ✅ COMPLETE
-- **Last Updated:** 2026-12-16
-- **Active Task:** Next options — sparse `W_a` kernel to bank the
-  ρ=0.125 FLOPs the mask currently only *encodes*; raise object-query
-  coverage (headline t=200 / more paths per object) so the object-ZS
-  column has power (Stage 11 top1_cov sat on ~5 pooled covered queries,
-  ±0.4 seed std); autonomous multi-hop chaining (chained clears chance
-  but vanilla_tem chains best); budget scaling study for the replay arm
-  (grid replay held only 21/144 seqs — does 4× budget close the WN18RR
-  ACC tie into a lead?); calibrating Hebbian confidence so its gate can
-  open (τ≈0.59 vs c≈0.16; Stage 11 vanilla gate α 0.26); WN18RR
-  full-graph KGE comparison (TransE/ComplEx) to anchor Top-1 0.060
-  against the literature.
+- **Phase:** Stage 12 — 12a real royal pedigrees ✅ COMPLETE (full
+  local run) + 12b sequential FB15k-237 with relation pathway ✅ CODE +
+  DEMO COMPLETE (full 8×5 benchmark runs on Kaggle, not locally)
+- **Last Updated:** 2026-12-18
+- **Active Task:** Next options — run Stage 12b full benchmark on a
+  Kaggle T4 kernel (`SW_ETEM_STAGE=12b python kaggle_runner.py`); sparse
+  `W_a` kernel to bank the ρ=0.125 FLOPs the mask currently only
+  *encodes*; raise object-query coverage (headline t=200 / more paths
+  per object) so the object-ZS column has power (Stage 11 top1_cov sat
+  on ~5 pooled covered queries, ±0.4 seed std); autonomous multi-hop
+  chaining (chained clears chance but vanilla_tem chains best); budget
+  scaling study for the replay arm (grid replay held only 21/144 seqs —
+  does 4× budget close the WN18RR ACC tie into a lead?); calibrating
+  Hebbian confidence so its gate can open (τ≈0.59 vs c≈0.16; Stage 11
+  vanilla gate α 0.26); WN18RR full-graph KGE comparison
+  (TransE/ComplEx) to anchor Top-1 0.060 against the literature;
+  relation-pathway variants (higher rank, per-relation budgets) once
+  12b lands on Kaggle.
 
 ### Stage 1 Results (2026-12-08)
 - Grid: 5×5 = 25 states, 40 edges, 8 held out (20%)
@@ -536,6 +540,66 @@ agent/            → this folder (memory, updates, docs)
   dilution by weakly-matching prototypes). Only affects `memory_type:
   "engram"`.
 
+### Stage 12a Results (2026-12-18) — real Wikidata royal pedigrees (7 arms × 3 seeds, mean ± std)
+- Data: 6 dynasties × 250 (Habsburg, WindsorHanover, Capetian,
+  TudorStuart, Romanov, Hohenzollern), cache `data/royal_pedigrees_cache.npz`;
+  3,118 held-out transitive queries (great_grandparent 1766 / uncle_aunt
+  719 / cousin 633), mean prefix 2.77, walkable = 8 directed kinship
+  rels + jump_reset (p=0.15); consanguinity shortcut targets dropped
+  (Stage-9 rule). E0–E3 train, ZS on never-trained E4/E5, chance 0.0040,
+  coverage 0.069 (model-independent).
+- sw_etem best on every headline: ZS transitive **0.0533±0.0161**
+  (13.3× chance), Top-1|cov **0.7564±0.1289**, ACC **0.0555±0.0113**,
+  BWT **−0.0220±0.0057**, Val MSE **1.0750±0.0029**, at 44% fewer active
+  params than dense engram_tem (18,434 vs 32,770, ρ=0.125).
+- WS ≈ ER pooled (ΔZS +0.0026, σ 0.017) but WS better on supportability
+  (ΔTop-1|cov +0.0923), retention (ΔBWT +0.0105) and cousin (+0.0139) —
+  4th stage where *being* sparse is the headline; the pattern only shows
+  at retention/support edges.
+- Difficulty: uncle_aunt 0.0806 > cousin 0.0556 > great_grandparent
+  0.0420 (hop structure + target-set size).
+- Fit-vs-retrieve split persists: hopfield_transformer 2nd ZS (0.0467)
+  / cov 0.5960 yet worst Val MSE 1.3899; gru_ewc best BWT (−0.0058,
+  EWC holds) but ZS only 3.2× chance.
+- Gate follows memory type: α ≈ 0.31 sparse engram (sw 0.308, rs 0.306,
+  hop 0.318) vs 0.166 dense engram vs 0.004 Hebbian; blend ≈ pure-mem
+  (0.0533 vs 0.0556), pure-proj 6× worse (0.0083) = transitive lookup is
+  a memory operation.
+- Budget parity asserted: 24,576 (5 arms) / 8,192 Hebbian / 0 gru_ewc.
+- 21 model-seeds, 1,135 s CPU; W&B `restful-blaze-31` (qkdguw62) synced
+  (two session-boundary kills abandoned: wandering-sun-29,
+  fearless-monkey-30; resume from ckpt_stage2 verified). Doc:
+  `agent/docs/stage12a_royal_pedigrees.md`. Plot:
+  `experiments/plots/step12a_royal_pedigrees.png`.
+
+### Stage 12b Results (2026-12-18) — sequential FB15k-237 + relation pathway (code + demo; full run = Kaggle)
+- `relation_mode` in TEMCore: `"full"` (default, per-relation dense
+  W_r[r]) | `"factorized"` (**W_r = S ⊙ (U diag(v_r) Vᵀ)**, rank
+  rel_rank=64; S = topology mask). n_relations=0 (all prior stages) ⇒
+  no params, rel_id ignored, **bit-identical to HEAD** (3 configs × 24
+  Adam steps: identical params/preds/losses/grads/state-dict keys).
+- Vocabulary: n_relations = 474 directed (237 × {fwd,inv}) + JUMP_ID
+  474 for teleports; relation passed at step t = INCOMING edge of node
+  t; baselines (gru_ewc/transformer_replay/hopfield) stay relation-blind,
+  only the 5 TEMCore arms get rel_id via step_forward().
+- Relation params reported separately from episodic memory: factorized
+  2·256·64 + 475·64 = **63,168** vs full 475·256² = **31,129,600**
+  (492.8×); active_params subtracts dead W_a AND masked-out dense W_r.
+- 8 arms × 5 seeds [42–46] (7 + `sw_etem_full` full-vs-factorized
+  ablation); budgets 81,920 (256×320, 6 arms) / 16,384 Hebbian / 0.
+- Demo green **19.0 s**: 8/8 arms, budget + relation-param asserts,
+  resume test (RESUME from ckpt_stage2, pass 2 re-executed 0 seeds),
+  both contrast tables + 2×2 plot. Full benchmark intended for Kaggle
+  (T4, `SW_ETEM_STAGE=12b python kaggle_runner.py`), not run locally.
+- Data: `src/data/fb15k237_continual.py` + `data/fb15k237_cache.npz`
+  (272,115 triples, 5 disjoint BFS tasks, 15% non-bridge holdout,
+  labeled jump_reset walks); mock invariants green in 0.1 s.
+- `scripts/package_kaggle.py` + `kaggle_runner.py` now bundle Stage 10
+  + 12b (both configs/runners, `SW_ETEM_STAGE=10|12b` selector, both
+  caches; zip verified: 28 files extract + config parses).
+- Doc: `agent/docs/stage12b_fb15k237.md`. Plot (demo):
+  `experiments/plots/step12b_fb15k237.png`.
+
 ### Key Hyperparameters (tiny_grid.yaml)
 - grid_size: 5
 - n_envs: 3
@@ -566,6 +630,8 @@ agent/            → this folder (memory, updates, docs)
 | 9 | family_tree.py | ✅ Done | 3c5515d + 0b64f51 + 141d05b |
 | 10 | wn18rr_continual.py | ✅ Done | dc3c734 |
 | 11 | complex_grid_world.py | ✅ Done | dd508be |
+| 12a | royal_pedigrees.py | ✅ Done | (stage12a commit) |
+| 12b | fb15k237_continual.py + tem_core `relation_mode` | ✅ Done (Kaggle run pending) | (stage12b commit) |
 | 13 | baselines.py (EWC + replay + HopfieldTransformer) | ✅ Done | 4aa6d6c |
 | utils | tracking.py | ✅ Done | 3fb23b9 |
 | utils | metrics.py | ✅ Done | 3fb23b9 |

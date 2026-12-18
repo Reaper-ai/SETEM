@@ -571,3 +571,102 @@ arms) / 6,144 (Hebbian) / 0 (gru_ewc).
 **Docs:** `agent/docs/stage11_complex_grid.md`, MEMORY.md Stage-11
 section + module row. Plot:
 `experiments/plots/step11_complex_grid.png`.
+
+### Stage 12a Complete — 2026-12-18 — real European royal pedigrees (Wikidata, transitive queries)
+
+**Added**
+- `src/data/royal_pedigrees.py` — 6 real Wikidata dynasties (Habsburg,
+  Windsor/Hanover, Capetian, Tudor/Stuart, Romanov, Hohenzollern),
+  250 individuals each, cached to `data/royal_pedigrees_cache.npz`
+  (offline after first fetch; deterministic mock fallback for demos).
+  Directed walk algebra: 8 walkable kinship relations + jump_reset
+  (p=0.15); held out = great_grandparent / uncle_aunt / cousin (never
+  walked); guided-prefix queries with Stage-9 invariants (every prefix
+  hop + final hop walkable, shortcut never walkable, prefixes
+  collision-free, consanguinity shortcut targets dropped).
+- `configs/exp12a_royal_pedigrees.yaml` — 7 arms × 3 seeds [42,43,44],
+  E0–E3 continual + ZS on never-trained E4/E5, budget parity
+  (128×(128+64) = 24,576 floats), t_ctx {50,100,200} headline 100.
+- `experiments/step12a_royal_pedigrees.py` — full runner: unified
+  table (8 cols), per-relation table, SW-vs-RS contrast block, 2×2
+  plot, per-stage ckpts + results.json resume, demo (<60 s, mock, 1
+  seed, resume-verified, W&B disabled).
+
+**Results** — 21 model-seeds, 1,135 s CPU, W&B `restful-blaze-31`
+(qkdguw62). Chance 0.0040, coverage 0.069.
+
+| Model | Act Params | Mem | Val MSE | ZS Trans Top-1 | Top-1\|cov | ACC | BWT |
+|---|---|---|---|---|---|---|---|
+| sw_etem | 18,434 | 24,576 | 1.0750 | **0.0533** | **0.7564** | **0.0555** | **−0.0220** |
+| engram_tem | 32,770 | 24,576 | 1.1142 | 0.0341 | 0.3418 | 0.0337 | −0.0284 |
+| random_sparse_etem | 18,506 | 24,576 | 1.0730 | 0.0506 | 0.6641 | 0.0525 | −0.0325 |
+| vanilla_tem | 32,770 | 8,192 | 1.1257 | 0.0166 | 0.0153 | 0.0131 | −0.0527 |
+| gru_ewc | 33,280 | 0 | 1.1226 | 0.0126 | 0.0077 | 0.0218 | −0.0058 |
+| transformer_replay | 108,032 | 24,576 | 1.2183 | 0.0225 | 0.0584 | 0.0208 | −0.0294 |
+| hopfield_transformer | 347,074 | 24,576 | 1.3899 | 0.0467 | 0.5960 | 0.0525 | −0.0257 |
+| *chance* | — | — | — | *0.0040* | — | *0.0040* | *0* |
+
+**Findings**
+- **Transitive inference transfers to real consanguineous pedigrees:**
+  sw_etem 13.3× chance ZS on never-trained dynasties, Top-1|cov 0.756 —
+  supportability (Stages 8–10) replicates on Wikidata.
+- **Sparse + engram wins every headline column at 44% fewer active
+  params** (18,434 vs 32,770) — Stage-10 recipe transfers unretuned.
+- **WS ≈ ER pooled** (+0.0026, σ 0.017, 4th stage) but WS ahead on
+  Top-1|cov (+0.0923), BWT (+0.0105) and cousin (+0.0139): the pattern
+  only pays at retention/support edges.
+- Fit-vs-retrieve split persists (hopfield 2nd ZS / worst Val MSE;
+  gru_ewc best BWT / near-chance ZS); gate α tracks memory type
+  (0.31 sparse engram vs 0.166 dense vs 0.004 Hebbian); blend ≈
+  pure-mem, projection 6× weaker = transitive lookup is memory.
+- Session-boundary kills (wandering-sun-29, fearless-monkey-30)
+  abandoned; resume from ckpt_stage2 verified intact.
+
+**Docs:** `agent/docs/stage12a_royal_pedigrees.md`, MEMORY.md
+Stage-12a section + module row. Plot:
+`experiments/plots/step12a_royal_pedigrees.png`.
+
+### Stage 12b Complete — 2026-12-18 — sequential FB15k-237 + learned relation pathway (code + demo; full run on Kaggle)
+
+**Added**
+- `src/models/tem_core.py` — `relation_mode: "full" | "factorized"`:
+  full = per-relation dense `W_r[r]`; factorized = **W_r = S ⊙
+  (U diag(v_r) Vᵀ)** (rank rel_rank=64, S = topology mask). Pathway
+  active only when `n_relations > 0`; default configs (n_relations=0)
+  allocate nothing and are **bit-identical to HEAD** (3 configs × 24
+  Adam steps: identical params/preds/losses/grads/state-dict keys;
+  Stages 4–13 unaffected). `update_state(x_t, rel_id)` /
+  `relation_weight(rel_id)` / `relation_param_count()`; `forward` /
+  `compute_loss` take optional `rel_id`; metadata `relation_mode` /
+  `relation_active`. Convention: relation at step t = incoming edge of
+  node t; JUMP_ID = 474 for teleports (474 directed + jump = 475).
+- `src/data/fb15k237_continual.py` + `data/fb15k237_cache.npz` —
+  FB15k-237 (272,115 triples) → 5 disjoint BFS tasks, 15% non-bridge
+  holdout, labeled jump_reset walks (per-step directed relation ids),
+  guided-path queries; mock invariants 0.1 s.
+- `configs/exp12b_fb15k237.yaml` — 8 arms × 5 seeds [42–46] (7 +
+  `sw_etem_full` full-vs-factorized ablation), relation_mode
+  factorized/rank 64, budgets 81,920 (256×320) / 16,384 Hebbian / 0.
+- `experiments/step12b_fb15k237_kaggle.py` — 7-arm suite + ablation,
+  relation-aware walks/prefix replay (REL_ARMS only; baselines
+  relation-blind), EWC/replay, per-stage ckpts + results.json resume,
+  runtime budget + relation-param asserts, unified + 2 contrast
+  tables, 2×2 plot, demo (<60 s: **19.0 s** green — 8/8 arms, asserts,
+  resume test, pass 2 re-executed 0 seeds).
+- `scripts/package_kaggle.py` + `kaggle_runner.py` — bundle Stage 10 +
+  12b (both configs/runners, `SW_ETEM_STAGE=10|12b` selector, both
+  offline caches); zip verified: 28 files extract, config parses.
+
+**Relation params** (learned weights, reported separately from
+episodic memory): factorized 63,168 vs full 31,129,600 = **492.8×**;
+`active_params` subtracts dead W_a AND masked-out dense W_r entries.
+Demo contrast: equal accuracy (ΔVal MSE −0.0002, ΔZS/ACC/BWT = 0) at
+492.8× fewer relation params — full benchmark decides at scale.
+
+**Status:** demo/smoke verified locally per plan; full 8×5 benchmark
+runs on a Kaggle T4 kernel (`SW_ETEM_STAGE=12b python
+kaggle_runner.py`) → `results/stage12b_fb15k237/summary.json`.
+
+**Docs:** `agent/docs/stage12b_fb15k237.md`, MEMORY.md Stage-12b
+section + module row. Plot (demo):
+`experiments/plots/step12b_fb15k237.png`.

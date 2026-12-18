@@ -1,20 +1,24 @@
 # scripts/package_kaggle.py
-"""Bundle Stage 10 into dist/sw_etem_kaggle.zip for a Kaggle Dataset.
+"""Bundle Stages 10 + 12b into dist/sw_etem_kaggle.zip for a Kaggle Dataset.
 
 Includes:
   src/                                 data pipeline + models + memory
-  configs/exp10_wn18rr.yaml            the experiment (YAML only, no CLI)
+  configs/exp10_wn18rr.yaml            WN18RR experiment (YAML only)
+  configs/exp12b_fb15k237.yaml         FB15k-237 experiment (YAML only)
   configs/wandb.yaml                   W&B entity/project (offline on Kaggle)
-  experiments/step10_wn18rr_kaggle.py  the runner (checkpoint/resume)
-  kaggle_runner.py                     starter entry point
+  experiments/step10_wn18rr_kaggle.py  Stage 10 runner (checkpoint/resume)
+  experiments/step12b_fb15k237_kaggle.py  Stage 12b runner (relation_mode)
+  kaggle_runner.py                     starter entry point (stage selector)
   README.md                            Kaggle instructions (generated)
-  data/wn18rr_cache.npz                if present -> fully offline Kaggle
+  data/wn18rr_cache.npz                if present -> offline Stage 10
+  data/fb15k237_cache.npz              if present -> offline Stage 12b
 
 Excludes __pycache__, wandb/, results/, dist/, .venv.
 
 Run `python scripts/package_kaggle.py` and upload the zip (or its
 contents) as a Kaggle Dataset, then attach it to a GPU kernel and run
-`!python kaggle_runner.py`.
+`!python kaggle_runner.py` (stage10 by default;
+`SW_ETEM_STAGE=12b python kaggle_runner.py` for FB15k-237).
 """
 
 from __future__ import annotations
@@ -28,21 +32,30 @@ OUT = ROOT / "dist" / "sw_etem_kaggle.zip"
 # (source path inside repo, arcname inside zip)
 INCLUDE = [
     "configs/exp10_wn18rr.yaml",
+    "configs/exp12b_fb15k237.yaml",
     "configs/wandb.yaml",
     "experiments/step10_wn18rr_kaggle.py",
+    "experiments/step12b_fb15k237_kaggle.py",
     "kaggle_runner.py",
 ]
 INCLUDE_DIRS = ["src"]                    # all *.py under src/
-OPTIONAL = ["data/wn18rr_cache.npz"]      # offline WN18RR after 1 download
+OPTIONAL = [                              # offline data after 1 download
+    "data/wn18rr_cache.npz",
+    "data/fb15k237_cache.npz",
+]
 EXCLUDE_PARTS = {"__pycache__", "wandb", ".venv", "results", "dist"}
 
 README = """\
-SW-ETEM on WN18RR — Kaggle starter (Stage 10)
-==============================================
+SW-ETEM on WN18RR + FB15k-237 — Kaggle starter (Stages 10 & 12b)
+==================================================================
 
-Zero-shot link prediction + 5-stage continual learning on a REAL
-knowledge graph (WN18RR), 8 model arms x 5 seeds, packaged for a
-T4/P100 (16 GB VRAM) session.
+Two experiments in one dataset, both YAML-configured (no CLI):
+
+  Stage 10   zero-shot link prediction + 5-stage continual learning on
+             WN18RR, 8 model arms x 5 seeds
+  Stage 12b  sequential FB15k-237 (K=2 tasks) with a learned relation
+             pathway — factorized rank-64 W_r vs dense W_r ablation,
+             8 arms x 5 seeds, per-stage checkpoints
 
 Quick start
 -----------
@@ -52,17 +65,19 @@ Quick start
    (T4 or P100).
 3. Run:
 
-       !python kaggle_runner.py
+       !python kaggle_runner.py                     # Stage 10 (WN18RR)
+       !SW_ETEM_STAGE=12b python kaggle_runner.py   # Stage 12b (FB15k-237)
 
-   Smoke test first (mock graph, all 8 arms, 1 seed, <60 s):
+   Smoke test first (mock graph, all arms, 1 seed, <60 s):
 
        SW_ETEM_DEMO=1 python kaggle_runner.py
 
 Checkpointing across 9-hour sessions
 ------------------------------------
-Each model x seed writes results/stage10_wn18rr/<variant>_seed<seed>/:
-  ckpt_stage1.pt ... ckpt_stage5.pt  after every stage E0..E4
-                                    (model + optimizer + R so far)
+Each model x seed writes results/stage10_wn18rr/ or
+results/stage12b_fb15k237/<variant>_seed<seed>/:
+  ckpt_stage1.pt ... ckpt_stage5.pt  after every stage (model +
+                                    optimizer + memory so far)
   results.json                      marks the run complete
 Re-running skips completed model-seeds and resumes mid-model from the
 highest checkpoint. Persist results/ to an output dataset (or commit
@@ -70,15 +85,16 @@ kernel output) to continue in the next session.
 
 Configuration
 -------------
-Everything lives in configs/exp10_wn18rr.yaml (seeds, epochs, topology,
-engram size, context lengths, ...). No CLI arguments.
+Everything lives in configs/exp10_wn18rr.yaml and
+configs/exp12b_fb15k237.yaml (seeds, epochs, topology, engram size,
+relation_mode: full|factorized, context lengths, ...). No CLI arguments.
 
 Data
 ----
-data/wn18rr_cache.npz is bundled when present -> fully offline. Without
-it, the first run downloads WN18RR from HuggingFace (mirror fallbacks
-included; requires `pip install datasets`, already available in Kaggle
-images is NOT guaranteed -- run `!pip install datasets` if needed).
+data/wn18rr_cache.npz and data/fb15k237_cache.npz are bundled when
+present -> fully offline. Without them, the first run downloads from
+HuggingFace (mirror fallbacks included; run `!pip install datasets` if
+needed).
 
 Weights & Biases
 ----------------
@@ -88,11 +104,13 @@ Set WANDB_MODE=online manually to log live instead.
 
 Outputs
 -------
-  experiments/plots/step10_wn18rr.png   2x2 summary figure
-  results/stage10_wn18rr/summary.json   per-model aggregates
-  console                               unified table (Model | Active
-                                        Params | rho | Val MSE | Val Cos |
-                                        ZS Link Top-1|cov | ACC | BWT)
+  experiments/plots/step10_wn18rr.png     2x2 summary figure (Stage 10)
+  experiments/plots/step12b_fb15k237.png  2x2 summary figure (Stage 12b)
+  results/stage10_wn18rr/summary.json     per-model aggregates
+  results/stage12b_fb15k237/summary.json  per-model aggregates
+  console                                 unified table (Model | Active
+                                          Params | rho | Val MSE | Val Cos |
+                                          ZS Link Top-1|cov | ACC | BWT)
 """
 
 

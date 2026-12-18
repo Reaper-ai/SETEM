@@ -58,6 +58,25 @@ Structural branch (Stage 8, `proj_type`):
   and `scale_match` stay exactly as in Stage 7.5.
 
 optionally L2-normalized (`normalize_pred`, legacy behaviour).
+
+Relation-conditioned recurrence (Stage 12b, `relation_mode`):
+by default the recurrent operator is relation-blind,
+$W_{rec} = W_a \\odot S$, exactly as in Stages 4–13. With
+`n_relations > 0` an optional relation pathway is ACTIVE: each call may
+pass `rel_id` $r$ and the recurrent operator becomes a per-relation
+$W_r$ (still topology-masked by $S$), parameterized by `relation_mode`:
+- "full":     $W_r = S \\odot W^{rel}_r$ with a dense learned matrix per
+  relation ($n_{rel} \\cdot n_g^2$ parameters — the full-rank reference).
+- "factorized": $W_r = S \\odot (U \\,\\text{diag}(\\mathbf{v}_r) \\, V^\\top)$,
+  rank $r_f =$ `rel_rank` — two shared factors $U, V \\in \\mathbb{R}^{n_g \\times r_f}$
+  plus one $r_f$-vector per relation
+  ($2 n_g r_f + n_{rel} r_f$ parameters, i.e. a Kronecker/modulation
+  factorization of the relation operator).
+
+With `n_relations == 0` (the default) the pathway does not exist: no
+extra parameters, `rel_id` is ignored, and the forward numerics are
+bit-identical to Stages 4–13. With the pathway active but `rel_id=None`
+a step falls back to $W_a \\odot S$.
 """
 
 from __future__ import annotations
@@ -111,6 +130,9 @@ class TEMCore(nn.Module):
         proj_hidden: int | None = None,
         engram_top_k: int | None = None,
         seed: int = 42,
+        relation_mode: Literal["full", "factorized"] = "full",
+        n_relations: int = 0,
+        rel_rank: int = 64,
     ) -> None:
         """
         Args:
@@ -154,6 +176,18 @@ class TEMCore(nn.Module):
                 Stage-3b..7.5 behaviour). Only used by
                 `memory_type="engram"`; irrelevant for the Hebbian memory.
             seed: Random seed.
+            relation_mode: Stage 12b — parameterization of the optional
+                relation-conditioned recurrent operator $W_r$ (only used
+                when `n_relations > 0`): "full" = one dense learned
+                matrix per relation, "factorized" =
+                $W_r = S \\odot (U \\,\\text{diag}(\\mathbf{v}_r) V^\\top)$
+                of rank `rel_rank`. The default "full" with the default
+                `n_relations=0` leaves the model EXACTLY as Stages 4–13
+                (no relation parameters exist, `rel_id` is ignored).
+            n_relations: Number of relations of the relation pathway;
+                0 (default) = pathway inactive (legacy behaviour).
+            rel_rank: $r_f$, rank of the factorized relation operator
+                (ignored by `relation_mode="full"`).
         """
         super().__init__()
 
@@ -167,6 +201,20 @@ class TEMCore(nn.Module):
         self.scale_match = scale_match
         self.proj_type = proj_type
         self.engram_top_k = engram_top_k
+
+        # Relation pathway (Stage 12b) — inactive when n_relations == 0
+        if relation_mode not in ("full", "factorized"):
+            raise ValueError(
+                f"Unknown relation_mode: {relation_mode!r} "
+                "(expected 'full' or 'factorized')"
+            )
+        if n_relations < 0:
+            raise ValueError(f"n_relations must be >= 0, got {n_relations}")
+        if rel_rank <= 0:
+            raise ValueError(f"rel_rank must be > 0, got {rel_rank}")
+        self.relation_mode = relation_mode
+        self.n_relations = int(n_relations)
+        self.rel_rank = int(rel_rank)
 
         # Recurrent weights W_a
         self.W_a = nn.Parameter(torch.randn(n_g, n_g) * 0.1)
@@ -200,6 +248,29 @@ class TEMCore(nn.Module):
             self.register_buffer("S", topology_mask)
         else:
             self.S = torch.ones(n_g, n_g, dtype=torch.float32)
+
+        # Relation-conditioned recurrent operators W_r (Stage 12b).
+        # Inactive (n_relations == 0) → no parameters at all, so default
+        # models keep the exact Stage 4–13 parameter set.
+        if self.n_relations == 0:
+            self.W_rel = None    # (n_rel, n_g, n_g) dense, mode "full"
+            self.U = None        # (n_g, r_f) shared factor, mode "factorized"
+            self.V = None        # (n_g, r_f) shared factor, mode "factorized"
+            self.v_rel = None    # (n_rel, r_f) per-relation codes
+        elif self.relation_mode == "full":
+            self.W_rel = nn.Parameter(
+                torch.randn(self.n_relations, n_g, n_g) * 0.1
+            )
+            self.U = None
+            self.V = None
+            self.v_rel = None
+        else:  # factorized: W_r = S ⊙ (U diag(v_r) Vᵀ)
+            self.W_rel = None
+            self.U = nn.Parameter(torch.randn(n_g, self.rel_rank) * 0.1)
+            self.V = nn.Parameter(torch.randn(n_g, self.rel_rank) * 0.1)
+            self.v_rel = nn.Parameter(
+                torch.randn(self.n_relations, self.rel_rank) * 0.1
+            )
 
         # Initialize memory module
         if memory_type == "hebbian":
@@ -246,20 +317,88 @@ class TEMCore(nn.Module):
         self.memory.reset()
         self.reset_state()
 
-    def update_state(self, x_t: torch.Tensor) -> torch.Tensor:
+    def _recurrent_weight(self, rel_id: Any = None) -> torch.Tensor:
+        """Masked recurrent operator for `rel_id`.
+
+        Returns:
+            (n_g, n_g) — or (B, n_g, n_g) if `rel_id` is a batched
+            LongTensor — the topology-masked operator to apply to
+            ``g_{t-1}``:
+              * pathway inactive (``n_relations == 0``) or
+                ``rel_id is None`` → ``W_a ⊙ S`` (Stage 4–13 operator,
+                bit-identical);
+              * ``relation_mode="full"`` → ``W_r = S ⊙ W_rel[r]``;
+              * ``relation_mode="factorized"`` →
+                ``W_r = S ⊙ (U diag(v_r) Vᵀ)``.
+        """
+        if self.n_relations == 0 or rel_id is None:
+            return self.W_a * self.S
+        if not torch.is_tensor(rel_id):
+            rid = int(rel_id)
+            if not 0 <= rid < self.n_relations:
+                raise IndexError(
+                    f"rel_id {rid} out of range [0, {self.n_relations})"
+                )
+            rel_id = rid
+        elif rel_id.dim() == 0:
+            rid = int(rel_id.item())
+            if not 0 <= rid < self.n_relations:
+                raise IndexError(
+                    f"rel_id {rid} out of range [0, {self.n_relations})"
+                )
+        elif rel_id.numel() and int(rel_id.min()) < 0:
+            raise IndexError(
+                f"rel_id has negative entries: {int(rel_id.min())}"
+            )
+        if self.relation_mode == "full":
+            return self.S * self.W_rel[rel_id]
+        # factorized: S ⊙ (U diag(v_r) Vᵀ)
+        v = self.v_rel[rel_id]                       # (r_f,) or (B, r_f)
+        if v.dim() == 1:
+            return self.S * ((self.U * v) @ self.V.T)
+        return self.S * torch.einsum("ir,br,jr->bij", self.U, v, self.V)
+
+    def relation_weight(self, rel_id: int) -> torch.Tensor:
+        """Effective masked recurrent operator ``W_r`` for a relation.
+
+        Public accessor used by tests/ablations; ``n_relations == 0``
+        returns ``W_a ⊙ S`` (the legacy operator).
+        """
+        return self._recurrent_weight(rel_id)
+
+    def relation_param_count(self) -> int:
+        """Number of parameters held by the relation pathway (0 if off)."""
+        if self.n_relations == 0:
+            return 0
+        if self.relation_mode == "full":
+            return self.n_relations * self.n_g * self.n_g
+        return (2 * self.n_g * self.rel_rank
+                + self.n_relations * self.rel_rank)
+
+    def update_state(
+        self, x_t: torch.Tensor, rel_id: Any = None
+    ) -> torch.Tensor:
         """Update abstract state from observation.
 
-        g_t = norm(W_a ⊙ S @ g_{t-1} + W_in @ x_t)
+        g_t = norm(W_r @ g_{t-1} + W_in @ x_t)
+
+        where ``W_r`` is the relation-conditioned operator of
+        ``_recurrent_weight(rel_id)`` — ``W_a ⊙ S`` whenever the
+        relation pathway is inactive or ``rel_id`` is None.
 
         Args:
             x_t: Observation, shape (n_x,) or (batch, n_x).
+            rel_id: Optional relation id (int, scalar tensor, or a
+                LongTensor of ids for the batched path). Ignored when
+                the pathway is inactive.
 
         Returns:
             Updated abstract state g_t.
         """
+        W_rec = self._recurrent_weight(rel_id)
         if x_t.dim() == 1:
             # Single sample
-            recurrent = (self.W_a * self.S) @ self.g_t
+            recurrent = W_rec @ self.g_t
             input_drive = self.W_in @ x_t
             g_new = F.normalize(recurrent + input_drive, p=2, dim=-1)
             self.g_t = g_new
@@ -267,7 +406,10 @@ class TEMCore(nn.Module):
             # Batch
             batch_size = x_t.shape[0]
             g_prev = self.g_t.unsqueeze(0).expand(batch_size, -1)
-            recurrent = g_prev @ (self.W_a * self.S).T
+            if W_rec.dim() == 3:
+                recurrent = torch.bmm(W_rec, g_prev.unsqueeze(-1)).squeeze(-1)
+            else:
+                recurrent = g_prev @ W_rec.T
             input_drive = x_t @ self.W_in.T
             g_new = F.normalize(recurrent + input_drive, p=2, dim=-1)
             self.g_t = g_new.mean(dim=0)
@@ -488,23 +630,25 @@ class TEMCore(nn.Module):
         return x_mem
 
     def forward(
-        self, x_t: torch.Tensor, bind: bool = True
+        self, x_t: torch.Tensor, bind: bool = True, rel_id: Any = None
     ) -> TEMOutput:
         """Full TEM forward pass.
 
-        1. Update state: g_t = f(g_{t-1}, x_t)
+        1. Update state: g_t = f(g_{t-1}, x_t; rel_id)
         2. Bind memory: M_t = update(M_{t-1}, g_t, x_t)
         3. Predict: x_{t+1} = g(M_t, g_t)
 
         Args:
             x_t: Current observation, shape (n_x,) or (batch, n_x).
             bind: Whether to bind into memory.
+            rel_id: Optional relation id for the Stage-12b relation
+                pathway (ignored when `n_relations == 0`).
 
         Returns:
             TEMOutput with state, prediction, and metadata.
         """
         # Update state
-        g_t = self.update_state(x_t)
+        g_t = self.update_state(x_t, rel_id=rel_id)
 
         # Bind into memory (successor mode needs the previous state)
         if bind:
@@ -523,6 +667,12 @@ class TEMCore(nn.Module):
             "readout_mode": self.readout_mode,
             "state_norm": torch.norm(g_t).item(),
             "has_topology_mask": self.S is not None and self.S.sum() < self.S.numel(),
+            # Stage 12b: relation pathway status (inactive unless
+            # n_relations > 0 AND rel_id was supplied for this step)
+            "relation_mode": self.relation_mode,
+            "relation_active": (
+                self.n_relations > 0 and rel_id is not None
+            ),
             # Stage 7.5: trust gate α (None in "fixed" mode) and the
             # retrieval confidence it is computed from
             "gate_alpha": self.last_gate,
@@ -540,18 +690,20 @@ class TEMCore(nn.Module):
         )
 
     def compute_loss(
-        self, x_t: torch.Tensor, x_target: torch.Tensor
+        self, x_t: torch.Tensor, x_target: torch.Tensor,
+        rel_id: Any = None,
     ) -> torch.Tensor:
         """Compute prediction loss.
 
         Args:
             x_t: Current observation (for state update).
             x_target: Target observation to predict.
+            rel_id: Optional relation id (Stage 12b pathway).
 
         Returns:
             MSE loss between prediction and target.
         """
-        output = self.forward(x_t, bind=True)
+        output = self.forward(x_t, bind=True, rel_id=rel_id)
         loss = F.mse_loss(output.x_pred, x_target)
         return loss
 
@@ -826,5 +978,121 @@ if __name__ == "__main__":
     # Default must stay linear (Stages 4–7.5 regression guard)
     print(f"  default proj_type = {TEMCore(n_g=n_g, n_x=n_x).proj_type} "
           f"{'✓' if TEMCore(n_g=n_g, n_x=n_x).proj_type == 'linear' else '✗'}")
+
+    # === Test 10: relation pathway (Stage 12b relation_mode) ===
+    print("\n--- Test 10: relation_mode — full vs factorized W_r ---")
+
+    torch.manual_seed(0)
+    n_rel, r_f = 6, 8
+
+    # (a) Default model: pathway INACTIVE — no relation params, rel_id ignored
+    tem_d1 = TEMCore(n_g=n_g, n_x=n_x, memory_type="hebbian", seed=7)
+    sd = {k: v.clone() for k, v in tem_d1.state_dict().items()}
+    tem_d2 = TEMCore(n_g=n_g, n_x=n_x, memory_type="hebbian", seed=7,
+                     relation_mode="factorized", n_relations=0)
+    keys_same = set(sd) == set(tem_d2.state_dict())
+    if keys_same:
+        tem_d2.load_state_dict(sd)          # identical weights
+    x_q = torch.randn(n_x)
+    tem_d1.reset_state()
+    o_d1 = tem_d1.forward(x_q, bind=False, rel_id=3)   # rel_id must be ignored
+    tem_d2.reset_state()
+    o_d2 = tem_d2.forward(x_q, bind=False, rel_id=3)
+    same = keys_same and torch.equal(o_d1.x_pred, o_d2.x_pred)
+    rel_keys = [k for k in tem_d1.state_dict()
+                if k.split(".")[0] in ("W_rel", "U", "V", "v_rel")]
+    print(f"  default params: rel-pathway keys={rel_keys} "
+          f"(0 expected) {'✓' if not rel_keys else '✗'}")
+    print(f"  state_dict keys unchanged by relation args: "
+          f"{'✓' if keys_same else '✗'};  rel_id ignored when inactive: "
+          f"{'✓' if same else '✗'}")
+    print(f"  relation_param_count() = {tem_d1.relation_param_count()} "
+          f"{'✓' if tem_d1.relation_param_count() == 0 else '✗'}")
+
+    # (b) Parameter counts: full = n_rel*n_g^2, factorized = 2*n_g*r_f + n_rel*r_f
+    tem_full = TEMCore(n_g=n_g, n_x=n_x, memory_type="hebbian", seed=7,
+                       relation_mode="full", n_relations=n_rel)
+    tem_fact = TEMCore(n_g=n_g, n_x=n_x, memory_type="hebbian", seed=7,
+                       relation_mode="factorized", n_relations=n_rel,
+                       rel_rank=r_f)
+    exp_full = n_rel * n_g * n_g
+    exp_fact = 2 * n_g * r_f + n_rel * r_f
+    print(f"  full:     relation params = {tem_full.relation_param_count()} "
+          f"(expect {exp_full}) "
+          f"{'✓' if tem_full.relation_param_count() == exp_full else '✗'}")
+    print(f"  factorized: relation params = {tem_fact.relation_param_count()} "
+          f"(expect {exp_fact}) "
+          f"{'✓' if tem_fact.relation_param_count() == exp_fact else '✗'}")
+    print(f"  compression = {exp_full / exp_fact:.1f}× "
+          f"({'✓' if exp_full > exp_fact else '✗'})")
+
+    # (c) W_r differs across relations and respects the topology mask
+    S_t = torch.eye(n_g)
+    for i in range(n_g):
+        S_t[i, (i + 1) % n_g] = 1.0
+        S_t[(i + 1) % n_g, i] = 1.0
+    tem_m = TEMCore(n_g=n_g, n_x=n_x, memory_type="hebbian", seed=7,
+                    topology_mask=S_t, relation_mode="factorized",
+                    n_relations=n_rel, rel_rank=r_f)
+    W0, W1 = tem_m.relation_weight(0), tem_m.relation_weight(1)
+    diff_rel = torch.norm(W0 - W1).item()
+    mask_ok = bool(((W0 * (1 - S_t)).abs().max() < 1e-6)
+                   and ((W1 * (1 - S_t)).abs().max() < 1e-6))
+    print(f"  ‖W_0 − W_1‖ = {diff_rel:.3f} "
+          f"({'✓ relations differ' if diff_rel > 1e-4 else '✗ identical'})")
+    print(f"  S-mask respected by W_r: {'✓' if mask_ok else '✗'}")
+    # rel_id=None falls back to the legacy W_a ⊙ S operator
+    W_none = tem_m._recurrent_weight(None)
+    legacy = torch.equal(W_none, tem_m.W_a * tem_m.S)
+    print(f"  rel_id=None → W_a ⊙ S fallback: {'✓' if legacy else '✗'}")
+
+    # (d) Relation conditioning changes the state trajectory
+    # (needs g_{t-1} ≠ 0 first: at t=0 the recurrent term is W_r @ 0 = 0)
+    tem_fact.reset_state()
+    tem_fact.forward(x_q, bind=False)              # warm-up: g ≠ 0
+    g_r0 = tem_fact.update_state(x_q, rel_id=0).clone()
+    tem_fact.reset_state()
+    tem_fact.forward(x_q, bind=False)              # identical warm-up
+    g_r1 = tem_fact.update_state(x_q, rel_id=1).clone()
+    d_dyn = torch.norm(g_r0 - g_r1).item()
+    print(f"  ‖g(rel=0) − g(rel=1)‖ = {d_dyn:.3f} "
+          f"({'✓ dynamics relation-conditioned' if d_dyn > 1e-4 else '✗'})")
+
+    # (e) Gradients reach the pathway factors (and only the active mode's)
+    tem_fact.zero_grad()
+    out_f = tem_fact.forward(x_q, bind=False, rel_id=2)
+    F.mse_loss(out_f.x_pred, torch.randn(n_x)).backward()
+    g_ok = all(
+        p.grad is not None and torch.isfinite(p.grad).all()
+        for p in (tem_fact.U, tem_fact.V, tem_fact.v_rel)
+    )
+    print(f"  factorized grads (U, V, v_rel) finite & present: "
+          f"{'✓' if g_ok else '✗'};  W_rel is None: {tem_fact.W_rel is None} "
+          f"{'✓' if tem_fact.W_rel is None else '✗'}")
+    tem_full.zero_grad()
+    out_l = tem_full.forward(x_q, bind=False, rel_id=2)
+    F.mse_loss(out_l.x_pred, torch.randn(n_x)).backward()
+    gw_ok = (tem_full.W_rel.grad is not None
+             and torch.isfinite(tem_full.W_rel.grad).all())
+    print(f"  full-mode W_rel grad finite & present: "
+          f"{'✓' if gw_ok else '✗'};  U is None: {tem_full.U is None} "
+          f"{'✓' if tem_full.U is None else '✗'}")
+
+    # (f) Batched rel_id path (B,) → (B, n_g, n_g) weights
+    tem_b = TEMCore(n_g=n_g, n_x=n_x, memory_type="hebbian", seed=7,
+                    relation_mode="factorized", n_relations=n_rel,
+                    rel_rank=r_f)
+    ids = torch.tensor([0, 1, 2, 3])
+    W_b = tem_b._recurrent_weight(ids)
+    per_row = all(
+        torch.allclose(W_b[i], tem_b.relation_weight(int(ids[i])),
+                       atol=1e-6) for i in range(len(ids))
+    )
+    print(f"  batched rel_id: W shape={tuple(W_b.shape)}, "
+          f"row-consistent={'✓' if per_row else '✗'}")
+    tem_b.reset_state()
+    g_b = tem_b.update_state(torch.randn(4, n_x), rel_id=ids)
+    print(f"  batched update_state → g shape={tuple(g_b.shape)} "
+          f"{'✓' if g_b.shape == (n_g,) else '✗'}")
 
     print("\nDemo complete.")
