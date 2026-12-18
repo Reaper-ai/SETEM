@@ -781,3 +781,79 @@ original Kaggle packaging.
 
 **Verified:** `py_compile` all runners + no remaining `kaggle` references in
 configs/src/docs; step10 demo + step12b demo green on GPU after renames.
+
+### Stage 14 Complete — 2026-12-18 — TEM architectural variations (attractor / factorized / k-WTA, 6 arms × 3 seeds × 2 benchmarks)
+
+**Motivation** — Stages 4–13 froze one TEM recipe while three
+architectural levers sat at their defaults, unmeasured. This stage
+ablates them on BOTH established protocols, all-TEMCore arms (no
+baselines/EWC/replay), so every gap is attributable to a lever:
+
+| Arm | attractor_steps | relation_mode | g_top_k |
+|---|---|---|---|
+| `sw_etem_base` | 0 | full | — (Stage-8/9/10 reference) |
+| `sw_etem_attractor2` / `sw_etem_attractor3` | 2 / 3 | full | — |
+| `sw_etem_factorized` | 0 | factorized (rank 64) | — |
+| `sw_etem_gk_sparse` | 0 | full | 25% of n_g (32 / 64) |
+| `sw_etem_combined` | 2 | factorized | 25% of n_g |
+
+**Files**
+- `src/models/tem_core.py` — Stage-14 flags: `attractor_steps`
+  (iterative `EngramHopfield.retrieve` cleanup of the predicted sensory
+  vector before each model-chained hop; 0 = bit-exact identity),
+  `g_top_k` (`_g_kwta` k-WTA mask on `g_t` after the recurrent update,
+  masked gradient flow, both update paths), `cleanup()` (successor cue
+  `[g;0]`, empty-memory guard). Test 11 green; Stages 4–13
+  bit-identical with defaults (state_dict keys + forward A/B).
+- `src/data/family_tree.py` — **relation-aware trees**: `WALK_RELATIONS`
+  (self_stay/parent_child/spouse/sibling), `label_walk`,
+  `rel_of` on every walkable edge (shortcuts never), trajectory hop
+  labels + FB15k-237 `-1` sentinel, walk-entry id → `n_relations = 5`.
+  **Byte-identity A/B vs git HEAD: trajectories/obs/adjacency/shortcuts/
+  queries IDENTICAL** (labeling adds no RNG) — Stage 9 reproduces.
+- `src/data/wn18rr_continual.py` — module-level `_walk_labeled` shared
+  by builder + dataset: `make_walk_rels(task, length, seed)` returns the
+  byte-identical node walk + per-hop relation ids + trailing `-1`
+  sentinel. **Bug fixed:** the old walker lacked the sentinel that
+  `incoming_rels` (`[ENTRY] + rels[:-1]`) requires — the binding loop
+  silently dropped the last walk node. Dataset `rel_of` (train edges),
+  demo asserts.
+- `configs/exp14_tem_variations.yaml` — 6 arms, `variations:
+  {g_top_k_frac: 0.25, rel_rank: 64}`, seeds [42,43,44], trees + wn18rr
+  sections (no hopfield/continual_methods sections).
+- `experiments/step14_tem_variations.py` — runner: per-benchmark proto
+  (trees entry id 4 / n_rel 5 with per-relation Table 2; WN18RR JUMP 22
+  / n_rel 23), guided + chained eval with `cleanup()` ONLY in the
+  chained loop, R probes guided-only with memory snapshot/restore,
+  unified tables, 2×2 plot, ckpt/resume + demo resume tests, W&B.
+- `paper/paper.tex` + `paper/report.tex` + `paper/refs.bib` — arXiv
+  paper (7 pp, key results in body, full tables in appendices) and
+  co-author report (14 pp, every stage table + figure); both compile
+  clean (pdflatex + bibtex).
+
+**Full run** — 36/36 model-seeds, 5,421 s (GPU), W&B
+`different-plasma-33` (yqu9gb6m), plot
+`experiments/plots/step14_tem_variations.png`, `results/stage14_tem_
+variations/summary.json`.
+
+**Results (headline)**
+- Design verified: guided/Val/R/ACC/BWT **bit-identical across
+  base/attractor arms** (trees 0.2241±0.0154, WN18RR 0.4735±0.0795 ≈
+  Stage 13's 0.4687) — the lever is provably eval-only.
+- Trees (chance 0.0278): factorized best guided **0.2417** (lifts
+  grandparent 0.083→0.194) + best BWT **−0.0370** (3.3× better than
+  base −0.122); gk_sparse best Val MSE 1.0690 but ACC −47% (0.0849);
+  attractor ≈ no-op on chained (0.0509→0.0486, noise — cleanup fixes
+  drift, not absence).
+- WN18RR (chance 0.0012): attractor chained monotone
+  0.0150→0.0172→**0.0193** (+29%); factorized active 229,378→**75,202**
+  (3.05×) / rel params 44× fewer but guided halves (0.2415 — fixed
+  rank 64 too small for 23 rels × n_g 256) while BWT best −0.0038;
+  gk_sparse best ACC **0.0569** (+27%) + best raw ZS 0.0664; combined
+  best chained **0.0223** (+49%) + best Val MSE 0.9883.
+- Fit-vs-retrieve dissociation reproduced INSIDE the model family:
+  k-WTA wins Val MSE on both benchmarks while splitting retention
+  (trees −47% ACC, WN18RR +27%).
+
+**Docs:** `agent/docs/stage14_tem_variations.md`, MEMORY.md Stage-14
+section + module row + Phase/Active-Task refresh.

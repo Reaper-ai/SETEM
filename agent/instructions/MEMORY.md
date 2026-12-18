@@ -3,23 +3,29 @@
 ## Project: Small-World Engram Tolman-Eichenbaum Machine (SW-ETEM)
 
 ### Current State
-- **Phase:** Stage 12 — 12a royal pedigrees ✅ + 12b FB15k-237
-  relation pathway ✅ (full runs, 12b on GPU) + 12c device-aware
-  migration ✅ (ALL runners steps 4–13 now GPU-capable, CPU
-  bit-identity proven)
+- **Phase:** Stage 14 — TEM architectural variations ✅ (full run, 6
+  arms × 3 seeds × 2 benchmarks = 36 model-seeds, GPU) — all stages
+  1–14 complete; paper/ + report/ LaTeX drafts created (paper.pdf 7 pp,
+  report.pdf 14 pp)
 - **Last Updated:** 2026-12-18
-- **Active Task:** Next options — relation-pathway ablations (higher
-  rank / per-relation budgets; dense-vs-factorized coverage trade-off);
-  sparse `W_a` kernel to bank the
+- **Active Task:** Next options — relation-pathway rank scaling (Stage
+  14 showed fixed rank 64 is fine for 5 relations / n_g 128 but halves
+  WN18RR guided ZS at 23 relations / n_g 256: sweep rel_rank
+  ∝ vocabulary × state); attractor cleanup training-time integration
+  (eval-only lever helped WN18RR chained +29%, no effect on trees where
+  chaining is at chance — the answer was never bound); sparse `W_a`
+  kernel to bank the
   ρ=0.125 FLOPs the mask currently only *encodes*; raise object-query coverage (headline t=200 / more paths
   per object) so the object-ZS column has power (Stage 11 top1_cov sat
   on ~5 pooled covered queries, ±0.4 seed std); autonomous multi-hop
-  chaining (chained clears chance but vanilla_tem chains best); budget
+  chaining (chained clears chance but vanilla_tem chains best; trees
+  still near chance — open problem); budget
   scaling study for the replay arm (grid replay held only 21/144 seqs —
   does 4× budget close the WN18RR ACC tie into a lead?); calibrating
   Hebbian confidence so its gate can open (τ≈0.59 vs c≈0.16; Stage 11
   vanilla gate α 0.26); WN18RR full-graph KGE comparison
-  (TransE/ComplEx) to anchor Top-1 0.060 against the literature.
+  (TransE/ComplEx) to anchor Top-1 0.060 against the literature;
+  finalize arXiv authors/abstract in paper/paper.tex.
 
 ### Stage 1 Results (2026-12-08)
 - Grid: 5×5 = 25 states, 40 edges, 8 held out (20%)
@@ -646,6 +652,56 @@ agent/            → this folder (memory, updates, docs)
   offline-W&B branch dropped from both runners.
 - Doc: `agent/docs/stage12c_gpu_migration.md`.
 
+### Stage 14 Results (2026-12-18) — TEM architectural variations (6 arms × 3 seeds × 2 benchmarks, mean ± std, GPU)
+- **3 levers, all TEMCore, all sw_etem + gated_matched:** `attractor_steps`
+  {0,2,3} (iterative EngramHopfield cleanup of the PREDICTED observation
+  inside the model-chained loop only), `relation_mode` full vs
+  factorized (rel_rank 64), `g_top_k` k-WTA on g_t at 25% of n_g.
+  Arms: base / attractor2 / attractor3 / factorized / gk_sparse /
+  combined. 36 model-seeds, 5,421 s, W&B `different-plasma-33` (yqu9gb6m).
+- **Family trees are now relation-aware** (Stage-14 decision): 4 walk
+  relations (self_stay/parent_child/spouse/sibling) labelled on every
+  walkable edge + trajectory hop + walk-entry id = n_relations 5; node
+  walks **byte-identical to Stage 9** (A/B vs git HEAD: trajectories/
+  obs/adjacency/shortcuts/queries all IDENTICAL — labeling adds no RNG).
+  WN18RR `make_walk_rels` adds the FB15k-237 `-1` sentinel (bug fixed:
+  without it `incoming_rels` silently dropped the last walk node).
+- **Design verified:** guided ZS / Val MSE / R / ACC / BWT bit-identical
+  across base/attractor2/attractor3 (trees 0.2241±0.0154, WN18RR
+  0.4735±0.0795 — the latter reproduces Stage 13's relation-blind
+  0.4687, protocol fidelity with the pathway active).
+- **Trees unified (ZS t=100, chance 0.0278):** base guided 0.2241 /
+  chained 0.0509 / ACC 0.1613 / BWT −0.1222; factorized guided
+  **0.2417** (lifts grandparent 0.083→0.194, uncle_aunt 0.056→0.125)
+  + BWT **−0.0370** (3.3× better) at 26,946 active params; gk_sparse
+  best Val MSE 1.0690 but ACC 0.0849 (−47%) and BWT −0.199;
+  attractor moves chained not at all (0.0509→0.0486, noise);
+  combined chained best-tied 0.0509.
+- **WN18RR unified (ZS t=200, chance 0.0012):** base guided 0.4735 /
+  chained 0.0150 / ACC 0.0449; attractor chained rises monotonically
+  0.0150→0.0172→**0.0193** (+29%, cleanup fixes drift); factorized
+  active 229,378→**75,202** (3.05×) and rel params 1,507,328→34,240
+  (**44×**) but guided halves to 0.2415 (rank 64 too small for 23
+  relations × n_g 256) while BWT best −0.0038; gk_sparse best ACC
+  **0.0569** (+27%), best raw ZS 0.0664, Val MSE 1.0002; combined best
+  chained **0.0223** (+49%) and best Val MSE 0.9883.
+- **Findings:** (1) attractor = eval-only by construction, helps
+  chaining only where the answer is in memory (WN18RR), not on trees
+  where chaining is at chance — cleanup fixes drift, not absence;
+  (2) factorisation trades retention for guided Top-1 at fixed rank —
+  rank must scale with vocabulary × state; (3) k-WTA sparsity = better
+  fit everywhere but retention splits by benchmark (fit-vs-retrieve
+  dissociation reproduced INSIDE the model family); (4) no lever was
+  secretly carrying Stages 8–13 — every arm ≥6.6× (trees) / ≥56×
+  (WN18RR) chance guided.
+- Doc: `agent/docs/stage14_tem_variations.md`. Plot:
+  `experiments/plots/step14_tem_variations.png` (2×2: trees guided vs
+  chained × attractor / WN18RR 6 arms / params-vs-ACC Pareto / BWT).
+- **Paper artifacts:** `paper/paper.tex` (arXiv, 7 pp, key results in
+  main body + appendices) + `paper/report.tex` (co-author report, 14 pp,
+  all stage tables/figures) + shared `paper/refs.bib`; both compile
+  clean with pdflatex+bibtex.
+
 ### Key Hyperparameters (tiny_grid.yaml)
 - grid_size: 5
 - n_envs: 3
@@ -680,5 +736,6 @@ agent/            → this folder (memory, updates, docs)
 | 12b | fb15k237_continual.py + tem_core `relation_mode` | ✅ Done (full GPU run) | 3e673fb |
 | 12c | device.py + all runners (device awareness) | ✅ Done (GPU-capable, CPU bit-identical) | cb1ef81 |
 | 13 | baselines.py (EWC + replay + HopfieldTransformer) | ✅ Done | 4aa6d6c |
+| 14 | tem_core attractor/g_top_k + relation-aware trees + step14 runner + paper/ | ✅ Done (full GPU run) | aaabc1e |
 | utils | tracking.py | ✅ Done | 3fb23b9 |
 | utils | metrics.py | ✅ Done | 3fb23b9 |
