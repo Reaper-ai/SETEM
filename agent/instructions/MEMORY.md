@@ -630,8 +630,8 @@ agent/            → this folder (memory, updates, docs)
 | 9 | family_tree.py | ✅ Done | 3c5515d + 0b64f51 + 141d05b |
 | 10 | wn18rr_continual.py | ✅ Done | dc3c734 |
 | 11 | complex_grid_world.py | ✅ Done | dd508be |
-| 12a | royal_pedigrees.py | ✅ Done | (stage12a commit) |
-| 12b | fb15k237_continual.py + tem_core `relation_mode` | ✅ Done (Kaggle run pending) | (stage12b commit) |
+| 12a | royal_pedigrees.py | ✅ Done | 96666fc |
+| 12b | fb15k237_continual.py + tem_core `relation_mode` | ✅ Done (Kaggle run pending) | 8a98292 |
 | 13 | baselines.py (EWC + replay + HopfieldTransformer) | ✅ Done | 4aa6d6c |
 | utils | tracking.py | ✅ Done | 3fb23b9 |
 | utils | metrics.py | ✅ Done | 3fb23b9 |
