@@ -650,7 +650,7 @@ agent/            → this folder (memory, updates, docs)
 | 10 | wn18rr_continual.py | ✅ Done | dc3c734 |
 | 11 | complex_grid_world.py | ✅ Done | dd508be |
 | 12a | royal_pedigrees.py | ✅ Done | 96666fc |
-| 12b | fb15k237_continual.py + tem_core `relation_mode` | ✅ Done (full GPU run) | 8a98292 |
+| 12b | fb15k237_continual.py + tem_core `relation_mode` | ✅ Done (full GPU run) | 3e673fb |
 | 13 | baselines.py (EWC + replay + HopfieldTransformer) | ✅ Done | 4aa6d6c |
 | utils | tracking.py | ✅ Done | 3fb23b9 |
 | utils | metrics.py | ✅ Done | 3fb23b9 |
