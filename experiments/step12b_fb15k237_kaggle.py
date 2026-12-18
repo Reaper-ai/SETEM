@@ -134,10 +134,8 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
     # where they enter the model. CPU numerics are unchanged (bit-
     # identity vs the CPU-era checkpoints holds); GPU runs differ only
     # by float reduction order.
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Device: {device}"
-          + (f" — {torch.cuda.get_device_name(0)}" if device.type == "cuda"
-             else ""))
+    from src.utils.device import get_device, place
+    device = get_device()
 
     if demo:  # <60 s smoke run: mock graph, tiny budget, 1 seed, no W&B
         exp["seeds"] = [42]
@@ -343,19 +341,6 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
 
     def is_baseline(variant: dict) -> bool:
         return variant["name"] in SEQ_ARMS
-
-    def place(model):
-        """Move a built model to the run device.
-
-        Covers nn.Parameters + buffers via .to(device) AND the plain
-        tensor state of the non-Module memory objects (EngramHopfield /
-        HebbianMemory), which .to() cannot see.
-        """
-        model.to(device)
-        mem = getattr(model, "memory", None)
-        if mem is not None and hasattr(mem, "to"):
-            mem.to(device)
-        return model
 
     def step_forward(model, name: str, x, bind: bool, r: int | None = None):
         """forward() dispatch: only TEMCore arms take a relation id."""
@@ -684,7 +669,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
         name = variant["name"]
         d.mkdir(parents=True, exist_ok=True)
         model = build_model(variant, mask, seed)
-        place(model)                       # params + memory state -> device
+        place(model, device)             # params + memory state -> device
         opt = torch.optim.Adam(model.parameters(), lr=tr_cfg["lr"])
 
         ewc = (EWCRegularizer(lam=float(cm_cfg["ewc"]["lambda"]))

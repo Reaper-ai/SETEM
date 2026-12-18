@@ -105,6 +105,9 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
     wandb_config = load_config("configs/wandb.yaml")
     t_start = time.time()
 
+    from src.utils.device import get_device, place
+    device = get_device()
+
     if demo:  # <60 s smoke run: 1 seed, schedule [0,1], no W&B
         exp["seeds"] = [42]
         g, w = exp["grid"], exp["wn18rr"]
@@ -212,6 +215,9 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
             seed=seed,
         )
 
+    def build_placed(variant: dict, mask, seed: int, bcfg: dict):
+        return place(build_model(variant, mask, seed, bcfg), device)
+
     def active_params(model, n_g: int) -> tuple[int, float]:
         """(active parameters, rho) — dead W_a entries do not count."""
         total = sum(p.numel() for p in model.parameters())
@@ -268,7 +274,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                                 else F.mse_loss(preds[-2], seq[-1]))
                     else:
                         model.reset_state()
-                        total = torch.zeros(1)
+                        total = torch.zeros(1, device=device)
                         last_t = None
                         for t in range(len(seq) - 1):
                             out = model.forward(seq[t], bind=True)
@@ -285,7 +291,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                     # --- experience replay: mix a reservoir minibatch
                     if replay is not None and len(replay) > 0:
                         r_seqs = replay.sample(max(int(r_cfg["ratio"]), 1))
-                        r_loss = torch.zeros(())
+                        r_loss = torch.zeros((), device=device)
                         for rseq in r_seqs:
                             if gru:
                                 rp, _ = model.forward_sequence(rseq)
@@ -467,7 +473,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
             return 10000 * env + 100 * t_ctx + seed
 
         def score_fn_for(env: int):
-            obs_env = obs[env]
+            obs_env = obs[env].to(device)
 
             def score_fn(x, q):
                 sims = F.cosine_similarity(x[None], obs_env, dim=-1)
@@ -480,21 +486,23 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
         def part(env: int, t_ctx: int, cond: str, seed: int):
             adj = adj_train if cond == "strict" else adj_full
             walk = make_walk(adj, t_ctx, walk_seed(env, t_ctx, seed))
-            walk_obs = obs[env][walk]
+            obs_env = obs[env].to(device)
+            walk_obs = obs_env[walk]
             walk_edges = set(zip(walk[:-1], walk[1:]))
             qs = []
             for u, v in heldout.tolist():      # both directions
                 for a, b in ((u, v), (v, u)):
-                    qs.append({"prefix_obs": obs[env][a:a + 1],
+                    qs.append({"prefix_obs": obs_env[a:a + 1],
                                "targets": [b],
                                "covered": (a, b) in walk_edges})
             return walk_obs, qs, score_fn_for(env)
 
         def train_seqs(k: int):
-            return [obs[k][t] for t in dataset.train_trajectories]
+            return [obs[k][t].to(device)
+                    for t in dataset.train_trajectories]
 
         def val_seqs():
-            return [obs[e][t] for e in val_cfg["envs"]
+            return [obs[e][t].to(device) for e in val_cfg["envs"]
                     for t in dataset.val_trajectories]
 
         def r_probe(env: int, seed: int):
@@ -552,7 +560,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
             return 10000 * task + 100 * t_ctx + seed
 
         def part(task: int, t_ctx: int, seed: int):
-            obs_task = tasks[task].obs
+            obs_task = tasks[task].obs.to(device)
             walk = dataset.make_walk(task, t_ctx,
                                      walk_seed(task, t_ctx, seed))
             walk_obs = obs_task[walk]
@@ -576,10 +584,11 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
             return walk_obs, qs, score_fn
 
         def train_seqs(k: int):
-            return [tasks[k].obs[tr] for tr in tasks[k].train_trajectories]
+            return [tasks[k].obs[tr].to(device)
+                    for tr in tasks[k].train_trajectories]
 
         def val_seqs():
-            return [tasks[k].obs[tr] for k in val_cfg["tasks"]
+            return [tasks[k].obs[tr].to(device) for k in val_cfg["tasks"]
                     for tr in tasks[k].val_trajectories]
 
         def r_probe(task: int, seed: int):
@@ -623,7 +632,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
         K = len(schedule)
         d.mkdir(parents=True, exist_ok=True)
 
-        model = build_model(variant, mask, seed, bcfg)
+        model = build_placed(variant, mask, seed, bcfg)
         opt = torch.optim.Adam(model.parameters(), lr=tr_cfg["lr"])
 
         ewc = (EWCRegularizer(lam=float(cm_cfg["ewc"]["lambda"]))
@@ -652,8 +661,10 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
             restore_memory(model, ck.get("memory"))
             if ewc is not None:
                 ewc.load_state_dict(ck["ewc"])
+                ewc.to(device)             # ckpt tensors arrive on CPU
             if replay is not None:
                 replay.load_state_dict(ck["replay"])
+                replay.to(device)
             print(f"  {name:20s} seed={seed} RESUME {ckpts[-1].name} "
                   + (f"-> continue at stage {start_stage + 1}/{K}"
                      if start_stage < K else

@@ -626,7 +626,7 @@ section + module row. Plot:
 Stage-12a section + module row. Plot:
 `experiments/plots/step12a_royal_pedigrees.png`.
 
-### Stage 12b Complete — 2026-12-18 — sequential FB15k-237 + learned relation pathway (code + demo; full run on Kaggle)
+### Stage 12b Complete — 2026-12-18 — sequential FB15k-237 + learned relation pathway (full run on local RTX 4050 GPU)
 
 **Added**
 - `src/models/tem_core.py` — `relation_mode: "full" | "factorized"`:
@@ -705,3 +705,48 @@ param+memory SHA across 4 configs), so Stages 4–13 are unaffected.
 **Docs:** `agent/docs/stage12b_fb15k237.md`, MEMORY.md Stage-12b
 section + module row. Plot:
 `experiments/plots/step12b_fb15k237.png`.
+
+### Stage 12c Complete — 2026-12-18 — device-aware migration (GPU support for all runners, code-only)
+
+**Scope:** no new experiments — thread device awareness through every
+runner (steps 4–13), generalizing the Stage-12b pattern. Steps 1–3
+(pure exploration scripts) intentionally stay CPU.
+
+**Files**
+- `src/utils/device.py` (new) — `get_device()` (CUDA if available,
+  one-line log) + `place(model, device)` (params/buffers via `.to`
+  AND the plain tensor state of the non-Module engram/Hebbian memory).
+- `experiments/step4..step13` (11 runners) — device select at config
+  load; `place` after `build_model` (inline or `build_placed` wrapper);
+  data rows moved at the model boundary (train/val seq lists,
+  `obs_env`/`obs_task`, `walk_obs`, `prefix_obs`, score-fn closures);
+  `torch.zeros(..., device=device)`; resume paths
+  `ewc.to(device)`/`replay.to(device)` after CPU checkpoint load
+  (steps 10, 11, 12a, 13; 12b had it already). CPU-only math left on
+  CPU on purpose (step6 analytical ceilings, adjacency/`perms` integer
+  work, `n_valid` counts). step4 plots use `.detach().cpu().numpy()`.
+- `experiments/step12b_fb15k237_kaggle.py` — inline place/device block
+  replaced by the shared util (behavior identical).
+- `src/utils/tracking.py` — `log_artifact` falls back to the file stem
+  when `run.name` is None (offline runs crashed with TypeError after
+  the plot, skipping `tracker.finish()`; pre-existing bug, exposed by
+  offline verification; online unaffected).
+
+**Verification**
+- CPU bit-identity: step9 demo HEAD vs migrated — full logs
+  byte-identical except the new `Device: cpu` line + wall time.
+- GPU demos all green: step7b (28 s), step8 (9/9 arms), step9 (32 s),
+  step10 (26 s), step11 (13 s), step12a (16 s), step12b (8/8 arms +
+  resume test after the util refactor).
+- GPU full configs: steps 4, 5, 6, 7 completed all training,
+  evaluation, tables and plots on cuda (step4 re-run end-to-end ✓
+  after the offline fix).
+- CPU↔GPU delta = float reduction order only (step9 transformer
+  valMSE 1.145→1.147, ZS argmax flips) — same sub-seed-σ jitter
+  characterized in Stage 12b; all CPU-era results remain the record.
+- `dist/sw_etem_kaggle.zip` regenerated (`INCLUDE_DIRS=["src"]` globs
+  `device.py`; step10/12b runners inside the bundle now GPU-ready).
+
+**Docs:** `agent/docs/stage12c_gpu_migration.md`, MEMORY.md
+Stage-12c section + module row + Phase/Active-Task refresh; stale
+"full run = Kaggle" headers for 12b corrected to the local GPU run.

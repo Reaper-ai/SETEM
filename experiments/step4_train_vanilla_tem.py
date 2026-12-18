@@ -27,6 +27,9 @@ def main(config_path: str = CONFIG_PATH) -> None:
     exp_config = load_config(config_path)
     wandb_config = load_config("configs/wandb.yaml")
 
+    from src.utils.device import get_device, place
+    device = get_device()
+
     print("=" * 60)
     print(f"Experiment: {exp_config.get('experiment_name', 'unknown')}")
     print("=" * 60)
@@ -74,6 +77,7 @@ def main(config_path: str = CONFIG_PATH) -> None:
         readout_mode="fixed",   # Stage-4 recipe (pre-dates the Stage-7.5 gate)
         seed=exp_config["seed"],
     )
+    place(tem, device)
 
     print(f"\n--- Model Summary ---")
     print(f"  Memory type: {memory_type}")
@@ -99,10 +103,10 @@ def main(config_path: str = CONFIG_PATH) -> None:
     # Use observations from env 0
     observations = dataset.observations[0]  # (n_states, n_x)
 
-    # Create sequences: (seq_length, n_x)
+    # Create sequences: (seq_length, n_x) — on the run device
     sequences = []
     for traj in dataset.train_trajectories:
-        seq = observations[traj]  # (seq_length, n_x)
+        seq = observations[traj].to(device)  # (seq_length, n_x)
         sequences.append(seq)
 
     print(f"  Generated {len(sequences)} sequences of length {exp_config['seq_length']}")
@@ -213,8 +217,8 @@ def main(config_path: str = CONFIG_PATH) -> None:
 
         # Plot 2: Prediction vs target (first dim)
         steps = range(len(predictions))
-        axes[1].plot(steps, targets[:, 0].numpy(), "b-", label="Target", alpha=0.7)
-        axes[1].plot(steps, predictions[:, 0].numpy(), "r--", label="Predicted", alpha=0.7)
+        axes[1].plot(steps, targets[:, 0].detach().cpu().numpy(), "b-", label="Target", alpha=0.7)
+        axes[1].plot(steps, predictions[:, 0].detach().cpu().numpy(), "r--", label="Predicted", alpha=0.7)
         axes[1].set_xlabel("Step")
         axes[1].set_ylabel("Value (dim 0)")
         axes[1].set_title("Prediction vs Target")
@@ -222,7 +226,7 @@ def main(config_path: str = CONFIG_PATH) -> None:
         axes[1].grid(True, alpha=0.3)
 
         # Plot 3: Cosine similarity over steps
-        axes[2].plot(steps, cos_sims.numpy(), "g-")
+        axes[2].plot(steps, cos_sims.detach().cpu().numpy(), "g-")
         axes[2].set_xlabel("Step")
         axes[2].set_ylabel("Cosine similarity")
         axes[2].set_title("Prediction Similarity")

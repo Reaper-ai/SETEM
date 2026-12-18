@@ -28,6 +28,9 @@ def main(config_path: str = CONFIG_PATH) -> None:
     exp_config = load_config(config_path)
     wandb_config = load_config("configs/wandb.yaml")
 
+    from src.utils.device import get_device, place
+    device = get_device()
+
     print("=" * 60)
     print(f"Experiment: {exp_config.get('experiment_name', 'unknown')}")
     print("=" * 60)
@@ -59,15 +62,15 @@ def main(config_path: str = CONFIG_PATH) -> None:
 
     observations = dataset.observations[0]  # (n_states, n_x)
 
-    # Create sequences
+    # Create sequences — on the run device
     train_seqs = []
     for traj in dataset.train_trajectories:
-        seq = observations[traj]
+        seq = observations[traj].to(device)
         train_seqs.append(seq)
 
     val_seqs = []
     for traj in dataset.val_trajectories:
-        seq = observations[traj]
+        seq = observations[traj].to(device)
         val_seqs.append(seq)
 
     print(f"  Train: {len(train_seqs)} sequences")
@@ -105,6 +108,7 @@ def main(config_path: str = CONFIG_PATH) -> None:
     }
 
     for name, model in models.items():
+        place(model, device)
         params = sum(p.numel() for p in model.parameters())
         print(f"  {name}: {params} parameters")
 

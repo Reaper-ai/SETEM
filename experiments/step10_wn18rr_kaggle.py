@@ -75,6 +75,9 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
     wandb_config = load_config("configs/wandb.yaml")
     t_start = time.time()
 
+    from src.utils.device import get_device, place
+    device = get_device()
+
     if demo:  # <60 s smoke run: mock graph, tiny budget, no W&B
         exp["seeds"] = [42]
         exp["data"]["use_mock_graph"] = True
@@ -134,10 +137,11 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
     tasks = dataset.tasks
     n_nodes = [t.n_nodes for t in tasks]
     queries = [t.queries for t in tasks]
-    train_by_task = {k: [tasks[k].obs[tr] for tr in
+    train_by_task = {k: [tasks[k].obs[tr].to(device) for tr in
                          tasks[k].train_trajectories]
                      for k in schedule}
-    val_by_task = {k: [tasks[k].obs[tr] for tr in tasks[k].val_trajectories]
+    val_by_task = {k: [tasks[k].obs[tr].to(device)
+                       for tr in tasks[k].val_trajectories]
                    for k in val_cfg["tasks"]}
 
     # pooled chance = mean over queries of |targets| / n_entities(task)
@@ -259,6 +263,9 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
             seed=seed,
         )
 
+    def build_placed(variant: dict, mask, seed: int):
+        return place(build_model(variant, mask, seed), device)
+
     def active_params(model, variant: dict) -> tuple[int, float]:
         """(active parameters, rho) — dead W_a entries do not count."""
         total = sum(p.numel() for p in model.parameters())
@@ -287,7 +294,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                         loss = F.mse_loss(out.prediction[:-1], seq[1:])
                 else:
                     model.reset_state()
-                    total = torch.zeros(1)
+                    total = torch.zeros(1, device=device)
                     last = None
                     for t in range(len(seq) - 1):
                         out = model.forward(seq[t], bind=True)
@@ -342,7 +349,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
         formula), the pure-memory / pure-projection diagnostics, and the
         model-chained hit (model picks its own intermediate nodes).
         """
-        obs_task = tasks[task].obs
+        obs_task = tasks[task].obs.to(device)
         walk_obs = obs_task[walk]
         walk_edges = set(zip(walk[:-1], walk[1:]))
         baseline = is_baseline(variant)
@@ -510,7 +517,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
         """
         name = variant["name"]
         d.mkdir(parents=True, exist_ok=True)
-        model = build_model(variant, mask, seed)
+        model = build_placed(variant, mask, seed)
         opt = torch.optim.Adam(model.parameters(), lr=tr_cfg["lr"])
 
         K = len(schedule)

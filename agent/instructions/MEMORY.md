@@ -3,10 +3,10 @@
 ## Project: Small-World Engram Tolman-Eichenbaum Machine (SW-ETEM)
 
 ### Current State
-- **Phase:** Stage 12 — 12a real royal pedigrees ✅ COMPLETE (full
-  local run) + 12b sequential FB15k-237 with relation pathway ✅
-  COMPLETE (full run **locally on the RTX 4050 GPU** — first GPU
-  experiment in the repo; Kaggle bundle still available)
+- **Phase:** Stage 12 — 12a royal pedigrees ✅ + 12b FB15k-237
+  relation pathway ✅ (full runs, 12b on GPU) + 12c device-aware
+  migration ✅ (ALL runners steps 4–13 now GPU-capable, CPU
+  bit-identity proven)
 - **Last Updated:** 2026-12-18
 - **Active Task:** Next options — relation-pathway ablations (higher
   rank / per-relation budgets; dense-vs-factorized coverage trade-off);
@@ -19,9 +19,7 @@
   does 4× budget close the WN18RR ACC tie into a lead?); calibrating
   Hebbian confidence so its gate can open (τ≈0.59 vs c≈0.16; Stage 11
   vanilla gate α 0.26); WN18RR full-graph KGE comparison
-  (TransE/ComplEx) to anchor Top-1 0.060 against the literature;
-  relation-pathway variants (higher rank, per-relation budgets) once
-  12b lands on Kaggle.
+  (TransE/ComplEx) to anchor Top-1 0.060 against the literature.
 
 ### Stage 1 Results (2026-12-08)
 - Grid: 5×5 = 25 states, 40 edges, 8 held out (20%)
@@ -573,7 +571,7 @@ agent/            → this folder (memory, updates, docs)
   `agent/docs/stage12a_royal_pedigrees.md`. Plot:
   `experiments/plots/step12a_royal_pedigrees.png`.
 
-### Stage 12b Results (2026-12-18) — sequential FB15k-237 + relation pathway (code + demo; full run = Kaggle)
+### Stage 12b Results (2026-12-18) — sequential FB15k-237 + relation pathway (full run on local RTX 4050 GPU)
 - `relation_mode` in TEMCore: `"full"` (default, per-relation dense
   W_r[r]) | `"factorized"` (**W_r = S ⊙ (U diag(v_r) Vᵀ)**, rank
   rel_rank=64; S = topology mask). n_relations=0 (all prior stages) ⇒
@@ -616,8 +614,38 @@ agent/            → this folder (memory, updates, docs)
 - `scripts/package_kaggle.py` + `kaggle_runner.py` now bundle Stage 10
   + 12b (both configs/runners, `SW_ETEM_STAGE=10|12b` selector, both
   caches; zip verified: 28 files extract + config parses).
-- Doc: `agent/docs/stage12b_fb15k237.md`. Plot (demo):
+- Doc: `agent/docs/stage12b_fb15k237.md`. Plot:
   `experiments/plots/step12b_fb15k237.png`.
+
+### Stage 12c (2026-12-18) — device-aware migration (GPU support, code-only)
+- **No new experiment** — every runner (steps 4–13) now auto-selects
+  CUDA: `src/utils/device.py` (`get_device()` + `place()`; `place`
+  also moves the plain tensor state of the non-Module engram/Hebbian
+  memory that `model.to()` cannot see). Steps 1–3 stay CPU (pure
+  exploration scripts).
+- Per-runner pattern: device at config load → `place` after
+  `build_model` (or `build_placed` wrapper) → data rows `.to(device)`
+  at the model boundary (train/val seqs, `obs_env`/`obs_task`,
+  `walk_obs`, `prefix_obs`) → `torch.zeros(..., device=device)` →
+  resume paths `ewc.to/replay.to(device)` after CPU ckpt load (steps
+  10, 11, 12a, 12b, 13). CPU-only math (step6 ceilings, adjacency
+  integer work) intentionally left on CPU. 12b's inline place/device
+  block now uses the shared util.
+- **CPU bit-identity proven:** step9 demo HEAD vs migrated — logs
+  byte-identical except the new `Device: cpu` line + wall time.
+- **GPU green everywhere:** demos step7b 28 s, step8 9/9 arms,
+  step9 32 s, step10 26 s, step11 13 s, step12a 16 s, step12b 8/8 +
+  resume test; full configs steps 4/5/6/7 completed all
+  training/eval/tables/plots on cuda. CPU↔GPU delta = float reduction
+  order (valMSE ±0.002, ZS argmax flips), same sub-seed-σ jitter as
+  characterized in 12b.
+- Fix found by verification: `tracking.log_artifact` crashed on
+  **offline** runs (`run.name is None` → TypeError, skipped
+  `tracker.finish()`) — pre-existing, falls back to the file stem;
+  online unaffected.
+- Kaggle zip regenerated (globs `src/**/*.py` → `device.py` included;
+  step10/12b run on GPU on a T4 with no edits).
+- Doc: `agent/docs/stage12c_gpu_migration.md`.
 
 ### Key Hyperparameters (tiny_grid.yaml)
 - grid_size: 5
@@ -651,6 +679,7 @@ agent/            → this folder (memory, updates, docs)
 | 11 | complex_grid_world.py | ✅ Done | dd508be |
 | 12a | royal_pedigrees.py | ✅ Done | 96666fc |
 | 12b | fb15k237_continual.py + tem_core `relation_mode` | ✅ Done (full GPU run) | 3e673fb |
+| 12c | device.py + all runners (device awareness) | ✅ Done (GPU-capable, CPU bit-identical) | pending |
 | 13 | baselines.py (EWC + replay + HopfieldTransformer) | ✅ Done | 4aa6d6c |
 | utils | tracking.py | ✅ Done | 3fb23b9 |
 | utils | metrics.py | ✅ Done | 3fb23b9 |

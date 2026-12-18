@@ -126,6 +126,9 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
     wandb_config = load_config("configs/wandb.yaml")
     t_start = time.time()
 
+    from src.utils.device import get_device, place
+    device = get_device()
+
     if demo:  # <60 s smoke run: mock pedigrees, 1 seed, schedule [0,1]
         exp["seeds"] = [42]
         b = exp["benchmark"]
@@ -185,9 +188,10 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
         cap = 60
         queries = [qs[::max(1, len(qs) // cap)][:cap] for qs in queries]
 
-    train_by_env = {k: [obs[k][tr] for tr in dataset.train_trajectories[k]]
+    train_by_env = {k: [obs[k][tr].to(device)
+                        for tr in dataset.train_trajectories[k]]
                     for k in schedule}
-    val_seqs = [obs[e][tr] for e in val_cfg["dynasties"]
+    val_seqs = [obs[e][tr].to(device) for e in val_cfg["dynasties"]
                 for tr in dataset.val_trajectories[e]]
 
     chance_zs = float(np.mean([1.0 / n_nodes[k] for k in zs_dyns]))
@@ -272,6 +276,9 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
             seed=seed,
         )
 
+    def build_placed(variant: dict, mask, seed: int):
+        return place(build_model(variant, mask, seed), device)
+
     def active_params(model) -> tuple[int, float]:
         """(active parameters, rho) — dead W_a entries do not count."""
         total = sum(p.numel() for p in model.parameters())
@@ -338,7 +345,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                                 else F.mse_loss(preds[-2], seq[-1]))
                     else:
                         model.reset_state()
-                        total = torch.zeros(1)
+                        total = torch.zeros(1, device=device)
                         last_t = None
                         for t in range(len(seq) - 1):
                             out = model.forward(seq[t], bind=True)
@@ -355,7 +362,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                     # --- experience replay: mix a reservoir minibatch
                     if replay is not None and len(replay) > 0:
                         r_seqs = replay.sample(max(int(r_cfg["ratio"]), 1))
-                        r_loss = torch.zeros(())
+                        r_loss = torch.zeros((), device=device)
                         for rseq in r_seqs:
                             if gru:
                                 rp, _ = model.forward_sequence(rseq)
@@ -452,7 +459,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
         Every row carries rel / depth / covered (final-hop edge actually
         traversed by the walk) so summarise() can report per-relation.
         """
-        obs_env = obs[env]
+        obs_env = obs[env].to(device)
         walk_obs = obs_env[walk]
         # jump steps land off-graph; only real edge traversals count
         walk_edges = {(u, v) for u, v in zip(walk[:-1], walk[1:])
@@ -600,7 +607,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
         K = len(schedule)
         d.mkdir(parents=True, exist_ok=True)
 
-        model = build_model(variant, mask, seed)
+        model = build_placed(variant, mask, seed)
         opt = torch.optim.Adam(model.parameters(), lr=tr_cfg["lr"])
 
         ewc = (EWCRegularizer(lam=float(cm_cfg["ewc"]["lambda"]))
@@ -633,8 +640,10 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
             restore_memory(model, ck.get("memory"))
             if ewc is not None:
                 ewc.load_state_dict(ck["ewc"])
+                ewc.to(device)             # ckpt tensors arrive on CPU
             if replay is not None:
                 replay.load_state_dict(ck["replay"])
+                replay.to(device)
             print(f"  {name:20s} seed={seed} RESUME {ckpts[-1].name} "
                   + (f"-> continue at stage {start_stage + 1}/{K}"
                      if start_stage < K else

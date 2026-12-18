@@ -79,6 +79,9 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
     exp = load_config(config_path)
     wandb_config = load_config("configs/wandb.yaml")
 
+    from src.utils.device import get_device, place
+    device = get_device()
+
     if demo:  # <60 s smoke run: tiny budget, no W&B
         exp["seeds"] = [42]
         exp["variants"] = exp["variants"][:2]
@@ -134,7 +137,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
     ]
 
     train_by_env = {
-        e: [obs[e][t] for t in dataset.train_trajectories]
+        e: [obs[e][t].to(device) for t in dataset.train_trajectories]
         for e in range(data_cfg["n_envs"])
     }
 
@@ -223,7 +226,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
 
     def build_model(variant: dict, mask, seed: int, arm: dict) -> TEMCore:
         torch.manual_seed(seed)
-        return TEMCore(
+        return place(TEMCore(
             n_g=n_g, n_x=n_x, memory_type=variant["memory"],
             topology_mask=mask, gamma=tem_cfg["gamma"],
             engram_slots=tem_cfg["engram_slots"],
@@ -235,7 +238,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
             readout_mode=arm["readout_mode"],
             scale_match=arm.get("scale_match", False),
             seed=seed,
-        )
+        ), device)
 
     def train_stage(model, env: int, opt) -> float:
         seqs = train_by_env[env]
@@ -246,7 +249,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
             for seq in seqs:
                 opt.zero_grad()
                 model.reset_state()
-                total = torch.zeros(1)
+                total = torch.zeros(1, device=device)
                 last = None
                 for t in range(len(seq) - 1):
                     out = model.forward(seq[t], bind=True)
@@ -275,7 +278,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
         the ACHIEVABLE GATE CURVE (what a perfect gate could achieve) and
         the learned gate's operating point is compared against it.
         """
-        obs_env = obs[env]
+        obs_env = obs[env].to(device)
         walk_obs = obs_env[walk]
         walk_edges = set(zip(walk[:-1], walk[1:]))
         rows = []

@@ -71,8 +71,10 @@ class WandbTracker:
 
     def log_artifact(self, file_path: str | Path) -> None:
         """Log a file as an artifact to the current run."""
+        # offline runs have no run name yet (wandb.name is None) — a
+        # fallback keeps artifact logging working in offline mode
         artifact = self._wandb.Artifact(
-            name=self.run.name, type="file"
+            name=self.run.name or Path(file_path).stem, type="file"
         )
         artifact.add_file(str(file_path))
         self.run.log_artifact(artifact)

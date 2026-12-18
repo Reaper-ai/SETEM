@@ -50,6 +50,9 @@ def main(config_path: str = CONFIG_PATH) -> None:
     exp_config = load_config(config_path)
     wandb_config = load_config("configs/wandb.yaml")
 
+    from src.utils.device import get_device, place
+    device = get_device()
+
     print("=" * 72)
     print(f"Experiment: {exp_config.get('experiment_name', 'unknown')}")
     print("=" * 72)
@@ -76,8 +79,10 @@ def main(config_path: str = CONFIG_PATH) -> None:
     )
     dataset = grid.generate()
     obs = dataset.observations[0]                       # (25, n_x)
-    train_seqs = [obs[t] for t in dataset.train_trajectories]
-    val_seqs = [obs[t] for t in dataset.val_trajectories]
+    # ceilings below stay on CPU (pure linear algebra on `obs`); only
+    # model-facing sequences move to the run device
+    train_seqs = [obs[t].to(device) for t in dataset.train_trajectories]
+    val_seqs = [obs[t].to(device) for t in dataset.val_trajectories]
     adj_train = dataset.adjacency_train
 
     print(f"\nData: {len(train_seqs)} train / {len(val_seqs)} val sequences, "
@@ -189,6 +194,7 @@ def main(config_path: str = CONFIG_PATH) -> None:
             readout_mode="fixed",   # Stage-6 ablation predates the 7.5 gate
             seed=seed,
         )
+        place(model, device)
         opt = torch.optim.Adam(model.parameters(), lr=tr_cfg["lr"])
         losses = []
 
@@ -198,7 +204,7 @@ def main(config_path: str = CONFIG_PATH) -> None:
             for seq in train_seqs:
                 model.reset_state()
                 opt.zero_grad()
-                total = torch.zeros(1)
+                total = torch.zeros(1, device=device)
                 last = None
                 for t in range(len(seq) - 1):
                     out = model.forward(seq[t], bind=True)
@@ -228,6 +234,7 @@ def main(config_path: str = CONFIG_PATH) -> None:
                 nhead=cfg_b["nhead"],
                 num_layers=cfg_b["num_layers"],
             )
+        place(model, device)
         opt = torch.optim.Adam(model.parameters(), lr=tr_cfg["lr"])
         losses = []
 

@@ -77,6 +77,9 @@ def main(config_path: str = CONFIG_PATH) -> None:
     exp = load_config(config_path)
     wandb_config = load_config("configs/wandb.yaml")
 
+    from src.utils.device import get_device, place
+    device = get_device()
+
     print("=" * 78)
     print(f"Experiment: {exp.get('experiment_name', 'unknown')}")
     print("=" * 78)
@@ -123,7 +126,7 @@ def main(config_path: str = CONFIG_PATH) -> None:
 
     # per-env training sequences (state walks are shared, labels reshuffled)
     train_by_env = {
-        e: [obs[e][t] for t in dataset.train_trajectories]
+        e: [obs[e][t].to(device) for t in dataset.train_trajectories]
         for e in range(data_cfg["n_envs"])
     }
 
@@ -239,6 +242,9 @@ def main(config_path: str = CONFIG_PATH) -> None:
             seed=seed,
         )
 
+    def build_placed(variant: dict, mask, seed: int):
+        return place(build_model(variant, mask, seed), device)
+
     def train_stage(model, variant: dict, env: int, opt) -> float:
         """Train one continual stage on `env` (no replay of earlier envs)."""
         seqs = train_by_env[env]
@@ -258,7 +264,7 @@ def main(config_path: str = CONFIG_PATH) -> None:
                         loss = F.mse_loss(out.prediction[:-1], seq[1:])
                 else:
                     model.reset_state()
-                    total = torch.zeros(1)
+                    total = torch.zeros(1, device=device)
                     last = None
                     for t in range(len(seq) - 1):
                         out = model.forward(seq[t], bind=True)
@@ -280,7 +286,7 @@ def main(config_path: str = CONFIG_PATH) -> None:
 
         Returns one dict per directed query with both readout channels.
         """
-        obs_env = obs[env]
+        obs_env = obs[env].to(device)
         walk_obs = obs_env[walk]
         walk_edges = set(zip(walk[:-1], walk[1:]))
         baseline = is_baseline(variant)
@@ -378,7 +384,7 @@ def main(config_path: str = CONFIG_PATH) -> None:
 
         seed_runs = []
         for seed in seeds:
-            model = build_model(variant, mask, seed)
+            model = build_placed(variant, mask, seed)
             opt = torch.optim.Adam(model.parameters(), lr=tr_cfg["lr"])
 
             # --- sequential continual training with R probes after each stage

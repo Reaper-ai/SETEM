@@ -91,6 +91,9 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
     wandb_config = load_config("configs/wandb.yaml")
     t_start = time.time()
 
+    from src.utils.device import get_device, place
+    device = get_device()
+
     if demo:  # <60 s smoke run: tiny budget, no W&B, all 9 arms
         exp["seeds"] = [42]
         exp["training"]["n_epochs"] = 2
@@ -152,11 +155,11 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
 
     # per-env sequences (state walks are shared, labels reshuffled)
     train_by_env = {
-        e: [obs[e][t] for t in dataset.train_trajectories]
+        e: [obs[e][t].to(device) for t in dataset.train_trajectories]
         for e in schedule
     }
     val_by_env = {
-        e: [obs[e][t] for t in dataset.val_trajectories]
+        e: [obs[e][t].to(device) for t in dataset.val_trajectories]
         for e in val_cfg["envs"]
     }
 
@@ -284,6 +287,9 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
             seed=seed,
         )
 
+    def build_placed(variant: dict, mask, seed: int):
+        return place(build_model(variant, mask, seed), device)
+
     def active_params(model, variant: dict) -> tuple[int, float]:
         """(active parameters, rho) — dead W_a entries do not count.
 
@@ -316,7 +322,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                         loss = F.mse_loss(out.prediction[:-1], seq[1:])
                 else:
                     model.reset_state()
-                    total = torch.zeros(1)
+                    total = torch.zeros(1, device=device)
                     last = None
                     for t in range(len(seq) - 1):
                         out = model.forward(seq[t], bind=True)
@@ -374,7 +380,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
         Returns one dict per directed query with the primary readout (the
         trained formula) plus the pure-memory / pure-projection channels.
         """
-        obs_env = obs[env]
+        obs_env = obs[env].to(device)
         walk_obs = obs_env[walk]
         walk_edges = set(zip(walk[:-1], walk[1:]))
         baseline = is_baseline(variant)
@@ -514,7 +520,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
 
         seed_runs = []
         for seed in seeds:
-            model = build_model(variant, mask, seed)
+            model = build_placed(variant, mask, seed)
             opt = torch.optim.Adam(model.parameters(), lr=tr_cfg["lr"])
 
             # --- sequential continual training with R probes after each stage
