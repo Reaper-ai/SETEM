@@ -1,0 +1,229 @@
+# configs/exp14_tem_variations.yaml
+# Stage 14: TEM architectural variations — attractor cleanup, factorized
+# relation pathway, and recurrent-state k-WTA sparsity (6-arm ablation).
+#
+# Stages 4-13 froze ONE TEM recipe (successor binding, gated readout,
+# linear proj, full-sequence loss). This stage ablates three architectural
+# levers that were introduced but never measured, on BOTH established
+# protocols (Stage-9 family trees, Stage-10 WN18RR):
+#
+#   attractor_steps   iterative EngramHopfield cleanup of the PREDICTED
+#                     sensory vector before the next hop of model-chained
+#                     inference (0 = identity, bit-exact Stages 4-13;
+#                     2 / 3 = the ablated settings)
+#   relation_mode     "full" dense per-relation W_r (Stage-12b) vs
+#                     "factorized" low-rank U diag(v_r) V^T at rel_rank
+#   g_top_k           k-WTA mask on the recurrent state g_t after the
+#                     recurrent update (25% of n_g survive); the mask
+#                     multiplies the state, so gradients flow through the
+#                     surviving units only
+#
+# Relation pathway (Stage 14; BOTH benchmarks are relation-aware now):
+#   trees    4 walk-graph relations (self_stay / parent_child / spouse /
+#            sibling, labelled on every walkable edge and every trajectory
+#            hop by src/data/family_tree.py) + 1 walk-entry id = 5
+#   wn18rr   22 directed relations + jump_reset teleport = 23
+#   (family trees were relation-blind before Stage 14; the node walks are
+#   byte-identical to Stage 9 — only labels were added)
+#
+# Budgets / recipe are the Stage-8/9/10 winners: n_g 128 (trees) / 256
+# (WN18RR), engram 128/8/12 and 256/16/16, readout gated + scale_match,
+# proj linear, gamma 0.9. Every arm is sw_etem (small-world mask, k = n/8)
+# + engram memory — only the three levers differ.
+#
+# Unified table (one per benchmark):
+#   Variant | Active Params | Val MSE | Guided ZS Top-1|cov |
+#   Chained ZS Top-1 | Continual ACC | BWT
+# 2x2 plot: (a) trees guided vs chained across attractor_steps {0,2,3}
+#           (b) WN18RR guided vs chained ZS Top-1|cov, 6 arms
+#           (c) Active Params vs Continual ACC (Pareto)
+#           (d) BWT across the 6 arms, both benchmarks
+experiment_name: "step14_tem_variations"
+seeds: [42, 43, 44]
+
+# Stage-14 lever values shared by both benchmarks.
+variations:
+  g_top_k_frac: 0.25            # k-WTA keeps round(frac * n_g)
+                                # -> 32 units (trees) / 64 (WN18RR)
+  rel_rank: 64                  # factorized pathway rank (Stage-12b value)
+
+# ----------------------------------------------------------------- benchmark 1
+# Stage-9 protocol: hierarchical family trees, transitive shortcuts held
+# out of every walk.
+trees:
+  n_x: 32
+  n_g: 128
+
+  data:
+    n_families: 8                # E0..E5 continual, E6..E7 novel zero-shot
+    depth: 4                     # 4 generations, 36 individuals per tree
+    obs_dim: 32
+    n_founder_couples: 2
+    kids_per_couple: 3
+    seed: 42
+    traj_length: 30
+    n_train_trajectories: 24
+    n_val_trajectories: 8
+
+  topology:
+    k: 16                        # ring-lattice degree; rho = k/n = 0.125
+    beta: 0.1                    # Watts-Strogatz rewiring probability
+    n_random_controls: 10
+
+  training:
+    n_epochs: 30                 # per continual stage (Stage-9 value)
+    lr: 0.001
+    grad_clip: 1.0
+
+  # Fixed TEM recipe (Stage 6) + Stage-7.5 readout + Stage-8 size.
+  tem:
+    bind_mode: "successor"
+    memory_hint_weight: 0.25     # lambda, unused by readout_mode="gated"
+    normalize_pred: false
+    full_sequence_loss: true
+    readout_mode: "gated"        # x̂ = (1-α)·project(g) + α·mem
+    scale_match: true            # ...with the memory term scaled to ‖project(g)‖
+    proj_type: "linear"
+    gamma: 0.9
+    engram_slots: 128
+    engram_k_wta: 8
+    engram_top_k: 12
+    engram_beta: 10.0
+
+  # Validation: next-observation MSE/cosine on held-out validation walks,
+  # memory RESET and re-bound ONLINE while scoring (Stage-8 protocol).
+  val:
+    families: [0, 1, 2, 3, 4, 5]
+    bind_online: true
+
+  zeroshot:
+    test_families: [6, 7]        # two novel families, pooled (144 queries)
+    context_lengths: [50, 100, 200]
+    headline_context: 100        # t_ctx used in the unified table
+    relations: ["grandparent", "uncle_aunt", "cousin"]
+
+  continual:
+    schedule: [0, 1, 2, 3, 4, 5]       # sequential E0 -> E5, no replay
+    eval_context_length: 200           # walk length for every R[k][j] probe
+
+# ----------------------------------------------------------------- benchmark 2
+# Stage-10 protocol: real WN18RR, 5 disjoint continual tasks.
+wn18rr:
+  n_x: 64
+  n_g: 256
+
+  data:
+    n_tasks: 5
+    entities_per_task: 1000
+    obs_dim: 64
+    holdout_frac: 0.15
+    p_jump: 0.15
+    max_prefix_len: 8
+    seed: 42
+    traj_length: 30
+    n_train_trajectories: 16
+    n_val_trajectories: 6
+    use_mock_graph: false        # demo swaps in the synthetic fallback
+    hf_dataset_id: "KGraph/WN18RR"
+    hf_fallback_ids: ["VLyb/WN18RR", "d1egoprog/WN18RR"]
+    cache_path: "data/wn18rr_cache.npz"
+
+  topology:
+    k: 32                        # ring-lattice degree; rho = k/n = 0.125
+    beta: 0.1
+    n_random_controls: 10
+
+  training:
+    n_epochs: 20                 # per continual stage (Stage-10 value)
+    lr: 0.001
+    grad_clip: 1.0
+
+  tem:
+    bind_mode: "successor"
+    memory_hint_weight: 0.25
+    normalize_pred: false
+    full_sequence_loss: true
+    readout_mode: "gated"
+    scale_match: true
+    proj_type: "linear"
+    gamma: 0.9
+    engram_slots: 256
+    engram_k_wta: 16             # k_wta/slots = 1/16, the Stage-8 ratio
+    engram_top_k: 16
+    engram_beta: 10.0
+
+  val:
+    tasks: [0, 1, 2, 3, 4]
+    bind_online: true
+
+  # Zero-shot LINK evaluation: held-out edges are never walked/trained;
+  # guided-prefix queries pooled over all 5 tasks after the final stage.
+  # The model-chained diagnostic (model picks its own intermediates) runs
+  # in the SAME pass as the guided readout.
+  zeroshot:
+    context_lengths: [100, 200, 400]
+    headline_context: 200        # t_ctx used in the unified table
+    chained: true
+
+  continual:
+    schedule: [0, 1, 2, 3, 4]    # sequential E0 -> E4, no replay
+    eval_context_length: 200     # walk length for every R[k][j] probe
+
+results_dir: "results/stage14_tem_variations"
+
+# 6 arms x 3 seeds x 2 benchmarks = 36 model-seeds. Order = table order.
+# Every arm is sw_etem (small_world + engram) with the gated_matched
+# readout; only the Stage-14 levers change.
+variants:
+  - name: sw_etem_base           # reference: no lever active
+    topology: small_world
+    memory: engram
+    proj: linear
+    attractor_steps: 0
+    relation_mode: full
+    g_top_k: false
+  - name: sw_etem_attractor2     # attractor cleanup, 2 Hopfield updates
+    topology: small_world
+    memory: engram
+    proj: linear
+    attractor_steps: 2
+    relation_mode: full
+    g_top_k: false
+  - name: sw_etem_attractor3     # attractor cleanup, 3 Hopfield updates
+    topology: small_world
+    memory: engram
+    proj: linear
+    attractor_steps: 3
+    relation_mode: full
+    g_top_k: false
+  - name: sw_etem_factorized     # low-rank relation pathway (rank 64)
+    topology: small_world
+    memory: engram
+    proj: linear
+    attractor_steps: 0
+    relation_mode: factorized
+    g_top_k: false
+  - name: sw_etem_gk_sparse      # k-WTA on g_t: 25% of n_g active
+    topology: small_world
+    memory: engram
+    proj: linear
+    attractor_steps: 0
+    relation_mode: full
+    g_top_k: true
+  - name: sw_etem_combined       # all three levers together
+    topology: small_world
+    memory: engram
+    proj: linear
+    attractor_steps: 2
+    relation_mode: factorized
+    g_top_k: true
+
+wandb:
+  tags: ["stage14", "ablation", "attractor", "factorized-relations",
+          "k-wta", "sparsity", "transitive-inference", "zero-shot",
+          "continual", "tem", "family-trees", "wn18rr"]
+  notes: "Stage-14 architectural ablation of SW-ETEM on family trees
+    (Stage-9 protocol) and WN18RR (Stage-10 protocol): attractor cleanup
+    of the chained readout (0/2/3 Hopfield updates), full vs factorized
+    relation pathway (rank 64), and k-WTA state sparsity (25% of n_g), 6
+    arms x 3 seeds, unified tables + 2x2 Pareto/BWT plot."

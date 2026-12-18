@@ -69,6 +69,25 @@ BASE_RELATIONS = ("parent", "child", "spouse", "sibling", "self_stay")
 SHORTCUT_RELATIONS = ("grandparent", "grandchild", "uncle_aunt",
                       "niece_nephew", "cousin")
 QUERY_RELATIONS = ("grandparent", "uncle_aunt", "cousin")
+# Stage 14: relation vocabulary of the WALK graph, labelled on every
+# walkable base edge in BOTH directions (shortcut edges are held out of
+# walks and never labelled). Runners add one ENTRY id for walk-entry
+# nodes — mirroring WN18RR's JUMP_ID — so n_relations = 4 + 1 = 5.
+WALK_RELATIONS = ("self_stay", "parent_child", "spouse", "sibling")
+
+
+def label_walk(rel_of: dict[tuple[int, int], int],
+               walk: torch.Tensor) -> torch.Tensor:
+    """Relation of every hop of `walk` + a trailing -1 sentinel (Stage 14).
+
+    ``rels[i]`` is the relation of ``walk[i] -> walk[i+1]`` and the final
+    entry is ``-1`` — the FB15k-237 / WN18RR labeled-walk convention, so
+    ``[ENTRY] + rels[:-1]`` yields the length-preserving incoming
+    relation of every node.
+    """
+    nodes = walk.tolist()
+    hops = [int(rel_of[(a, b)]) for a, b in zip(nodes[:-1], nodes[1:])]
+    return torch.tensor(hops + [-1], dtype=torch.long)
 
 
 @dataclass
@@ -93,6 +112,17 @@ class FamilyTreeDataset:
     observations: list[torch.Tensor]         # per family (N, obs_dim)
     permutations: list[torch.Tensor]         # per family (40,) pool index
     n_nodes: list[int]
+    # Stage 14: per-family relation label of every WALKABLE base edge,
+    # both directions: 0 = self_stay, 1 = parent/child, 2 = spouse,
+    # 3 = sibling (the 4 base relations of the walk graph; shortcut
+    # edges are held out and never labelled). Empty for consumers that
+    # predate Stage 14 — nothing else changes.
+    rel_of: list[dict[tuple[int, int], int]] = field(default_factory=list)
+    # Stage 14: per-trajectory relation of every hop + trailing -1
+    # sentinel (see `label_walk`), aligned with train_trajectories /
+    # val_trajectories. Empty for consumers that predate Stage 14.
+    train_traj_rels: list[list[torch.Tensor]] = field(default_factory=list)
+    val_traj_rels: list[list[torch.Tensor]] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
@@ -269,6 +299,7 @@ class FamilyTree:
         adjacency, adjacency_train, shortcut_edges = [], [], []
         queries, obs_list, perms, n_nodes = [], [], [], []
         train_trajs, val_trajs = [], []
+        rel_of_list, train_rels, val_rels = [], [], []   # Stage 14
 
         # shared i.i.d. observation pool (40 vectors, seeded once)
         gen = torch.Generator()
@@ -289,13 +320,21 @@ class FamilyTree:
                     children[p].append(c)
 
             # ---- walkable base graph (undirected base relations + self loop)
+            # Stage 14: every walkable edge is also labelled (0 self_stay,
+            # 1 parent/child, 2 spouse, 3 sibling) in BOTH directions; the
+            # assignments below are idempotent w.r.t. adj_train, so the
+            # graph — and every walk drawn from it — is unchanged.
             adj_train = torch.zeros(n, n, dtype=torch.float32)
+            rel_of_fam: dict[tuple[int, int], int] = {}
             for x in nodes:
                 adj_train[x, x] = 1.0                    # self_stay
+                rel_of_fam[(x, x)] = 0
                 for p in parents.get(x, ()):
                     adj_train[x, p] = adj_train[p, x] = 1.0
+                    rel_of_fam[(x, p)] = rel_of_fam[(p, x)] = 1
                 if x in spouse:
-                    adj_train[x, spouse[x]] = 1.0
+                    adj_train[x, spouse[x]] = adj_train[spouse[x], x] = 1.0
+                    rel_of_fam[(x, spouse[x])] = rel_of_fam[(spouse[x], x)] = 2
             by_parents: dict[tuple, list[int]] = {}
             for c, ps in parents.items():                # sibling edges
                 if ps:
@@ -305,6 +344,9 @@ class FamilyTree:
                     for j in range(i + 1, len(sibs)):
                         adj_train[sibs[i], sibs[j]] = 1.0
                         adj_train[sibs[j], sibs[i]] = 1.0
+                        rel_of_fam[(sibs[i], sibs[j])] = 3
+                        rel_of_fam[(sibs[j], sibs[i])] = 3
+            rel_of_list.append(rel_of_fam)
 
             # ---- transitive shortcut edges (held out of walks).
             # Consanguineous marriage can make a transitive relation coincide
@@ -380,13 +422,19 @@ class FamilyTree:
 
         # trajectories in a SECOND pass, so every family's structure,
         # queries and observations are independent of the trajectory budget
-        # (a demo run and a full run see identical data)
+        # (a demo run and a full run see identical data). Stage 14: each
+        # walk is labelled AFTER it is drawn (no RNG call added), so the
+        # node trajectories stay byte-identical to Stage 9.
         for f in range(self.n_families):
             adj = adjacency_train[f]
-            train_trajs.append([self._walk(adj, self.traj_length)
-                                for _ in range(self.n_train_trajectories)])
-            val_trajs.append([self._walk(adj, self.traj_length)
-                              for _ in range(self.n_val_trajectories)])
+            tw = [self._walk(adj, self.traj_length)
+                  for _ in range(self.n_train_trajectories)]
+            vw = [self._walk(adj, self.traj_length)
+                  for _ in range(self.n_val_trajectories)]
+            train_trajs.append(tw)
+            val_trajs.append(vw)
+            train_rels.append([label_walk(rel_of_list[f], w) for w in tw])
+            val_rels.append([label_walk(rel_of_list[f], w) for w in vw])
 
         n_edges = int(sum(int(a.sum().item()) for a in adjacency_train)
                       // self.n_families)
@@ -399,6 +447,7 @@ class FamilyTree:
             "query_counts": rel_counts,
             "mean_base_degree": round(n_edges / max(n_nodes), 2),
             "n_shortcut_edges": [int(e.shape[0]) for e in shortcut_edges],
+            "walk_relations": list(WALK_RELATIONS),   # Stage 14 (ids 0..3)
             "seed": self.seed,
         }
         return FamilyTreeDataset(
@@ -411,6 +460,9 @@ class FamilyTree:
             observations=obs_list,
             permutations=perms,
             n_nodes=n_nodes,
+            rel_of=rel_of_list,
+            train_traj_rels=train_rels,
+            val_traj_rels=val_rels,
             metadata=metadata,
         )
 
@@ -446,6 +498,28 @@ if __name__ == "__main__":
     for f in range(len(ds.n_nodes)):
         obs = ds.observations[f]
         assert len({tuple(v) for v in obs.tolist()}) == len(obs)
+
+    # ---- Stage 14: walk-graph relation labels ---------------------------
+    for f in range(len(ds.n_nodes)):
+        ro, adj = ds.rel_of[f], ds.adjacency_train[f]
+        n = ds.n_nodes[f]
+        for i in range(n):                      # every walkable edge labelled
+            for j in range(n):
+                if adj[i, j] > 0.0:
+                    assert (i, j) in ro, f"family {f}: edge ({i},{j}) unlabelled"
+                    assert ro[(i, j)] in (0, 1, 2, 3)
+        for u, v in ds.shortcut_edges[f].tolist():   # shortcuts never labelled
+            assert (u, v) not in ro, f"family {f}: shortcut ({u},{v}) labelled"
+        assert (len(ds.train_traj_rels[f]) == len(ds.train_trajectories[f])
+                and len(ds.val_traj_rels[f]) == len(ds.val_trajectories[f]))
+        for w, r in zip(ds.train_trajectories[f], ds.train_traj_rels[f]):
+            assert len(r) == len(w) and int(r[-1]) == -1, "sentinel convention"
+            for i in range(len(w) - 1):
+                assert int(r[i]) == ro[(int(w[i]), int(w[i + 1]))]
+    print("\nStage 14: every walkable edge labelled "
+          "(0 self_stay / 1 parent_child / 2 spouse / 3 sibling), "
+          "shortcuts unlabelled,\n  trajectories carry hop rels + trailing "
+          "-1 sentinel (FB15k-237 convention): ✓")
 
     print("\nFamily 0 — generation sizes and query mix:")
     f0 = ds.queries[0]

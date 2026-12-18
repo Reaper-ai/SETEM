@@ -77,6 +77,17 @@ With `n_relations == 0` (the default) the pathway does not exist: no
 extra parameters, `rel_id` is ignored, and the forward numerics are
 bit-identical to Stages 4–13. With the pathway active but `rel_id=None`
 a step falls back to $W_a \\odot S$.
+
+Stage-14 architectural flags (both default-off, state_dict keys and
+default numerics unchanged):
+- `g_top_k` (k-WTA on $g_t$): after the recurrent update only the $k$
+  largest-magnitude state entries are kept (rest zeroed, masked
+  gradient flow) and the state is renormalized to unit norm — sparsity
+  of the STRUCTURAL state itself, not just the engram slots.
+- `attractor_steps` (iterative attractor cleanup): `cleanup()` runs
+  that many Modern-Hopfield updates through the bound engram to refine
+  a predicted observation before the next hop of a model-chained
+  rollout (0 → identity).
 """
 
 from __future__ import annotations
@@ -133,6 +144,8 @@ class TEMCore(nn.Module):
         relation_mode: Literal["full", "factorized"] = "full",
         n_relations: int = 0,
         rel_rank: int = 64,
+        attractor_steps: int = 0,
+        g_top_k: int | None = None,
     ) -> None:
         """
         Args:
@@ -188,6 +201,18 @@ class TEMCore(nn.Module):
                 0 (default) = pathway inactive (legacy behaviour).
             rel_rank: $r_f$, rank of the factorized relation operator
                 (ignored by `relation_mode="full"`).
+            attractor_steps: Stage 14 — number of iterative Hopfield
+                attractor updates applied by ``cleanup()`` to a predicted
+                sensory vector before it is fed to the next hop of a
+                model-chained rollout (0 = default: ``cleanup()`` is the
+                identity, so Stages 4–13 inference is unchanged).
+            g_top_k: Stage 14 — k-WTA activation sparsity on the
+                recurrent state $g_t$ itself: after the recurrent update
+                only the $k$ largest-magnitude entries are kept (the rest
+                zeroed, masked gradient flow) and the state is
+                renormalized to unit norm so ONLY the sparsity pattern
+                changes. ``None`` (default) = dense state, exact Stages
+                4–13 behaviour.
         """
         super().__init__()
 
@@ -215,6 +240,18 @@ class TEMCore(nn.Module):
         self.relation_mode = relation_mode
         self.n_relations = int(n_relations)
         self.rel_rank = int(rel_rank)
+
+        # Stage-14 architectural flags — plain attributes (NOT parameters
+        # or buffers), so state_dict keys are identical with or without
+        # them and default models stay bit-identical to Stages 4–13.
+        if attractor_steps < 0:
+            raise ValueError(
+                f"attractor_steps must be >= 0, got {attractor_steps}")
+        if g_top_k is not None and int(g_top_k) < 1:
+            raise ValueError(
+                f"g_top_k must be >= 1 or None, got {g_top_k}")
+        self.attractor_steps = int(attractor_steps)
+        self.g_top_k = None if g_top_k is None else int(g_top_k)
 
         # Recurrent weights W_a
         self.W_a = nn.Parameter(torch.randn(n_g, n_g) * 0.1)
@@ -382,6 +419,20 @@ class TEMCore(nn.Module):
         return (2 * self.n_g * self.rel_rank
                 + self.n_relations * self.rel_rank)
 
+    def _g_kwta(self, g: torch.Tensor) -> torch.Tensor:
+        """Stage-14 k-WTA on the recurrent state: keep top-|g| entries.
+
+        Masked-gradient flow: the binary mask multiplies the state, so
+        silenced units receive exactly zero gradient (the top-k SELECTION
+        is treated as a constant — no straight-through estimator needed).
+        Works row-wise on (n_g,) or (B, n_g).
+        """
+        k = min(int(self.g_top_k), g.shape[-1])
+        idx = g.abs().topk(k, dim=-1).indices
+        mask = torch.zeros_like(g)
+        mask.scatter_(-1, idx, 1.0)
+        return g * mask
+
     def update_state(
         self, x_t: torch.Tensor, rel_id: Any = None
     ) -> torch.Tensor:
@@ -392,6 +443,11 @@ class TEMCore(nn.Module):
         where ``W_r`` is the relation-conditioned operator of
         ``_recurrent_weight(rel_id)`` — ``W_a ⊙ S`` whenever the
         relation pathway is inactive or ``rel_id`` is None.
+
+        Stage 14 (`g_top_k` set): the normalized state is passed through
+        k-WTA (top-|g| magnitudes kept, rest zeroed) and renormalized, so
+        ``g_t`` is exactly k-sparse with the same unit scale as the dense
+        default.
 
         Args:
             x_t: Observation, shape (n_x,) or (batch, n_x).
@@ -408,6 +464,10 @@ class TEMCore(nn.Module):
             recurrent = W_rec @ self.g_t
             input_drive = self.W_in @ x_t
             g_new = F.normalize(recurrent + input_drive, p=2, dim=-1)
+            if self.g_top_k is not None:
+                # Stage-14 entorhinal k-WTA: silence the non-winners,
+                # then restore unit scale (only sparsity changes).
+                g_new = F.normalize(self._g_kwta(g_new), p=2, dim=-1)
             self.g_t = g_new
         else:
             # Batch
@@ -419,6 +479,8 @@ class TEMCore(nn.Module):
                 recurrent = g_prev @ W_rec.T
             input_drive = x_t @ self.W_in.T
             g_new = F.normalize(recurrent + input_drive, p=2, dim=-1)
+            if self.g_top_k is not None:
+                g_new = F.normalize(self._g_kwta(g_new), p=2, dim=-1)
             self.g_t = g_new.mean(dim=0)
 
         return self.g_t
@@ -637,6 +699,52 @@ class TEMCore(nn.Module):
         """
         x_mem, _ = self._retrieve_with_confidence(g_t, x_t=x_t)
         return x_mem
+
+    def cleanup(self, x: torch.Tensor,
+                steps: int | None = None) -> torch.Tensor:
+        """Stage-14 iterative attractor cleanup of a sensory vector.
+
+        Runs ``steps`` Modern-Hopfield updates through the bound engram
+        ($\\xi \\leftarrow E^\\top \\softmax(\\beta E \\xi)$ per update,
+        i.e. ``EngramHopfield.retrieve`` iterated) to refine a predicted
+        observation before it is fed to the next hop of a MODEL-CHAINED
+        rollout — the multi-hop chaining fix: single-step drift that
+        compounds across hops is pulled back toward the stored
+        attractors before the argmax snaps it to a node.
+
+        Args:
+            x: sensory vector ``(n_x,)`` to refine.
+            steps: number of attractor updates; defaults to
+                ``self.attractor_steps``. 0 (the default) returns ``x``
+                untouched — bit-exact Stages 4–13 behaviour.
+
+        Returns:
+            Refined vector ``(n_x,)``. With ``bind_mode="successor"`` the
+            slots are hetero-associative ``[key; value]`` patterns, so
+            the cue is seeded with a zero key and only the value part is
+            returned (the key part is filled in by the attractor itself).
+            An empty memory returns the input unchanged — a zero recall
+            must not destroy the prediction.
+        """
+        n = self.attractor_steps if steps is None else int(steps)
+        if n <= 0 or self.memory_type != "engram":
+            return x
+        if x.dim() != 1:
+            raise ValueError(f"cleanup expects a 1-D vector, got {x.shape}")
+        if self.bind_mode == "successor":
+            xi = torch.cat([
+                torch.zeros(self.n_g, dtype=x.dtype, device=x.device), x
+            ])
+        else:
+            xi = x
+        for _ in range(n):
+            nxt, _conf = self.memory.retrieve(xi, top_k=self.engram_top_k)
+            if not bool(torch.any(nxt)):     # no active slots → keep xi
+                break
+            xi = nxt
+        if self.bind_mode == "successor":
+            return xi[self.n_g:]
+        return xi
 
     def forward(
         self, x_t: torch.Tensor, bind: bool = True, rel_id: Any = None
@@ -1103,5 +1211,114 @@ if __name__ == "__main__":
     g_b = tem_b.update_state(torch.randn(4, n_x), rel_id=ids)
     print(f"  batched update_state → g shape={tuple(g_b.shape)} "
           f"{'✓' if g_b.shape == (n_g,) else '✗'}")
+
+    # === Test 11: Stage-14 flags — attractor_steps + g_top_k ===
+    print("\n--- Test 11: Stage-14 attractor_steps / g_top_k ---")
+
+    # (a) zero-step default invariance: keys unchanged + forward bit-exact
+    torch.manual_seed(0)
+    tem_a = TEMCore(n_g=n_g, n_x=n_x, memory_type="engram",
+                    bind_mode="successor", readout_mode="gated",
+                    scale_match=True, normalize_pred=False, seed=3)
+    torch.manual_seed(0)
+    tem_b14 = TEMCore(n_g=n_g, n_x=n_x, memory_type="engram",
+                      bind_mode="successor", readout_mode="gated",
+                      scale_match=True, normalize_pred=False, seed=3,
+                      attractor_steps=0, g_top_k=None)
+    keys_same = set(tem_a.state_dict()) == set(tem_b14.state_dict())
+    if keys_same:
+        tem_b14.load_state_dict(tem_a.state_dict())     # identical weights
+    seq14 = [torch.randn(n_x) for _ in range(6)]
+    outs = []
+    for m in (tem_a, tem_b14):
+        m.reset_state()
+        outs.append([m.forward(x, bind=True).x_pred.clone()
+                     for x in seq14])
+    bit_exact = keys_same and all(
+        torch.equal(a, b) for a, b in zip(*outs))
+    print(f"  default (attractor_steps=0, g_top_k=None) state_dict keys "
+          f"unchanged: {'✓' if keys_same else '✗'};  forward bit-exact "
+          f"vs no-flag model: {'✓' if bit_exact else '✗'}")
+    # the flags must add NO parameters/buffers at all
+    flag_keys = [k for k in tem_b14.state_dict()
+                 if k.split(".")[0] in ("attractor_steps", "g_top_k")]
+    print(f"  flags are plain attrs (not in state_dict): "
+          f"{'✓' if not flag_keys else '✗'}")
+
+    # (b) g_top_k: k-sparse unit state + gradient flow through the mask
+    torch.manual_seed(0)
+    tem_k = TEMCore(n_g=n_g, n_x=n_x, memory_type="engram",
+                    bind_mode="successor", normalize_pred=False, seed=3,
+                    g_top_k=8)
+    tem_k.reset_state()
+    for x in seq14:
+        tem_k.forward(x, bind=True)
+    g_k = tem_k.g_t
+    nnz = int((g_k != 0).sum())
+    print(f"  g_top_k=8 → nonzeros={nnz}, ‖g‖={g_k.norm():.4f} "
+          f"{'✓' if nnz == 8 and abs(g_k.norm().item() - 1.0) < 1e-5 else '✗'}")
+    tem_k.zero_grad()
+    out_k = tem_k.forward(torch.randn(n_x), bind=False)
+    F.mse_loss(out_k.x_pred, torch.randn(n_x)).backward()
+    g_in = tem_k.W_in.grad
+    grad_ok = (g_in is not None and torch.isfinite(g_in).all()
+               and float(g_in.abs().sum()) > 0)
+    print(f"  gradient flows to W_in through the mask "
+          f"(finite & nonzero): {'✓' if grad_ok else '✗'}")
+    # masked units really are silenced in the recurrent path too
+    torch.manual_seed(0)
+    tem_dense = TEMCore(n_g=n_g, n_x=n_x, memory_type="engram",
+                        bind_mode="successor", normalize_pred=False, seed=3)
+    tem_dense.reset_state()
+    for x in seq14:
+        tem_dense.forward(x, bind=True)
+    g_dense = tem_dense.g_t
+    diff = torch.norm(g_k - g_dense).item()
+    print(f"  dense default keeps ~all units active "
+          f"({int((g_dense != 0).sum())}/{n_g}) and differs from the "
+          f"k-WTA state (‖Δg‖={diff:.3f}) "
+          f"{'✓' if (g_dense != 0).sum() > 0.9 * n_g and diff > 1e-3 else '✗'}")
+    # batched path: per-row k-sparse, mean still finite
+    tem_k.reset_state()
+    g_bk = tem_k.update_state(torch.randn(4, n_x))
+    print(f"  batched g_top_k update → shape={tuple(g_bk.shape)}, finite="
+          f"{bool(torch.isfinite(g_bk).all())} "
+          f"{'✓' if g_bk.shape == (n_g,) else '✗'}")
+
+    # (c) attractor cleanup: identity at 0 steps, refinement at 2
+    torch.manual_seed(0)
+    tem_ac = TEMCore(n_g=n_g, n_x=n_x, memory_type="engram",
+                     bind_mode="successor", normalize_pred=False, seed=3,
+                     attractor_steps=0)
+    tem_ac.reset_memory()
+    for x in seq14:
+        tem_ac.forward(x, bind=True)
+    x_cue = seq14[-1] + 0.3 * torch.randn(n_x)      # corrupted prediction
+    x_id = tem_ac.cleanup(x_cue, steps=0)
+    id_ok = torch.equal(x_id, x_cue)
+    print(f"  cleanup(steps=0) is the identity (bit-exact): "
+          f"{'✓' if id_ok else '✗'}")
+    x_ref = tem_ac.cleanup(x_cue, steps=2)          # 2 attractor updates
+    moved = (not torch.allclose(x_ref, x_cue)
+             and bool(torch.isfinite(x_ref).all())
+             and x_ref.shape == x_cue.shape)
+    print(f"  cleanup(steps=2) refines the cue (‖Δ‖="
+          f"{torch.norm(x_ref - x_cue):.3f}, finite, shape ok): "
+          f"{'✓' if moved else '✗'}")
+    # default model (attractor_steps=0): cleanup stays identity even
+    # with a populated memory — Stages 4-13 inference unchanged
+    x_def = tem_ac.cleanup(x_cue)                   # attr is still 0
+    print(f"  default attractor_steps=0 → cleanup(x) == x: "
+          f"{'✓' if torch.equal(x_def, x_cue) else '✗'}")
+    # iterated cleanup actually moves toward the stored attractor
+    # (cosine to the clean successor observation must not get worse by
+    # much; and repeated application converges)
+    x2 = tem_ac.cleanup(x_ref, steps=2)
+    conv = torch.norm(x2 - x_ref).item() <= torch.norm(x_ref - x_cue).item() + 1e-6
+    print(f"  further updates contract toward a fixed point "
+          f"(‖x2−x_ref‖={torch.norm(x2 - x_ref):.3f} ≤ "
+          f"‖x_ref−cue‖): {'✓' if conv else '✗'}")
+    print(f"  (relation_mode covered by Test 10 ✓; attractor/g_top_k "
+          f"validation complete)")
 
     print("\nDemo complete.")

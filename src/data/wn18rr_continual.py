@@ -91,6 +91,11 @@ class WNTask:
     out_edges: list[list[int]]             # local successors (walk graph)
     train_trajectories: list[torch.Tensor]
     val_trajectories: list[torch.Tensor]
+    # Stage-14 relation-aware extras (default-empty -> Stage 10/13
+    # consumers that build WNTask positionally/by keyword stay valid):
+    rel_of: dict[tuple[int, int], int] = field(default_factory=dict)
+    train_traj_rels: list[torch.Tensor] = field(default_factory=list)
+    val_traj_rels: list[torch.Tensor] = field(default_factory=list)
 
     @property
     def n_nodes(self) -> int:
@@ -110,22 +115,56 @@ class WN18RRDataset:
 
         Identical walk for every model at a given (task, length, seed).
         """
-        t = self.tasks[task]
-        rng = np.random.RandomState(seed)
-        n = t.n_nodes
-        s = int(rng.randint(n))
-        walk = [s]
-        for _ in range(length - 1):
-            if rng.rand() < self.p_jump:              # jump_reset
-                s = int(rng.randint(n))
-            else:
-                nb = t.out_edges[s]
-                s = nb[int(rng.randint(len(nb)))]
-            walk.append(s)
+        walk, _ = self.make_walk_rels(task, length, seed)
         return walk
+
+    def make_walk_rels(self, task: int, length: int, seed: int
+                       ) -> tuple[list[int], list[int]]:
+        """Like ``make_walk`` but also returns per-step relation ids.
+
+        Delegates to the module-level ``_walk_labeled`` so the labeled-
+        walk convention lives in ONE place: ``rels[i]`` is the relation of
+        hop ``walk[i] -> walk[i+1]`` with ``-1`` for jump_reset teleports
+        and a final ``-1`` sentinel — the FB15k-237 ``make_walk_labeled``
+        convention, so the length-preserving ``incoming_rels`` helper
+        works unchanged (Stage 14). The node walk is byte-identical to
+        ``make_walk``.
+        """
+        walk, rels = _walk_labeled(self.tasks[task], length,
+                                   np.random.RandomState(seed), self.p_jump)
+        return walk.tolist(), rels.tolist()
 
 
 # ------------------------------------------------------------ graph pieces
+def _walk_labeled(task: WNTask, length: int, rng: np.random.RandomState,
+                  p_jump: float) -> tuple[torch.Tensor, torch.Tensor]:
+    """jump_reset walk + per-hop relation ids + sentinel (Stage 14).
+
+    Returns ``(walk, rels)``: ``rels[i]`` is the relation of hop
+    ``walk[i] -> walk[i+1]`` (``-1`` = jump_reset teleport) and the final
+    entry is the FB15k-237 ``-1`` sentinel, so ``len(rels) ==
+    len(walk)``. Every walk step draws from ``rng`` in the same order as
+    the Stage-10/13 walker, so node walks stay byte-identical.
+    """
+    n = task.n_nodes
+    s = int(rng.randint(n))
+    walk = [s]
+    rels: list[int] = []
+    for _ in range(length - 1):
+        if rng.rand() < p_jump:                  # jump_reset teleport
+            rels.append(-1)
+            s = int(rng.randint(n))
+        else:
+            nb = task.out_edges[s]
+            nxt = nb[int(rng.randint(len(nb)))]
+            rels.append(int(task.rel_of[(s, nxt)]))
+            s = nxt
+        walk.append(s)
+    rels.append(-1)                              # sentinel (as FB15k-237)
+    return (torch.tensor(walk, dtype=torch.long),
+            torch.tensor(rels, dtype=torch.long))
+
+
 def _undirected_adj(n: int, pairs: list[tuple[int, int]]) -> list[list[tuple[int, int]]]:
     """node -> [(neighbor, pair_idx)] with sorted, deduplicated neighbors."""
     adj: list[list[tuple[int, int]]] = [[] for _ in range(n)]
@@ -446,11 +485,13 @@ class WN18RRContinual:
         # ---- train graph (held-out pairs removed)
         out_edges: list[list[int]] = [[] for _ in range(n)]
         train_set: set[tuple[int, int]] = set()
-        for a, b in edges:
+        rel_of: dict[tuple[int, int], int] = {}
+        for (a, b), r in zip(edges, rels):
             if (min(a, b), max(a, b)) in held_pairs:
                 continue
             out_edges[a].append(b)
             train_set.add((a, b))
+            rel_of[(a, b)] = int(r)              # Stage-14: edge relation
         for lst in out_edges:
             lst.sort()
 
@@ -512,6 +553,7 @@ class WN18RRContinual:
             out_edges=out_edges,
             train_trajectories=[],
             val_trajectories=[],
+            rel_of=rel_of,
         ), n_long, len(pairs), len(held_pairs)
 
     # ------------------------------------------------------------- generate
@@ -568,19 +610,27 @@ class WN18RRContinual:
             n_long_tot += n_long
 
         # ---- 5. trajectories in a SECOND pass (budget-independent)
+        #     Stage 14: nodes AND per-step relation ids (-1 = teleport)
         for k, task in enumerate(tasks):
-            task.train_trajectories = [
-                self._walk_task(task, self.traj_length,
-                                np.random.RandomState(
-                                    self.seed + 100003 * k + i))
-                for i in range(self.n_train_trajectories)
-            ]
-            task.val_trajectories = [
-                self._walk_task(task, self.traj_length,
-                                np.random.RandomState(
-                                    self.seed + 100003 * k + 5000 + i))
-                for i in range(self.n_val_trajectories)
-            ]
+            tr_w, tr_r, va_w, va_r = [], [], [], []
+            for i in range(self.n_train_trajectories):
+                w, r = _walk_labeled(
+                    task, self.traj_length,
+                    np.random.RandomState(self.seed + 100003 * k + i),
+                    self.p_jump)
+                tr_w.append(w)
+                tr_r.append(r)
+            for i in range(self.n_val_trajectories):
+                w, r = _walk_labeled(
+                    task, self.traj_length,
+                    np.random.RandomState(self.seed + 100003 * k + 5000 + i),
+                    self.p_jump)
+                va_w.append(w)
+                va_r.append(r)
+            task.train_trajectories = tr_w
+            task.train_traj_rels = tr_r
+            task.val_trajectories = va_w
+            task.val_traj_rels = va_r
         metadata = {
             "source": source,
             "use_mock_graph": self.use_mock_graph,
@@ -610,20 +660,6 @@ class WN18RRContinual:
         }
         return WN18RRDataset(tasks=tasks, p_jump=self.p_jump,
                              metadata=metadata)
-
-    def _walk_task(self, task: WNTask, length: int,
-                   rng: np.random.RandomState) -> torch.Tensor:
-        n = task.n_nodes
-        s = int(rng.randint(n))
-        walk = [s]
-        for _ in range(length - 1):
-            if rng.rand() < self.p_jump:            # jump_reset teleport
-                s = int(rng.randint(n))
-            else:
-                nb = task.out_edges[s]
-                s = nb[int(rng.randint(len(nb)))]
-            walk.append(s)
-        return torch.tensor(walk, dtype=torch.long)
 
 
 # ------------------------------------------------------------------- demo
@@ -695,9 +731,20 @@ def main() -> None:
         # walks stay in range
         walk = ds.make_walk(k, 50, seed=123)
         assert len(walk) == 50 and all(0 <= w < task.n_nodes for w in walk)
-        # trajectories exist and match the budget
+        # Stage 14: labeled walks (FB15k-237 length-preserving sentinel)
+        walk_l, rels_l = ds.make_walk_rels(k, 50, seed=123)
+        assert walk_l == walk, "labeled walk must match make_walk"
+        assert len(rels_l) == 50 and rels_l[-1] == -1, (
+            "rels must be length-preserving with a -1 sentinel")
+        assert all(r == -1 or 0 <= r < 22 for r in rels_l[:-1])
+        # trajectories exist and match the budget (+ Stage-14 rel labels)
         assert len(task.train_trajectories) == 4
         assert len(task.val_trajectories) == 2
+        assert (len(task.train_traj_rels) == len(task.train_trajectories)
+                and len(task.val_traj_rels) == len(task.val_trajectories))
+        for w, r in zip(task.train_trajectories, task.train_traj_rels):
+            assert len(r) == len(w) and int(r[-1]) == -1
+            assert all(int(x) == -1 or 0 <= int(x) < 22 for x in r[:-1])
         print(f"\nTask {k}: nodes={task.n_nodes}, "
               f"train_edges={int(task.edges.shape[0])}, "
               f"heldout={int(task.heldout.shape[0])}, "
@@ -712,7 +759,8 @@ def main() -> None:
     # verified inside _build_task (final-hop + shortcut assertions above).
     print(f"\n✓ 22 directed relations + jump_reset, 5 disjoint connected "
           f"tasks, holdout {md['heldout_frac_actual']:.1%}, "
-          f"{md['queries_total']} collision-free guided-path queries.")
+          f"{md['queries_total']} collision-free guided-path queries, "
+          f"labeled walks (length + sentinel ✓).")
     print(f"Demo complete in {time.time() - t0:.1f}s "
           f"(budget {md['build_seconds']}s build).")
 
