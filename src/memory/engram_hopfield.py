@@ -118,6 +118,14 @@ class EngramHopfield:
         self.slot_counts = torch.zeros(n_slots, dtype=torch.float32)
         self.step = 0
 
+    def to(self, device) -> "EngramHopfield":
+        """Move slot state to `device` (GPU runs; no-op on CPU)."""
+        self.E = self.E.to(device)
+        self.active_mask = self.active_mask.to(device)
+        self.slot_ages = self.slot_ages.to(device)
+        self.slot_counts = self.slot_counts.to(device)
+        return self
+
     def _compute_relevance(self) -> torch.Tensor:
         """Compute relevance score for each slot (higher = more relevant).
 
@@ -241,7 +249,8 @@ class EngramHopfield:
         # Only use active slots
         active_indices = torch.where(self.active_mask)[0]
         if len(active_indices) == 0:
-            return torch.zeros(self.n_p), torch.zeros(())
+            return (torch.zeros(self.n_p, device=self.E.device),
+                    torch.zeros((), device=self.E.device))
 
         active_E = self.E[active_indices]
 
@@ -338,7 +347,8 @@ class EngramHopfield:
 
     def reset(self) -> None:
         """Clear all engram slots."""
-        self.E = torch.randn(self.n_slots, self.n_p) * 0.1
+        self.E = torch.randn(self.n_slots, self.n_p,
+                             device=self.E.device) * 0.1
         self.active_mask.zero_()
         self.slot_ages.zero_()
         self.slot_counts.zero_()

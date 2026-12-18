@@ -130,6 +130,15 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
     wandb_config = load_config("configs/wandb.yaml")
     t_start = time.time()
 
+    # GPU placement: model tensors follow .to(device); data rows move
+    # where they enter the model. CPU numerics are unchanged (bit-
+    # identity vs the CPU-era checkpoints holds); GPU runs differ only
+    # by float reduction order.
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"Device: {device}"
+          + (f" — {torch.cuda.get_device_name(0)}" if device.type == "cuda"
+             else ""))
+
     if demo:  # <60 s smoke run: mock graph, tiny budget, 1 seed, no W&B
         exp["seeds"] = [42]
         exp["data"].update(use_mock_graph=True, entities_per_task=120,
@@ -213,14 +222,14 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
         return out
 
     train_by_task = {
-        k: [(tasks[k].obs[tr], incoming_rels(rl.tolist()))
+        k: [(tasks[k].obs[tr].to(device), incoming_rels(rl.tolist()))
             for tr, rl in zip(tasks[k].train_trajectories,
                               tasks[k].train_traj_rels)]
         for k in schedule
     }
     # validation walks of every scheduled task — Stage-8 protocol
     val_by_task = {
-        k: [(tasks[k].obs[tr], incoming_rels(rl.tolist()))
+        k: [(tasks[k].obs[tr].to(device), incoming_rels(rl.tolist()))
             for tr, rl in zip(tasks[k].val_trajectories,
                               tasks[k].val_traj_rels)]
         for k in schedule
@@ -335,6 +344,19 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
     def is_baseline(variant: dict) -> bool:
         return variant["name"] in SEQ_ARMS
 
+    def place(model):
+        """Move a built model to the run device.
+
+        Covers nn.Parameters + buffers via .to(device) AND the plain
+        tensor state of the non-Module memory objects (EngramHopfield /
+        HebbianMemory), which .to() cannot see.
+        """
+        model.to(device)
+        mem = getattr(model, "memory", None)
+        if mem is not None and hasattr(mem, "to"):
+            mem.to(device)
+        return model
+
     def step_forward(model, name: str, x, bind: bool, r: int | None = None):
         """forward() dispatch: only TEMCore arms take a relation id."""
         if name in REL_ARMS:
@@ -442,7 +464,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                                 else F.mse_loss(preds[-2], obs[-1]))
                     else:
                         model.reset_state()
-                        total = torch.zeros(1)
+                        total = torch.zeros(1, device=device)
                         last_t = None
                         for t in range(len(obs) - 1):
                             out = step_forward(model, name, obs[t], True,
@@ -460,7 +482,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                     # --- experience replay: mix a reservoir minibatch
                     if replay is not None and len(replay) > 0:
                         r_seqs = replay.sample(max(int(r_cfg["ratio"]), 1))
-                        r_loss = torch.zeros(())
+                        r_loss = torch.zeros((), device=device)
                         for rseq in r_seqs:
                             if gru:
                                 rp, _ = model.forward_sequence(rseq)
@@ -526,7 +548,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
         of every prefix step; baselines replay observations only.
         """
         name = variant["name"]
-        obs_task = tasks[task].obs
+        obs_task = tasks[task].obs.to(device)
         walk_obs = obs_task[nodes]
         in_rels = incoming_rels(step_rels)
         walk_edges = set(zip(nodes[:-1], nodes[1:]))
@@ -662,6 +684,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
         name = variant["name"]
         d.mkdir(parents=True, exist_ok=True)
         model = build_model(variant, mask, seed)
+        place(model)                       # params + memory state -> device
         opt = torch.optim.Adam(model.parameters(), lr=tr_cfg["lr"])
 
         ewc = (EWCRegularizer(lam=float(cm_cfg["ewc"]["lambda"]))
@@ -691,8 +714,10 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
             restore_memory(model, ck.get("memory"))
             if ewc is not None:
                 ewc.load_state_dict(ck["ewc"])
+                ewc.to(device)             # ckpt tensors arrive on CPU
             if replay is not None:
                 replay.load_state_dict(ck["replay"])
+                replay.to(device)
             print(f"  {name:20s} seed={seed} RESUME {ckpts[-1].name} "
                   + (f"-> continue at stage {start_stage + 1}/{K}"
                      if start_stage < K else

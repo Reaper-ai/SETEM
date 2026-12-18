@@ -101,7 +101,8 @@ class GRUBaseline(nn.Module):
     def reset_state(self, batch_size: int = 1) -> None:
         """Reset the hidden state."""
         self.hidden = torch.zeros(
-            1, batch_size, self.hidden_dim, dtype=torch.float32
+            1, batch_size, self.hidden_dim, dtype=torch.float32,
+            device=next(self.parameters()).device,
         )
 
     def forward(
@@ -391,6 +392,15 @@ class EWCRegularizer:
         self.terms = [(dict(t["fisher"]), dict(t["star"]))
                       for t in sd["terms"]]
 
+    def to(self, device) -> "EWCRegularizer":
+        """Move frozen (F, θ*) terms to `device` (after a CPU ckpt load)."""
+        self.terms = [
+            ({n: v.to(device) for n, v in f.items()},
+             {n: v.to(device) for n, v in s.items()})
+            for f, s in self.terms
+        ]
+        return self
+
 
 def empirical_diagonal_fisher(
     model: nn.Module,
@@ -414,7 +424,12 @@ def empirical_diagonal_fisher(
         parameter).
     """
     was_training = model.training
-    model.eval()
+    # Forward in TRAIN mode: cuDNN bakes the training flag into the RNN
+    # autograd node at forward time, and its backward pass rejects
+    # eval-mode forwards on GPU ("cudnn RNN backward can only be called
+    # in training mode"). The EWC arm (gru_ewc) has no dropout, so the
+    # Fisher is numerically identical to the eval-mode computation.
+    model.train()
     fisher = {n: torch.zeros_like(p) for n, p in model.named_parameters()}
     n = 0
     for batch in batches:
@@ -428,6 +443,8 @@ def empirical_diagonal_fisher(
     model.zero_grad(set_to_none=True)
     if was_training:
         model.train()
+    else:
+        model.eval()
     return {k: v / max(n, 1) for k, v in fisher.items()}
 
 
@@ -520,6 +537,11 @@ class ReservoirReplayBuffer:
         self.buf = [s.clone() for s in sd["buf"]]
         self.n_seen = int(sd["n_seen"])
         self.rng.set_state(sd["rng_state"])
+
+    def to(self, device) -> "ReservoirReplayBuffer":
+        """Move stored trajectories to `device` (after a CPU ckpt load)."""
+        self.buf = [s.to(device) for s in self.buf]
+        return self
 
 
 # ------------------------------------------------- Stage 13: Hopfield xformer
@@ -676,7 +698,8 @@ class HopfieldTransformer(nn.Module):
         x = x + self.pos_encoding[:, :L, :]
         # causal: position t attends only to tokens <= t
         mask = torch.triu(
-            torch.full((L, L), float("-inf"), dtype=x.dtype), diagonal=1
+            torch.full((L, L), float("-inf"), dtype=x.dtype,
+                       device=x.device), diagonal=1
         )
         h = self.transformer(x, mask=mask)
         return h.squeeze(0)                            # (L, d)
@@ -701,7 +724,8 @@ class HopfieldTransformer(nn.Module):
         with torch.no_grad():
             key = F.normalize(h_t.detach(), p=2, dim=-1)
             cue = torch.cat(
-                [key, torch.zeros(self.n_x, dtype=key.dtype)]
+                [key, torch.zeros(self.n_x, dtype=key.dtype,
+                                  device=key.device)]
             )
             x_mem, confidence = self.memory.retrieve(
                 cue, top_k=self.engram_top_k
@@ -730,7 +754,7 @@ class HopfieldTransformer(nn.Module):
             x_mem = x_mem * ratio
             self.last_scale_ratio = ratio.detach()
         else:
-            self.last_scale_ratio = torch.ones(())
+            self.last_scale_ratio = torch.ones((), device=x_proj.device)
 
         if self.readout_mode == "gated":
             c = confidence.detach()

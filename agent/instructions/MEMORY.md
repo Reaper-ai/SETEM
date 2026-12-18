@@ -4,13 +4,14 @@
 
 ### Current State
 - **Phase:** Stage 12 — 12a real royal pedigrees ✅ COMPLETE (full
-  local run) + 12b sequential FB15k-237 with relation pathway ✅ CODE +
-  DEMO COMPLETE (full 8×5 benchmark runs on Kaggle, not locally)
+  local run) + 12b sequential FB15k-237 with relation pathway ✅
+  COMPLETE (full run **locally on the RTX 4050 GPU** — first GPU
+  experiment in the repo; Kaggle bundle still available)
 - **Last Updated:** 2026-12-18
-- **Active Task:** Next options — run Stage 12b full benchmark on a
-  Kaggle T4 kernel (`SW_ETEM_STAGE=12b python kaggle_runner.py`); sparse
-  `W_a` kernel to bank the ρ=0.125 FLOPs the mask currently only
-  *encodes*; raise object-query coverage (headline t=200 / more paths
+- **Active Task:** Next options — relation-pathway ablations (higher
+  rank / per-relation budgets; dense-vs-factorized coverage trade-off);
+  sparse `W_a` kernel to bank the
+  ρ=0.125 FLOPs the mask currently only *encodes*; raise object-query coverage (headline t=200 / more paths
   per object) so the object-ZS column has power (Stage 11 top1_cov sat
   on ~5 pooled covered queries, ±0.4 seed std); autonomous multi-hop
   chaining (chained clears chance but vanilla_tem chains best); budget
@@ -587,10 +588,28 @@ agent/            → this folder (memory, updates, docs)
   (492.8×); active_params subtracts dead W_a AND masked-out dense W_r.
 - 8 arms × 5 seeds [42–46] (7 + `sw_etem_full` full-vs-factorized
   ablation); budgets 81,920 (256×320, 6 arms) / 16,384 Hebbian / 0.
-- Demo green **19.0 s**: 8/8 arms, budget + relation-param asserts,
-  resume test (RESUME from ckpt_stage2, pass 2 re-executed 0 seeds),
-  both contrast tables + 2×2 plot. Full benchmark intended for Kaggle
-  (T4, `SW_ETEM_STAGE=12b python kaggle_runner.py`), not run locally.
+- Demo green **19.0 s** CPU / **7.4 s** GPU: 8/8 arms, budget +
+  relation-param asserts, resume test (RESUME from ckpt_stage2, pass 2
+  re-executed 0 seeds), both contrast tables + 2×2 plot.
+- **Full benchmark RUN locally on the RTX 4050 GPU** (8 arms × 5 seeds
+  = 40 model-seeds, 3,850 s / 64 min, W&B `fine-violet-32` (1uz3w4g8),
+  peak GPU 791 MiB / 6141, peak RSS 1.98 GB) — first GPU experiment in
+  the repo (Stages 1–13 were all CPU). GPU support = `.to(device)`
+  placement + cuDNN train-mode Fisher fix + device-built hopfield mask,
+  all **bit-identical on CPU** (state-dict keys, 24-step losses/preds,
+  param+memory SHA across 4 configs).
+- **Full-run results** (chance 0.0013, cov 0.067): transformer_replay
+  wins ZS (**0.1219±0.0106**, 92× chance, ACC 0.1264); vanilla_tem is
+  the best TEM arm (ZS 0.0538, BWT −0.0397 at 1/5 the engram budget —
+  INVERTS every grid stage where Hebbian ≈ chance); gru_ewc forgets
+  catastrophically (BWT −0.193, λ=5000 insufficient); hopfield_
+  transformer collapses (ZS 0.0190, BWT −0.114, worst Val MSE 1.2408).
+- **Factorization confirmed at scale:** sw_etem (63,168 rel params)
+  beats sw_etem_full (31,129,600 = 492.8×) on pooled ZS (+0.0041), ACC
+  (+0.0033), BWT (+0.0128) at identical Val MSE (+0.0001); dense wins
+  only coverage-conditional Top-1|cov (0.143 vs 0.095) but forgets
+  faster. SW vs RS: SW ahead on 4/5 metrics, all within seed σ (5th
+  running: being sparse is the effect, WS pattern a wash).
 - Data: `src/data/fb15k237_continual.py` + `data/fb15k237_cache.npz`
   (272,115 triples, 5 disjoint BFS tasks, 15% non-bridge holdout,
   labeled jump_reset walks); mock invariants green in 0.1 s.
@@ -631,7 +650,7 @@ agent/            → this folder (memory, updates, docs)
 | 10 | wn18rr_continual.py | ✅ Done | dc3c734 |
 | 11 | complex_grid_world.py | ✅ Done | dd508be |
 | 12a | royal_pedigrees.py | ✅ Done | 96666fc |
-| 12b | fb15k237_continual.py + tem_core `relation_mode` | ✅ Done (Kaggle run pending) | 8a98292 |
+| 12b | fb15k237_continual.py + tem_core `relation_mode` | ✅ Done (full GPU run) | 8a98292 |
 | 13 | baselines.py (EWC + replay + HopfieldTransformer) | ✅ Done | 4aa6d6c |
 | utils | tracking.py | ✅ Done | 3fb23b9 |
 | utils | metrics.py | ✅ Done | 3fb23b9 |

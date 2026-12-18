@@ -1,10 +1,11 @@
-# Stage 12b — Sequential FB15k-237 with a Learned Relation Pathway (Kaggle)
+# Stage 12b — Sequential FB15k-237 with a Learned Relation Pathway
 
 Status: ✅ COMPLETE — relation pathway in `TEMCore` (`relation_mode`)
 implemented and bit-identity-verified; 8-arm runner + config written;
-demo smoke test green (19 s, all asserts + resume test); full benchmark
-packaged for Kaggle (`scripts/package_kaggle.py`). Full 8 arms × 5 seeds
-runs on Kaggle, not locally.
+demo smoke test green (19 s CPU / 7.4 s GPU); **full benchmark run
+locally on the RTX 4050 GPU** (8 arms × 5 seeds = 40 model-seeds,
+64 min, W&B `fine-violet-32`); first GPU experiment in the repo; docs
++ Kaggle bundle updated.
 
 ## 1. Motivation — relations as learned weights, not walk labels
 
@@ -145,16 +146,98 @@ Factorization contrast (demo): 492.8× fewer relation parameters
 parameter-efficiency claim holds on the plumbing check; the full
 benchmark on Kaggle decides it at scale.
 
-### Full benchmark (Kaggle)
+### Full benchmark — 8 arms × 5 seeds = 40 model-seeds (local GPU)
 
-Run on a T4/P100 kernel via `SW_ETEM_STAGE=12b python kaggle_runner.py`
-(8 arms × 5 seeds, `configs/exp12b_fb15k237.yaml`); results land in
-`results/stage12b_fb15k237/summary.json` + the 2×2 plot. *Pending
-Kaggle execution — local verification was demo/smoke only by design
-(the full FB15k-237 protocol is the Kaggle target, as in Stage 10).*
+**Ran locally on the RTX 4050 Laptop (6 GB), not on Kaggle** — this was
+the first GPU experiment in the repo (every Stage 1–13 run was CPU).
+Total **3,850 s (~64 min)**, W&B `fine-violet-32` (1uz3w4g8) synced.
+Memory: **peak GPU 791 MiB / 6141 MiB** (worst case = the dense-`W_r`
+ablation arm), peak process RSS 1.98 GB — both far inside budget.
+
+Device support added for this run (all numerics verified bit-identical
+to the CPU code on CPU: state-dict keys, 24-step losses/preds and
+parameter+memory SHA-256 identical across 4 configs): `.to(device)`
+placement for parameters, buffers and engram/Hebbian/GRU state; data
+rows moved at the model boundary; cuDNN quirk — RNN backward requires
+train-mode forward, so the EWC Fisher runs in train mode (GRU has no
+dropout ⇒ unchanged); the hopfield causal mask is built on the model's
+device. CPU results of Stages 4–13 are unaffected; GPU numbers differ
+from a hypothetical CPU re-run only at float-reduction order (demo
+agreement to ~1e-3), i.e. below seed σ.
+
+Chance Top-1 = 0.0013, coverage 0.067 (model-independent, walk-fixed).
+
+#### Table 1 — unified (ZS t=200 pooled over 5 tasks, R probes t=200; 5 seeds, mean ± std)
+
+| Model | Active Params | Rel Params | Mem Floats | Val MSE | ZS Link Top-1\|cov | Continual ACC | BWT |
+|---|---|---|---|---|---|---|---|
+| sw_etem | 104,130 | 63,168 | 81,920 | 0.9975±0.0079 | 0.0320±0.0049\|0.067 | 0.0315±0.0047 | −0.0461±0.0128 |
+| engram_tem | 161,474 | 63,168 | 81,920 | 1.0049±0.0110 | 0.0326±0.0013\|0.067 | 0.0320±0.0018 | −0.0509±0.0029 |
+| random_sparse_etem | 104,186 | 63,168 | 81,920 | 1.0045±0.0057 | 0.0274±0.0033\|0.067 | 0.0270±0.0031 | −0.0563±0.0072 |
+| vanilla_tem | 161,474 | 63,168 | 16,384 | 1.0095±0.0044 | 0.0538±0.0048\|0.067 | 0.0555±0.0050 | −0.0397±0.0070 |
+| gru_ewc | 33,280 | 0 | 0 | 1.0264±0.0188 | 0.0593±0.0051\|0.067 | 0.0609±0.0058 | −0.1934±0.0139 |
+| transformer_replay | 108,032 | 0 | 81,920 | 1.0363±0.0045 | **0.1219±0.0106**\|0.067 | **0.1264±0.0097** | −0.0251±0.0140 |
+| hopfield_transformer | 1,218,370 | 0 | 81,920 | 1.2408±0.0261 | 0.0190±0.0032\|0.067 | 0.0191±0.0031 | −0.1137±0.0140 |
+| sw_etem_full | 3,932,162 | 31,129,600 | 81,920 | **0.9974±0.0046** | 0.0279±0.0027\|0.067 | 0.0282±0.0029 | −0.0589±0.0034 |
+| *chance* | — | — | — | — | *0.0013* | *0.0013* | *0.000* |
+
+#### Table 2 — SW vs Random-Sparse (Δ = sw − rs)
+
+| metric | Δ |
+|---|---|
+| ZS Top-1 (t=200) | +0.0047 |
+| Val MSE | −0.0070 |
+| Continual ACC | +0.0045 |
+| BWT | +0.0101 |
+| ZS Top-1\|cov | −0.0180 |
+| coverage | +0.0000 (walk-fixed) |
+
+#### Table 3 — relation-factorization contrast (Δ = factorized − full)
+
+| metric | Δ |
+|---|---|
+| ZS Top-1 (t=200) | **+0.0041** (0.0320 vs 0.0279) |
+| Continual ACC | **+0.0033** |
+| BWT | **+0.0128** (−0.0461 vs −0.0589) |
+| Val MSE | +0.0001 (tie: 0.9975 vs 0.9974) |
+| ZS Top-1\|cov | −0.0484 (0.0945 vs 0.1429) |
+| relation params | 63,168 vs 31,129,600 (**492.8×**) |
+
+#### Findings
+
+1. **The relation pathway works on a real multi-relational KB.** Every
+   arm clears chance 15–92× on never-walked held-out links, so the
+   recurrence genuinely conditions on the 474+1 relation vocabulary.
+2. **Factorization wins where it counts.** `sw_etem` (rank-64, 63,168
+   relation params) beats the dense arm (492.8× more params) on pooled
+   ZS, ACC and BWT at an identical Val MSE. Dense `W_r` wins only on
+   coverage-conditional Top-1|cov (0.143 vs 0.095) — the per-relation
+   matrices retrieve better when the exact transition was walked, but
+   forget faster (BWT −0.059 vs −0.046). The parameter-efficiency claim
+   is confirmed at scale.
+3. **transformer_replay is the ZS winner** (0.1219±0.0106 = 92×
+   chance): replaying relation-bearing trajectories beats every memory
+   arm on held-out links — yet its Val MSE is 2nd-worst (1.0363) and
+   replay-only retention is ordinary. Fit and retrieval again decouple.
+4. **Vanilla Hebbian is the best TEM arm here** — ZS 0.0538 (41×
+   chance) and the best TEM BWT (−0.0397) at 1/5 the engram budget
+   (16,384 vs 81,920). This **inverts every grid-stage result** (there
+   Hebbian ≈ chance): on multi-relational FB15k-237 the transient
+   M = W_a-driven projection carries the queries.
+5. **gru_ewc forgets catastrophically** — BWT −0.1934 with λ = 5000,
+   the worst in the table, despite a decent ZS 0.0593. EWC's diagonal
+   Fisher cannot hold the recurrent weights against 5 disjoint tasks.
+6. **hopfield_transformer collapses on multi-relational structure**
+   (0.0190 ZS, BWT −0.1137, worst Val MSE 1.2408) — the Stage-12a
+   runner-up (0.0467 transitive ZS, 0.596 Top-1|cov on pedigrees) does
+   not survive dense relation types.
+7. **SW vs RS, fifth running:** SW ahead on 4 of 5 metrics (ΔZS
+   +0.0047, ΔACC +0.0045, ΔBWT +0.0101, ΔVal MSE −0.0070) but all
+   within seed σ — the recurring conclusion: *being* sparse carries the
+   effect, the WS pattern is a wash at fixed ρ.
 
 Plot: `experiments/plots/step12b_fb15k237.png` (a: ZS Link Top-1|cov
-bars, b: context scaling, c: retention E0→E1, d: factorized-vs-full
+bars, b: context scaling, c: retention E0→E4, d: factorized-vs-full
 parameter efficiency).
 
 ## 5. Reproduce
@@ -173,7 +256,10 @@ import sys; sys.path.insert(0, '.')
 from experiments.step12b_fb15k237_kaggle import main
 main('configs/exp12b_fb15k237.yaml', demo=True)"
 
-# full benchmark on Kaggle (8 arms × 5 seeds)
+# full benchmark (8 arms × 5 seeds, W&B online); re-run to resume
+uv run python experiments/step12b_fb15k237_kaggle.py
+
+# same run on Kaggle (GPU optional; SW_ETEM_STAGE selects the runner)
 SW_ETEM_STAGE=12b python kaggle_runner.py
 
 # Kaggle bundle (Stage 10 + 12b + both caches)

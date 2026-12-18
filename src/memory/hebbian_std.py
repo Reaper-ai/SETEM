@@ -80,6 +80,11 @@ class HebbianMemory:
         self.M = torch.zeros(n_g, n_x, dtype=torch.float32)
         self.step = 0
 
+    def to(self, device) -> "HebbianMemory":
+        """Move the memory matrix to `device` (GPU runs; no-op on CPU)."""
+        self.M = self.M.to(device)
+        return self
+
     def _prep(self, v: torch.Tensor) -> torch.Tensor:
         """Optionally L2-normalize a vector."""
         if self.normalize:

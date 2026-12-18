@@ -663,10 +663,45 @@ episodic memory): factorized 63,168 vs full 31,129,600 = **492.8×**;
 Demo contrast: equal accuracy (ΔVal MSE −0.0002, ΔZS/ACC/BWT = 0) at
 492.8× fewer relation params — full benchmark decides at scale.
 
-**Status:** demo/smoke verified locally per plan; full 8×5 benchmark
-runs on a Kaggle T4 kernel (`SW_ETEM_STAGE=12b python
-kaggle_runner.py`) → `results/stage12b_fb15k237/summary.json`.
+**Status — full benchmark RUN locally on the RTX 4050 GPU (2026-12-18):**
+8 arms × 5 seeds = 40 model-seeds, 3,850 s (64 min), W&B
+`fine-violet-32` (1uz3w4g8), peak GPU 791 MiB / 6141, RSS 1.98 GB.
+First GPU experiment in the repo (Stages 1–13 were CPU): device
+placement for params/buffers/engram/Hebbian/GRU state, data moved at
+the model boundary, cuDNN train-mode Fisher fix (RNN backward rejects
+eval-mode forwards), device-built hopfield causal mask — all verified
+**bit-identical on CPU** (state-dict keys, 24-step losses/preds,
+param+memory SHA across 4 configs), so Stages 4–13 are unaffected.
+
+**Full results** (chance 0.0013, cov 0.067; mean ± std over 5 seeds):
+
+| Model | Act Params | Rel Params | Val MSE | ZS Top-1\|cov | ACC | BWT |
+|---|---|---|---|---|---|---|
+| sw_etem | 104,130 | 63,168 | 0.9975±0.0079 | 0.0320±0.0049\|0.067 | 0.0315±0.0047 | −0.0461±0.0128 |
+| engram_tem | 161,474 | 63,168 | 1.0049±0.0110 | 0.0326±0.0013\|0.067 | 0.0320±0.0018 | −0.0509±0.0029 |
+| random_sparse_etem | 104,186 | 63,168 | 1.0045±0.0057 | 0.0274±0.0033\|0.067 | 0.0270±0.0031 | −0.0563±0.0072 |
+| vanilla_tem | 161,474 | 63,168 | 1.0095±0.0044 | 0.0538±0.0048\|0.067 | 0.0555±0.0050 | −0.0397±0.0070 |
+| gru_ewc | 33,280 | 0 | 1.0264±0.0188 | 0.0593±0.0051\|0.067 | 0.0609±0.0058 | −0.1934±0.0139 |
+| transformer_replay | 108,032 | 0 | 1.0363±0.0045 | **0.1219±0.0106**\|0.067 | **0.1264±0.0097** | −0.0251±0.0140 |
+| hopfield_transformer | 1,218,370 | 0 | 1.2408±0.0261 | 0.0190±0.0032\|0.067 | 0.0191±0.0031 | −0.1137±0.0140 |
+| sw_etem_full | 3,932,162 | 31,129,600 | **0.9974±0.0046** | 0.0279±0.0027\|0.067 | 0.0282±0.0029 | −0.0589±0.0034 |
+| *chance* | — | — | — | *0.0013* | *0.0013* | *0* |
+
+**Findings**
+- Relation pathway works on a real multi-relational KB: all arms
+  15–92× chance on never-walked held-out links.
+- **Factorization confirmed at scale:** sw_etem (63,168 rel params)
+  beats dense sw_etem_full (492.8×) on pooled ZS (+0.0041), ACC
+  (+0.0033), BWT (+0.0128) at identical Val MSE; dense wins only
+  coverage-conditional Top-1|cov (0.143 vs 0.095) but forgets faster.
+- transformer_replay wins ZS outright (0.1219 = 92× chance) via
+  relation-bearing trajectory replay — yet 2nd-worst Val MSE.
+- Vanilla Hebbian is the best TEM arm (ZS 0.0538, BWT −0.0397 at 1/5
+  the engram budget) — inverts every grid stage where Hebbian ≈ chance.
+- gru_ewc forgets catastrophically (BWT −0.193 with λ=5000);
+  hopfield_transformer collapses on relation-dense data (ZS 0.0190).
+- SW vs RS, fifth running: SW ahead on 4/5 metrics, all within seed σ.
 
 **Docs:** `agent/docs/stage12b_fb15k237.md`, MEMORY.md Stage-12b
-section + module row. Plot (demo):
+section + module row. Plot:
 `experiments/plots/step12b_fb15k237.png`.

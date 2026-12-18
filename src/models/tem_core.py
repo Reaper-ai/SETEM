@@ -243,11 +243,15 @@ class TEMCore(nn.Module):
                 f"Unknown proj_type: {proj_type!r} (expected 'linear' or 'mlp')"
             )
 
-        # Topology mask (fixed, not learned)
+        # Topology mask (fixed, not learned). The dense fallback is a
+        # NON-persistent buffer so `.to(device)` moves it on GPU runs
+        # while state_dict keys stay identical to the CPU-era checkpoints.
         if topology_mask is not None:
             self.register_buffer("S", topology_mask)
         else:
-            self.S = torch.ones(n_g, n_g, dtype=torch.float32)
+            self.register_buffer("S", torch.ones(n_g, n_g,
+                                                 dtype=torch.float32),
+                                 persistent=False)
 
         # Relation-conditioned recurrent operators W_r (Stage 12b).
         # Inactive (n_relations == 0) → no parameters at all, so default
@@ -294,8 +298,10 @@ class TEMCore(nn.Module):
         else:
             raise ValueError(f"Unknown memory type: {memory_type}")
 
-        # State
-        self.g_t = torch.zeros(n_g, dtype=torch.float32)
+        # State (follows the parameter device: CPU by default, CUDA
+        # after model.to("cuda") — numerics unchanged on CPU)
+        self.g_t = torch.zeros(n_g, dtype=torch.float32,
+                               device=self.W_a.device)
         self._prev_g: torch.Tensor | None = None
 
         # Confidence gate (Stage 7.5): α = σ(gate_gamma · (c − gate_tau)).
@@ -309,7 +315,8 @@ class TEMCore(nn.Module):
 
     def reset_state(self) -> None:
         """Reset the recurrent state g_t (and the pending successor key)."""
-        self.g_t = torch.zeros(self.n_g, dtype=torch.float32)
+        self.g_t = torch.zeros(self.n_g, dtype=torch.float32,
+                               device=self.W_a.device)
         self._prev_g = None
 
     def reset_memory(self) -> None:
@@ -539,7 +546,7 @@ class TEMCore(nn.Module):
             x_mem = x_mem * ratio
             self.last_scale_ratio = ratio.detach()
         else:
-            self.last_scale_ratio = torch.ones(())
+            self.last_scale_ratio = torch.ones((), device=x_proj.device)
 
         if self.readout_mode == "gated":
             c = confidence.detach()
@@ -587,7 +594,8 @@ class TEMCore(nn.Module):
                     # Hetero-associative cue: [key ; zeros] → take value part
                     key = F.normalize(g_t.detach(), p=2, dim=-1)
                     cue = torch.cat(
-                        [key, torch.zeros(self.n_x, dtype=key.dtype)]
+                        [key, torch.zeros(self.n_x, dtype=key.dtype,
+                                           device=key.device)]
                     )
                     x_mem, confidence = self.memory.retrieve(cue, top_k=tk)
                     return x_mem[self.n_g:], confidence
@@ -598,13 +606,14 @@ class TEMCore(nn.Module):
                         cue = cue.mean(dim=0)
                     return self.memory.retrieve(cue, top_k=tk)
                 return (
-                    torch.zeros(self.n_x, dtype=g_t.dtype),
-                    torch.zeros((), dtype=g_t.dtype),
+                    torch.zeros(self.n_x, dtype=g_t.dtype,
+                                device=g_t.device),
+                    torch.zeros((), dtype=g_t.dtype, device=g_t.device),
                 )
 
             return (
-                torch.zeros(self.n_x, dtype=g_t.dtype),
-                torch.zeros((), dtype=g_t.dtype),
+                torch.zeros(self.n_x, dtype=g_t.dtype, device=g_t.device),
+                torch.zeros((), dtype=g_t.dtype, device=g_t.device),
             )
 
     def retrieve_from_memory(
