@@ -1,5 +1,5 @@
-# experiments/step10_wn18rr_kaggle.py
-"""Step 10: real WN18RR knowledge graph, K=5 continual tasks, Kaggle-ready.
+# experiments/step10_wn18rr.py
+"""Step 10: real WN18RR knowledge graph, K=5 continual tasks.
 
 Stages 1-9 proved SW-ETEM on synthetic 2D grids and synthetic family
 trees. This stage scales to a REAL multi-relational knowledge graph:
@@ -36,12 +36,11 @@ Benchmark (8 arms x 5 seeds, one sequential run per model x seed)
               ALL 5 tasks, memory reset and re-bound ONLINE while scoring,
               final model (Stage-8 protocol).
 
-Kaggle packaging (9-hour session limits)
+Checkpointing (long local runs)
   Every model x seed writes results/<variant>_seed<seed>/ckpt_stage{k}.pt
   after each stage (model + optimizer + R so far) and results.json on
   completion; a re-run skips completed (variant, seed) pairs and resumes
-  mid-model from the highest checkpoint. On Kaggle the runner switches
-  W&B to offline mode automatically (/kaggle/working).
+  mid-model from the highest checkpoint.
 
 Run `main(config_path, demo=True)` for a <60 s smoke run (mock graph, all
 8 arms, 1 seed, W&B disabled) that also verifies checkpoint resumption.
@@ -50,7 +49,6 @@ Run `main(config_path, demo=True)` for a <60 s smoke run (mock graph, all
 from __future__ import annotations
 
 import json
-import os
 import time
 from pathlib import Path
 
@@ -92,10 +90,6 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
         exp["continual"]["eval_context_length"] = 30
         exp["results_dir"] = "results/stage10_wn18rr_demo"
         wandb_config = {**wandb_config, "mode": "disabled"}
-    elif Path("/kaggle/working").exists() or os.environ.get(
-            "KAGGLE_KERNEL_RUN"):
-        # Kaggle sessions are offline: log locally, sync later.
-        wandb_config = {**wandb_config, "mode": "offline"}
 
     print("=" * 78)
     print(f"Experiment: {exp.get('experiment_name', 'unknown')}"

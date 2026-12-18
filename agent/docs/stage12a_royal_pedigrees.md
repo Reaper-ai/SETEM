@@ -1,8 +1,8 @@
 # Stage 12a — European Royal Lineages (Real Wikidata Pedigrees, Transitive Queries)
 
 Status: ✅ COMPLETE — full benchmark (7 arms × 3 seeds = 21
-model-seeds) run on real Wikidata data; plot + docs + Kaggle bundle
-updated. W&B `restful-blaze-31` (qkdguw62) synced.
+model-seeds) run on real Wikidata data; plot + docs updated. W&B
+`restful-blaze-31` (qkdguw62) synced.
 
 ## 1. Motivation — from synthetic family trees to real dynasties
 
@@ -204,9 +204,6 @@ main('configs/exp12a_royal_pedigrees.yaml', demo=True)"
 
 # full benchmark (7 arms × 3 seeds, W&B online); re-run to resume
 uv run python experiments/step12a_royal_pedigrees.py
-
-# Kaggle bundle (Stage 10 + 12b + both caches)
-uv run python scripts/package_kaggle.py   # -> dist/sw_etem_kaggle.zip
 ```
 
 Outputs: `experiments/plots/step12a_royal_pedigrees.png` (2×2),

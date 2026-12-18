@@ -1,7 +1,7 @@
 # configs/exp12b_fb15k237.yaml
 # Stage 12b: REAL LARGE multi-relational knowledge graph — FB15k-237
 # (14,541 entities, 237 relations, 272,115 train triples), K=5 sequential
-# continual tasks, packaged for Kaggle T4/P100 (16 GB VRAM), 5 seeds, plus
+# continual tasks, local runs (GPU/CPU auto-select), 5 seeds, plus
 # the Stage-12b relation-conditioned recurrence (`relation_mode`).
 #
 # Why: Stage 10 proved guided-path zero-shot link prediction on WN18RR
@@ -25,7 +25,7 @@
 #
 # Data (src/data/fb15k237_continual.py):
 #   triples           HF `HYUKI5/KGraph__FB15k-237` with mirror fallbacks,
-#                     cached to data/fb15k237_cache.npz -> offline Kaggle
+#                     cached to data/fb15k237_cache.npz -> fully offline
 #   directed edges    (h,r,t) -> (h -r-> t) + (t -r^-1-> h): 237 x 2 = 474
 #                     directed relations; walks add `jump_reset` teleport
 #                     with probability p_jump (never an edge) and carry a
@@ -59,7 +59,7 @@
 # 2x2 plot: (a) ZS link Top-1|cov bars  (b) context scaling
 #           (c) continual retention E0->E4  (d) relation factorization:
 #               full (30.8M rel params) vs rank-64 factorized (63K)
-experiment_name: "step12b_fb15k237_kaggle"
+experiment_name: "step12b_fb15k237"
 n_x: 64
 n_g: 256
 seeds: [42, 43, 44, 45, 46]
@@ -102,7 +102,7 @@ topology:
 
 training:
   n_epochs: 20                 # per continual stage (~40 model-seeds ->
-                               # full run fits a Kaggle 9h session with
+                               # full run fits one long local session with
                                # checkpoint resumption)
   lr: 0.001
   grad_clip: 1.0
@@ -199,11 +199,10 @@ variants:
 
 wandb:
   tags: ["stage12b", "fb15k237", "knowledge-graph", "link-prediction",
-          "continual", "zero-shot", "relation-mode", "factorized", "tem",
-          "kaggle"]
+          "continual", "zero-shot", "relation-mode", "factorized", "tem"]
   notes: "SW-ETEM on real FB15k-237 (237 relations): 5 disjoint connected
     subgraphs (~1,000 entities each), 15% non-bridge holdout for
     zero-shot guided-path link queries, 474 directed relations +
     jump_reset carried as per-step relation ids into a relation-conditioned
     recurrence (factorized rank-64 W_r vs full-rank ablation), sequential
-    E0->E4 without replay, 8 arms x 5 seeds on Kaggle T4/P100."
+    E0->E4 without replay, 8 arms x 5 seeds."

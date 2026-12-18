@@ -750,3 +750,34 @@ runner (steps 4–13), generalizing the Stage-12b pattern. Steps 1–3
 **Docs:** `agent/docs/stage12c_gpu_migration.md`, MEMORY.md
 Stage-12c section + module row + Phase/Active-Task refresh; stale
 "full run = Kaggle" headers for 12b corrected to the local GPU run.
+
+### Stage 12c follow-up — 2026-12-18 — Kaggle tooling removed (local-only runs)
+
+**Scope:** all work runs locally; Kaggle-specific infrastructure deleted.
+
+**Removed**
+- `kaggle_runner.py` (SW_ETEM_STAGE entry point), `scripts/package_kaggle.py`
+  (bundle builder), `dist/sw_etem_kaggle.zip`, empty `scripts/` dir.
+- `/kaggle/working` + `KAGGLE_KERNEL_RUN` offline-W&B branches from the
+  step10 and step12b runners (demo-mode W&B disabling unchanged); now-unused
+  `import os` in both.
+
+**Renamed** (configs, docs, reproduce commands updated)
+- `experiments/step10_wn18rr_kaggle.py` → `experiments/step10_wn18rr.py`
+- `experiments/step12b_fb15k237_kaggle.py` → `experiments/step12b_fb15k237.py`
+- `experiment_name` in both configs: `step10_wn18rr_kaggle` → `step10_wn18rr`,
+  `step12b_fb15k237_kaggle` → `step12b_fb15k237` (W&B run names for future
+  runs; historical runs keep their old names).
+
+**Docs** — runner docstrings ("Kaggle packaging" → "Checkpointing (long local
+runs)"), config headers/tags/notes ("packaged for Kaggle T4/P100" → "local
+runs (GPU/CPU auto-select)"), `src/data/*` docstrings ("offline Kaggle" →
+"offline"), stage10/12a/12b/12c agent docs (Kaggle sections removed or
+replaced with a removal note), MEMORY.md (layout block, stage bullets).
+
+**Unchanged:** checkpoints/resume semantics, W&B online mode, demo modes,
+all results. Historical CHANGELOG entries above keep the record of the
+original Kaggle packaging.
+
+**Verified:** `py_compile` all runners + no remaining `kaggle` references in
+configs/src/docs; step10 demo + step12b demo green on GPU after renames.

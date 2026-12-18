@@ -86,12 +86,16 @@ same sub-seed-σ jitter characterized in Stage 12b. Conclusions and
 CPU-era results are unaffected; the invariant that matters (CPU
 behavior bit-identical) is proven.
 
-## 6. Bundle
+## 6. Kaggle tooling removed (Stage 12c follow-up)
 
-`scripts/package_kaggle.py` globs `src/**/*.py`, so
-`src/utils/device.py` is picked up automatically; `dist/sw_etem_kaggle.zip`
-was regenerated (step10 + step12b runners now device-aware inside the
-bundle too — on a Kaggle T4 the same code runs on GPU with no edits).
+All Kaggle-specific infrastructure was deleted — every experiment now
+runs **locally only**: `kaggle_runner.py`, `scripts/package_kaggle.py`
+and `dist/sw_etem_kaggle.zip` are gone, the runners were renamed
+`step10_wn18rr_kaggle.py → step10_wn18rr.py` and
+`step12b_fb15k237_kaggle.py → step12b_fb15k237.py`, and the
+`/kaggle/working` offline-W&B branch was removed from both runners.
+(The `package_kaggle.py` glob that would have picked up
+`src/utils/device.py` is moot without the bundle.)
 
 ## 7. Reproduce
 

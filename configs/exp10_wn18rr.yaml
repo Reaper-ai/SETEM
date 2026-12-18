@@ -1,6 +1,6 @@
 # configs/exp10_wn18rr.yaml
 # Stage 10: REAL multi-relational knowledge graph — WN18RR, K=5 sequential
-# continual tasks, packaged for Kaggle T4/P100 (16 GB VRAM), 5 seeds.
+# continual tasks, local runs (GPU/CPU auto-select), 5 seeds.
 #
 # Stages 1-9 proved SW-ETEM on synthetic 2D grids and synthetic family
 # trees. Stage 10 scales to a real KB: WN18RR (40,559 entities, 11
@@ -10,7 +10,7 @@
 #
 # Data (src/data/wn18rr_continual.py):
 #   triples           HF `KGraph/WN18RR` with mirror fallbacks, cached to
-#                     data/wn18rr_cache.npz -> offline Kaggle after 1 run
+#                     data/wn18rr_cache.npz -> fully offline after 1 run
 #   directed edges    (h,r,t) -> (h -r-> t) + (t -r^-1-> h): 11 x 2 = 22
 #                     directed relations; walks add `jump_reset` teleport
 #                     with probability p_jump (never an edge)
@@ -35,7 +35,7 @@
 #                ZS Link Top-1|cov | Continual ACC | BWT
 # 2x2 plot: (a) ZS link Top-1 bars  (b) context scaling
 #           (c) continual retention E0->E4  (d) sw vs rs in both memories
-experiment_name: "step10_wn18rr_kaggle"
+experiment_name: "step10_wn18rr"
 n_x: 64
 n_g: 256
 
@@ -62,7 +62,7 @@ topology:
 
 training:
   n_epochs: 20                 # per continual stage (~40 model-seeds ->
-                               # full run fits a Kaggle 9h session with
+                               # full run fits one long local session with
                                # checkpoint resumption)
   lr: 0.001
   grad_clip: 1.0
@@ -151,8 +151,8 @@ variants:
 
 wandb:
   tags: ["stage10", "wn18rr", "knowledge-graph", "link-prediction",
-          "continual", "zero-shot", "sparsity", "tem", "kaggle"]
+          "continual", "zero-shot", "sparsity", "tem"]
   notes: "SW-ETEM on real WN18RR: 5 disjoint connected subgraphs (~1,000
     entities each) from BFS frontier expansion, 15% non-bridge holdout for
     zero-shot guided-path link queries, 22 directed relations + jump_reset,
-    sequential E0->E4 without replay, 8 arms x 5 seeds on Kaggle T4/P100."
+    sequential E0->E4 without replay, 8 arms x 5 seeds."

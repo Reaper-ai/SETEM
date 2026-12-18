@@ -5,7 +5,7 @@ implemented and bit-identity-verified; 8-arm runner + config written;
 demo smoke test green (19 s CPU / 7.4 s GPU); **full benchmark run
 locally on the RTX 4050 GPU** (8 arms × 5 seeds = 40 model-seeds,
 64 min, W&B `fine-violet-32`); first GPU experiment in the repo; docs
-+ Kaggle bundle updated.
+updated.
 
 ## 1. Motivation — relations as learned weights, not walk labels
 
@@ -61,7 +61,7 @@ exercised by `python -m src.data.fb15k237_continual`):
 
 - **Load:** FB15k-237 from HuggingFace (`KGraph/FB15k237` + mirrors);
   first success writes `data/fb15k237_cache.npz` (272,115 triples,
-  ~10 MB) — bundled in the Kaggle zip for fully-offline runs.
+  ~10 MB) — read by every later run for fully-offline execution.
 - **Partition:** BFS-frontier expansion → **K = 5 disjoint connected
   tasks** of `entities_per_task = 1000` entities each (global ids
   asserted disjoint).
@@ -100,21 +100,12 @@ transformer_replay = 256×(256+64) = **81,920** floats; `vanilla_tem`
 Hebbian M = 16,384 (different memory type, reported outside the parity
 set); `gru_ewc` = 0.
 
-### Checkpointing (Kaggle 9-hour sessions)
+### Checkpointing (long local runs)
 
 `results/stage12b_fb15k237/<variant>_seed<seed>/` — `ckpt_stage1.pt`,
 `ckpt_stage2.pt` (model + optimizer + memory after every stage),
 `results.json` on completion. Re-run skips completed model-seeds and
 resumes mid-model from the highest checkpoint.
-
-### Kaggle packaging
-
-`scripts/package_kaggle.py` now bundles **Stage 10 + Stage 12b**:
-both configs, both runners, `kaggle_runner.py` with
-`SW_ETEM_STAGE=10|12b` selector, and both offline caches
-(`data/wn18rr_cache.npz`, `data/fb15k237_cache.npz`). Verified by
-extracting `dist/sw_etem_kaggle.zip` (28 files) and parsing the bundled
-config.
 
 ## 4. Results
 
@@ -144,11 +135,11 @@ seed, t = 20; numbers are plumbing checks, not findings):
 Factorization contrast (demo): 492.8× fewer relation parameters
 (63,168 vs 31,129,600) at ΔVal MSE −0.0002, ΔZS/ACC/BWT = 0 — the
 parameter-efficiency claim holds on the plumbing check; the full
-benchmark on Kaggle decides it at scale.
+benchmark decides it at scale.
 
 ### Full benchmark — 8 arms × 5 seeds = 40 model-seeds (local GPU)
 
-**Ran locally on the RTX 4050 Laptop (6 GB), not on Kaggle** — this was
+**Ran locally on the RTX 4050 Laptop (6 GB)** — this was
 the first GPU experiment in the repo (every Stage 1–13 run was CPU).
 Total **3,850 s (~64 min)**, W&B `fine-violet-32` (1uz3w4g8) synced.
 Memory: **peak GPU 791 MiB / 6141 MiB** (worst case = the dense-`W_r`
@@ -253,17 +244,11 @@ uv run python -m pytest tests/ -k relation -q   # or the inline Test 10
 # verification, plot — <60 s, W&B disabled
 uv run python -c "
 import sys; sys.path.insert(0, '.')
-from experiments.step12b_fb15k237_kaggle import main
+from experiments.step12b_fb15k237 import main
 main('configs/exp12b_fb15k237.yaml', demo=True)"
 
 # full benchmark (8 arms × 5 seeds, W&B online); re-run to resume
-uv run python experiments/step12b_fb15k237_kaggle.py
-
-# same run on Kaggle (GPU optional; SW_ETEM_STAGE selects the runner)
-SW_ETEM_STAGE=12b python kaggle_runner.py
-
-# Kaggle bundle (Stage 10 + 12b + both caches)
-uv run python scripts/package_kaggle.py   # -> dist/sw_etem_kaggle.zip
+uv run python experiments/step12b_fb15k237.py
 ```
 
 Outputs: `experiments/plots/step12b_fb15k237.png` (2×2),

@@ -1,4 +1,4 @@
-# experiments/step12b_fb15k237_kaggle.py
+# experiments/step12b_fb15k237.py
 """Step 12b: real FB15k-237, K=5 continual tasks, relation-conditioned TEM.
 
 Stages 1-11 proved SW-ETEM on synthetic grids, family trees and WN18RR
@@ -59,12 +59,11 @@ Budget parity (asserted at run time)
   WEIGHTS (like W_a), not episodic memory, reported in a separate
   `rel params` column — plus asserted against the exact formulas.
 
-Kaggle packaging (9-hour session limits)
+Checkpointing (long local runs)
   Every arm x seed writes results/<variant>_seed<seed>/ckpt_stage{k}.pt
   after each stage (model + optimizer + memory + ewc + replay + R) and
   results.json on completion; a re-run skips completed (variant, seed)
-  pairs and resumes mid-model from the highest checkpoint. On Kaggle the
-  runner switches W&B to offline mode automatically (/kaggle/working).
+  pairs and resumes mid-model from the highest checkpoint.
 
 Run `main(config_path, demo=True)` for a <60 s smoke run (mock graph, all
 8 arms, 1 seed, W&B disabled) that also verifies checkpoint resumption.
@@ -73,7 +72,6 @@ Run `main(config_path, demo=True)` for a <60 s smoke run (mock graph, all
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import time
 from pathlib import Path
@@ -151,10 +149,6 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
         wandb_config = {**wandb_config, "mode": "disabled"}
         if Path(exp["results_dir"]).exists():
             shutil.rmtree(exp["results_dir"])     # deterministic demo
-    elif Path("/kaggle/working").exists() or os.environ.get(
-            "KAGGLE_KERNEL_RUN"):
-        # Kaggle sessions are offline: log locally, sync later.
-        wandb_config = {**wandb_config, "mode": "offline"}
 
     print("=" * 78)
     print(f"Experiment: {exp.get('experiment_name', 'unknown')}"

@@ -1,9 +1,7 @@
-# Stage 10 — Real WN18RR Knowledge Graph (K=5 Continual Tasks, Kaggle)
-
-# Stage 10 — Real WN18RR Knowledge Graph (K=5 Continual Tasks, Kaggle)
+# Stage 10 — Real WN18RR Knowledge Graph (K=5 Continual Tasks)
 
 Status: ✅ COMPLETE — full benchmark (8 arms × 5 seeds = 40
-model-seeds) run and documented; Kaggle package verified.
+model-seeds) run and documented.
 
 ## 1. Motivation — from synthetic to a real knowledge graph
 
@@ -28,9 +26,8 @@ Three things change at once:
    replay, so forgetting is measured across *disjoint entity sets*
    (each task's observations are unseen until its stage).
 
-Packaging target: a Kaggle T4/P100 kernel (16 GB VRAM) with 9-hour
-session limits, 5 seeds, fully YAML-configured, with checkpoint
-resumption.
+Execution target: local runs (GPU/CPU auto-selected), 5 seeds, fully
+YAML-configured, with checkpoint resumption.
 
 ## 2. Data — `src/data/wn18rr_continual.py`
 
@@ -44,9 +41,8 @@ smoke test exercises the production code path.
   the Hub), then mirror fallbacks `VLyb/WN18RR` (clean
   `head/relation/tail` schema) and `d1egoprog/WN18RR` (TSV-in-a-column).
 - First successful load writes `data/wn18rr_cache.npz` (15 MB, 86,835
-  triples); every later run — including offline Kaggle sessions — reads
-  the cache and never touches the network. The packaged Kaggle zip
-  bundles the cache when present.
+  triples); every later run — including fully offline machines — reads
+  the cache and never touches the network.
 - Self-loops (`h == t`, 7 triples) are dropped; entity/relation id maps
   are built from sorted unique strings → deterministic across processes.
 
@@ -153,7 +149,7 @@ random_sparse_etem, gru, transformer` — the 7 required + the ER+engram
 deconfounding control so `sw_etem` vs `random_sparse_etem` isolates the
 small-world **pattern** at fixed memory.
 
-### 3.2 Checkpointing (Kaggle 9-hour sessions)
+### 3.2 Checkpointing (long local runs)
 
 `results/stage10_wn18rr/<variant>_seed<seed>/`:
 
@@ -168,17 +164,6 @@ demo: (i) full re-run executes 0 model-seeds, (ii) deleting one
 `results.json` re-evaluates from `ckpt_stage5` with R identical to the
 original run, (iii) deleting `results.json` **and** `ckpt_stage5`
 re-trains stage 5 from `ckpt_stage4` with the saved optimizer.
-
-### 3.3 Kaggle packaging — `scripts/package_kaggle.py`
-
-Bundles `src/`, `configs/exp10_wn18rr.yaml`, `configs/wandb.yaml`,
-`experiments/step10_wn18rr_kaggle.py`, `kaggle_runner.py`, the WN18RR
-cache (if present) and a generated README into
-`dist/sw_etem_kaggle.zip` (1.1 MB — the npz compresses ~14× under
-deflate). On Kaggle the runner detects `/kaggle/working` and forces
-W&B **offline** (sync later with `wandb sync`). Verified by extracting
-the zip to a temp dir and running the demo from the bundle (40 s, all
-checks green).
 
 ## 4. Results
 
@@ -283,14 +268,11 @@ uv run python -m src.data.wn18rr_continual
 # verification, plot — <60 s, W&B disabled
 uv run python -c "
 import sys; sys.path.insert(0, '.')
-from experiments.step10_wn18rr_kaggle import main
+from experiments.step10_wn18rr import main
 main('configs/exp10_wn18rr.yaml', demo=True)"
 
 # full benchmark (8 arms × 5 seeds, W&B online); re-run to resume
-uv run python experiments/step10_wn18rr_kaggle.py
-
-# Kaggle bundle
-uv run python scripts/package_kaggle.py   # -> dist/sw_etem_kaggle.zip
+uv run python experiments/step10_wn18rr.py
 ```
 
 Outputs: `experiments/plots/step10_wn18rr.png` (2×2), `results/stage10_wn18rr/summary.json`, unified table + 2×2 table on stdout, W&B

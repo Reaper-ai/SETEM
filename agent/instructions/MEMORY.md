@@ -333,7 +333,7 @@ together; every held-out edge keeps an alternate train path), 1,627
 guided-path queries (mean prefix 3.52, 36 dropped > 8), chance Top-1 =
 **0.0012**, obs_dim 64, n_g 256, k=32 → ρ=0.125, engram 256/16/top_k 16
 (Stage-8 ratios), 8 arms × 5 seeds = 40 trainings, E0→E4 no replay.
-Offline `data/wn18rr_cache.npz`; Kaggle bundle `dist/sw_etem_kaggle.zip`.
+Offline `data/wn18rr_cache.npz`.
 W&B run: fallen-cosmos-26 (dtpym0ts) — synced, 3,722 s (62 min, CPU).
 
 Unified table (ZS t=200 pooled over 5 tasks, R probes t=200):
@@ -509,10 +509,8 @@ src/topology/     → Stage 2: Watts-Strogatz small-world mask
 src/memory/       → Stage 3: Hebbian + Engram Hopfield
 src/models/       → Stage 4: TEM core, Stage 5: baselines, Stage 13:
                     EWC / reservoir replay / HopfieldTransformer
-src/utils/        → metrics + wandb tracking
-scripts/          → package_kaggle.py (Stage 10 Kaggle bundle)
+src/utils/        → metrics + wandb tracking + device selection
 experiments/      → step1..step13 scripts (config-driven)
-kaggle_runner.py  → Stage 10 Kaggle entry point
 agent/            → this folder (memory, updates, docs)
 ```
 
@@ -611,9 +609,6 @@ agent/            → this folder (memory, updates, docs)
 - Data: `src/data/fb15k237_continual.py` + `data/fb15k237_cache.npz`
   (272,115 triples, 5 disjoint BFS tasks, 15% non-bridge holdout,
   labeled jump_reset walks); mock invariants green in 0.1 s.
-- `scripts/package_kaggle.py` + `kaggle_runner.py` now bundle Stage 10
-  + 12b (both configs/runners, `SW_ETEM_STAGE=10|12b` selector, both
-  caches; zip verified: 28 files extract + config parses).
 - Doc: `agent/docs/stage12b_fb15k237.md`. Plot:
   `experiments/plots/step12b_fb15k237.png`.
 
@@ -643,8 +638,12 @@ agent/            → this folder (memory, updates, docs)
   **offline** runs (`run.name is None` → TypeError, skipped
   `tracker.finish()`) — pre-existing, falls back to the file stem;
   online unaffected.
-- Kaggle zip regenerated (globs `src/**/*.py` → `device.py` included;
-  step10/12b run on GPU on a T4 with no edits).
+- **Kaggle tooling removed (12c follow-up): local-only runs** —
+  `kaggle_runner.py`, `scripts/package_kaggle.py`, `dist/` deleted;
+  runners renamed `step10_wn18rr_kaggle.py → step10_wn18rr.py`,
+  `step12b_fb15k237_kaggle.py → step12b_fb15k237.py` (configs'
+  `experiment_name` + docstrings likewise); the `/kaggle/working`
+  offline-W&B branch dropped from both runners.
 - Doc: `agent/docs/stage12c_gpu_migration.md`.
 
 ### Key Hyperparameters (tiny_grid.yaml)

@@ -10,7 +10,7 @@ sequentially (E0 -> E4, no replay).
 Pipeline (identical for the real graph and the mock fallback):
 
   1. Load triples (HuggingFace `datasets`, with mirror fallbacks) and
-     cache them to an .npz so later runs — e.g. offline Kaggle sessions —
+     cache them to an .npz so later runs — e.g. offline machines —
      never touch the network.
   2. Expand every triple (h, r, t) into the two DIRECTED edges
      (h -r-> t) and (t -r^-1-> h): 11 relations x {fwd, inv} = 22
@@ -183,7 +183,7 @@ def _load_triples(
     """Load WN18RR triples (h, r, t) as strings; cache to .npz.
 
     Returns (heads, relations, tails, source_id). The cache makes offline
-    runs (Kaggle) possible after one online download. Tries
+    runs possible after one online download. Tries
     `hf_dataset_id` first, then each fallback mirror — the canonical
     `KGraph/WN18RR` may be unavailable.
     """
