@@ -1,0 +1,174 @@
+# configs/exp12a_royal_pedigrees.yaml
+# Stage 12a: European royal lineages — guided-prefix transitive queries on
+# REAL dynastic pedigree graphs (Habsburg, Windsor/Hanover, Capetian,
+# Tudor/Stuart, Romanov, Hohenzollern) fetched from Wikidata and cached to
+# data/royal_pedigrees_cache.npz (deterministic mock fallback for demos).
+#
+# Why: Stage 9 proved transitive inference on small synthetic family trees
+# (36 individuals, one shared algebra). Stage 12a scales to real historical
+# pedigrees (250 individuals per dynasty, 6 dynasties) with richer kinship
+# (half-siblings, remarriage, royal cousin marriages) and a DIRECTED walk
+# algebra + jump_reset teleport instead of self_stay.
+#
+# Protocol:
+#   6 dynasties: E0..E3 = sequential continual training (no replay),
+#   E4..E5 = novel dynasties for zero-shot (pooled queries).
+#   Walkable (directed): parent, child, spouse, sibling, half_sibling,
+#   grandparent, grandchild, niece_nephew (aunt -> niece only) + jump_reset
+#   teleport (p=0.15; replaces Stage-9 self_stay, never an observed edge).
+#   Held-out QUERY relations: great_grandparent, uncle_aunt, cousin — never
+#   walked. Royal consanguinity makes some transitive pairs coincide with a
+#   walkable spouse edge; those targets are dropped (Stage-9 rule).
+#   Guided-prefix queries (model sees prefix observations only, no relation
+#   label; predicts the FINAL hop):
+#     great_grandparent  [x, line, gp]  -> parents(gp)
+#     uncle_aunt         [x, line]      -> siblings(line)
+#     cousin             [x, line, s]   -> children(s)
+#   Stage-9 invariants asserted in the data demo: every prefix hop walkable,
+#   every final hop walkable, shortcut (prefix[0] -> target) never walkable,
+#   identical prefix => identical target set (collision-free).
+#
+# Scale/recipe: Stage-8 winners — n_g=128, topology k=16 (rho=0.125),
+# engram 128 slots / k-WTA 8 / top_k 12, readout gated + scale_match,
+# proj_type linear. obs_dim=64 (i.i.d. pool vectors reshuffled per dynasty,
+# chance Top-1 = 1/250 = 0.004).
+#
+# Budget parity (asserted at run time): sw_etem = engram_tem =
+# random_sparse_etem = hopfield_transformer = transformer_replay =
+# engram_slots * (n_g + n_x) = 128 * (128 + 64) = 24,576 floats.
+# vanilla_tem's transient Hebbian M is (n_g, n_x) = 8,192 by construction
+# (a different memory type — reported, not in the parity set).
+#
+# Unified table:
+#   Model | Active Params | Memory Floats | Val MSE | ZS Transitive Top-1 |
+#   ZS Top-1|cov | Continual ACC | BWT
+# Table 2: per-relation breakdown (great_grandparent / uncle_aunt / cousin).
+experiment_name: "step12a_royal_pedigrees"
+seeds: [42, 43, 44]
+
+# HopfieldTransformer backbone. d_model is NOT listed: the runner sets
+# d_model = n_g per benchmark so the engram budget matches sw_etem exactly.
+hopfield:
+  nhead: 4
+  num_layers: 2
+  dropout: 0.1
+
+# Continual-learning method hyper-parameters (inherited from Stage 13,
+# where lambda=5000 was calibrated on the full 6-stage grid schedule).
+continual_methods:
+  ewc:
+    lambda: 5000.0            # Stage-13 calibration
+  replay:
+    ratio: 1                  # replay trajectories mixed per current seq
+    weight: 1.0               # loss weight of the replay term
+
+benchmark:
+  n_x: 64
+  n_g: 128
+
+  data:
+    name: royal_pedigrees
+    n_dynasties: 6            # E0..E3 continual, E4..E5 novel zero-shot
+    use_mock_graph: false     # true -> deterministic mock (offline demos)
+    cache_path: data/royal_pedigrees_cache.npz
+    obs_dim: 64
+    seed: 42                  # dataset fixed; model seeds vary separately
+    traj_length: 30
+    n_train_trajectories: 24
+    n_val_trajectories: 8
+    p_jump: 0.15              # jump_reset teleport probability
+    max_nodes: 250            # per-dynasty budget (spec: 120-250)
+
+  topology:
+    k: 16                     # rho = k/n = 0.125
+    beta: 0.1
+    n_random_controls: 10
+
+  training:
+    n_epochs: 30              # per continual stage
+    lr: 0.001
+    grad_clip: 1.0
+
+  tem:
+    bind_mode: "successor"
+    memory_hint_weight: 0.25
+    normalize_pred: false
+    full_sequence_loss: true
+    readout_mode: "gated"
+    scale_match: true
+    proj_type: "linear"
+    gamma: 0.9
+    engram_slots: 128
+    engram_k_wta: 8
+    engram_top_k: 12
+    engram_beta: 10.0
+
+  baselines:
+    hidden_dim: 64
+    d_model: 64
+    nhead: 4
+    num_layers: 2
+    dim_feedforward: 128
+    dropout: 0.1
+    max_seq_len: 512          # walks reach 201 tokens + prefix <= 40
+
+  val:
+    dynasties: [0, 1, 2, 3]
+    bind_online: true
+
+  zeroshot:
+    test_dynasties: [4, 5]    # novel dynasties, pooled
+    context_lengths: [50, 100, 200]
+    headline_context: 100
+    relations: ["great_grandparent", "uncle_aunt", "cousin"]
+
+  continual:
+    schedule: [0, 1, 2, 3]    # sequential E0 -> E3, no replay
+    eval_context_length: 200  # walk length for every R[k][j] probe
+
+results_dir: "results/stage12a_royal_pedigrees"
+
+# 7 arms x 3 seeds = 21 model-seeds. Order = table order.
+# Memory-equipped arms all hold engram_slots * (n_g + n_x) = 24,576 floats.
+variants:
+  - name: sw_etem
+    topology: small_world
+    memory: engram
+    proj: linear
+  - name: engram_tem
+    topology: dense
+    memory: engram
+    proj: linear
+  - name: random_sparse_etem
+    topology: random
+    memory: engram
+    proj: linear
+  - name: vanilla_tem
+    topology: dense
+    memory: hebbian
+    proj: linear
+  - name: gru_ewc
+    topology: none
+    memory: none
+    proj: none
+    continual: ewc            # diagonal-Fisher EWC after every task
+  - name: transformer_replay
+    topology: none
+    memory: none
+    proj: none
+    continual: replay         # reservoir replay at the engram float budget
+  - name: hopfield_transformer
+    topology: none
+    memory: engram
+    proj: none
+    continual: none           # memory-equipped control (same readout as TEM)
+
+wandb:
+  tags: ["stage12a", "royal-pedigrees", "wikidata", "transitive-queries",
+          "continual", "zero-shot", "tem"]
+  notes: "Real European royal dynasty pedigrees (Habsburg, Windsor/Hanover,
+    Capetian, Tudor/Stuart, Romanov, Hohenzollern; 250 individuals each,
+    Wikidata-cached): 7 arms x 3 seeds, E0-E3 sequential training on
+    directed kinship walks (jump_reset teleport), held-out
+    great_grandparent/uncle_aunt/cousin guided-prefix queries, ZS on novel
+    E4/E5, budget parity across memory-equipped arms."
