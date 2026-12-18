@@ -679,7 +679,7 @@ agent/            → this folder (memory, updates, docs)
 | 11 | complex_grid_world.py | ✅ Done | dd508be |
 | 12a | royal_pedigrees.py | ✅ Done | 96666fc |
 | 12b | fb15k237_continual.py + tem_core `relation_mode` | ✅ Done (full GPU run) | 3e673fb |
-| 12c | device.py + all runners (device awareness) | ✅ Done (GPU-capable, CPU bit-identical) | pending |
+| 12c | device.py + all runners (device awareness) | ✅ Done (GPU-capable, CPU bit-identical) | cb1ef81 |
 | 13 | baselines.py (EWC + replay + HopfieldTransformer) | ✅ Done | 4aa6d6c |
 | utils | tracking.py | ✅ Done | 3fb23b9 |
 | utils | metrics.py | ✅ Done | 3fb23b9 |
