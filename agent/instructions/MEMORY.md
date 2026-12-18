@@ -503,6 +503,11 @@ Key findings (full reasoning in `agent/docs/stage11_complex_grid.md`):
 - Each module has a `if __name__ == "__main__":` demo block
 - Runs in <60s on CPU/GPU, <2 GB VRAM
 - **Package management: use `uv add <package>` — NEVER create requirements.txt**
+- **After EVERY stage: update `paper/paper.tex` (arXiv) and
+  `paper/report.tex` (co-author report) with the stage's key results —
+  main body for headline numbers, appendices for full tables — then
+  recompile both (`cd paper && pdflatex && bibtex && pdflatex ×2`) and
+  commit the refreshed PDFs with the stage. Stage 14 onwards.
 
 ### Architecture
 ```
