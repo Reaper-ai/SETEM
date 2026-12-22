@@ -857,3 +857,81 @@ variations/summary.json`.
 
 **Docs:** `agent/docs/stage14_tem_variations.md`, MEMORY.md Stage-14
 section + module row + Phase/Active-Task refresh.
+
+### Stage 15 Complete — 2026-12-18 — mechanistic interpretability suite (4 analyses, checkpoint-only)
+
+**Motivation** — Stages 8–14 established *what* SW-ETEM achieves;
+none opened the model. Stage 15 adds four publication-grade
+diagnostics computed ONLY from already-trained Stage 10/11/13/14
+checkpoints (one loud fallback training for the missing grid arm):
+
+**Added**
+- `src/utils/interpretability.py` — checkpoint-agnostic utilities:
+  `compute_spatial_rate_maps` (per-cell rate maps, Skaggs bits/spike,
+  CPU rotation gridness), `compute_engram_orthogonality` (exact
+  per-stage memory snapshots or replay; per-task slot-count deltas,
+  slot-key cosine matrix, Jaccard overlap — task sets = each task's
+  top-quartile delta since first-activated saturates after E0/E1),
+  `compute_gate_calibration` (numpy AUROC/ECE, no sklearn),
+  `compute_rollout_drift` (guided prefix vs chained+cleanup,
+  relation-aware). Smoke test 0.3 s CPU.
+- `configs/exp15_interpretability.yaml` — provenance table (sources,
+  arms, seeds, final stages), fallback-training spec, analysis knobs.
+- `experiments/step15_interpretability.py` — runner: source-config
+  loader → bit-exact mask/model builders → `load_arm` with graceful
+  fallback → 4 analyses → 4 stdout tables → 2 figures → summary.json →
+  W&B tables/metrics/artifacts. Demo 4.1 s (< 60 s spec), full 82 s
+  GPU, W&B `floral-dream-37`.
+- Figures: `experiments/plots/step15_interpretability.png` (2×2:
+  rate maps / slot cosine + utilization / gate α + ROC / per-hop
+  drift) + `step15_engram_vs_hebbian.png` (appendix retention).
+- `agent/docs/stage15_interpretability.md`; paper/report Stage-15
+  sections (Build Rule).
+
+**Results**
+- Rate maps: 6 models × 2 grids, 1.39–1.42 bits/spike, ~78% active,
+  gridness ≈ 0 → place-like code, no hexagonal structure.
+- Orthogonality (WN18RR E0→E4): within 0.004 / cross 0.008 slot
+  cosine, Jaccard off-diag 0.097 — bank fills in E0/E1, later tasks
+  REUSE hot slots (retention = new keys in shared slots).
+- Gate: engram AUROC 0.81/0.79 (α 0.71 vs 0.34 covered/missed) vs
+  Hebbian 0.57/0.53 ≈ chance → α tracks retrieval only when a
+  structured memory exists.
+- Drift: attractor triples chained hop-1 (0.028→0.086) but hops 2–4
+  stay ≈0.014; guided bit-parity across arms (max|Δ| = 0.00e+00).
+- Provenance: grid10x10/random_sparse_etem FALLBACK-TRAINED under the
+  exact Stage-13 protocol (banner + cached ckpt).
+
+**Docs:** `agent/docs/stage15_interpretability.md`, MEMORY.md
+Stage-15 section + module row + Phase/Active-Task refresh.
+
+### Paper revision — 2026-12-22 — neuro-inspired framing, figures, Stage-15 Results
+
+**Added**
+- `paper/figures/sw_etem_architecture.png` (resized generated 4-panel
+  architecture figure: biological mapping, pipeline, factorisation,
+  ZS protocol) inserted in Sec. 2.
+- `paper/make_figures.py` + `paper/figures/{fig_headline,
+  fig_fit_retrieve, fig_interpretability}.png` — publication-styled
+  renders from verified Stage 8–15 data.
+- Paper Sec. 4.1 "Mechanistic Interpretability (Stage 15)" with
+  `tab:interp` + `fig:interpretability` (real completed results, not
+  placeholders).
+- Appendix A.5 (royal pedigrees) and A.6 (FB15k-237) converted from
+  prose to standard booktabs tables from Stage 12a/12b summary.json.
+
+**Changed**
+- Abstract, introduction, method rewritten around the
+  entorhinal--hippocampal analogy; method subsections labelled
+  entorhinal / hippocampal / readout; explicit equations for state,
+  relation factorisation (493×), Hopfield beta attention, learned gate
+  and scale matching; p_WS distinguishes Watts--Strogatz rewiring from
+  Hopfield beta.
+- `paper/refs.bib`: replaced erroneous `george2021tem` with
+  `whittington2020tem` (Whittington et al., Cell 2020,
+  arXiv:1912.00807); updated cites in paper.tex and report.tex.
+- Fixed FB15k-237 SW-ETEM ZS in Table 1/discussion from 0.0538
+  (vanilla_tem value) to 0.0320 (24× chance); Table 1/A.6 widths;
+  Erdős--Rényi typo; anonymized author placeholder; hyperparameter
+  appendix updated.
+- Report display fix (0.0538 → 0.0320); both PDFs recompiled clean.

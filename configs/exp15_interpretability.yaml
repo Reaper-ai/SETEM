@@ -1,0 +1,129 @@
+# configs/exp15_interpretability.yaml
+# Stage 15: mechanistic interpretability & neural representation suite.
+#
+# Analysis-only stage: NO training (except one graceful fallback, see
+# below). Every analysis loads EXISTING checkpoints and runs the
+# checkpoint-agnostic utilities in src/utils/interpretability.py:
+#
+#   1. spatial rate maps      g_t place fields, Skaggs spatial information,
+#                             state-active fraction, rotation gridness
+#                             (open 10x10 grid + multi-room grid)
+#   2. engram orthogonality   per-task slot histograms + slot-key cosine
+#                             structure across E0..E4 (WN18RR; exact
+#                             per-stage memory snapshots from Stage 13)
+#   3. gate calibration       (alpha, confidence, covered, correct) ->
+#                             AUROC / ECE / alpha-accuracy correlation
+#   4. rollout drift          per-hop cosine of guided vs model-chained
+#                             readouts (Stage-14 attractor arms, WN18RR)
+#
+# Checkpoint provenance (everything seed 42, final stage):
+#   grid10x10      Stage 13 grid: sw_etem, engram_tem (+ fallback for
+#                  random_sparse_etem — Stage 13 has no such arm)
+#   complex_grid   Stage 11: sw_etem, engram_tem, random_sparse_etem
+#   wn18rr_tem     Stage 10: sw_etem, sw_tem (Hebbian contrast), vanilla_tem
+#   wn18rr_hop     Stage 13: hopfield_transformer (memory-equipped control)
+#   engram_stages  Stage 13 wn18rr per-stage memory snapshots (E0..E4)
+#   drift          Stage 14 wn18rr attractor arms {0, 2, 3}
+#
+# Fallback: if a referenced checkpoint file is missing, train that ONE
+# model here (full source protocol, seed 42), save it under
+# results/stage15_interpretability/fallback/ and say so loudly in
+# stdout + docs. Never silently substitute a different model.
+
+experiment_name: "step15_interpretability"
+seeds: [42]
+
+# ------------------------------------------------------------- provenance
+sources:
+  grid10x10:                     # panel (a) rate maps + gate (open grid)
+    config: configs/exp13_continual_baselines.yaml
+    section: grid                # benchmark section inside that config
+    dir: results/stage13_continual_baselines/grid
+    arms: [sw_etem, engram_tem, random_sparse_etem]
+    seed: 42
+    final_stage: 6               # ckpt_stage6.pt (E0..E5)
+
+  complex_grid:                  # panel (a) rate maps (4-room grid)
+    config: configs/exp11_complex_grid.yaml
+    section: benchmark
+    dir: results/stage11_complex_grid
+    arms: [sw_etem, engram_tem, random_sparse_etem]
+    seed: 42
+    final_stage: 6
+
+  wn18rr_tem:                    # gate table + Hebbian R-curves
+    config: configs/exp10_wn18rr.yaml
+    section: self                # top-level config
+    dir: results/stage10_wn18rr
+    arms: [sw_etem, sw_tem, vanilla_tem]
+    seed: 42
+    final_stage: 5
+
+  wn18rr_hop:                    # gate table (memory-equipped control)
+    config: configs/exp13_continual_baselines.yaml
+    section: wn18rr
+    dir: results/stage13_continual_baselines/wn18rr
+    arms: [hopfield_transformer]
+    seed: 42
+    final_stage: 5
+
+  engram_stages:                 # orthogonality: per-stage memory snapshots
+    config: configs/exp13_continual_baselines.yaml
+    section: wn18rr
+    dir: results/stage13_continual_baselines/wn18rr
+    arms: [sw_etem, hopfield_transformer]
+    seed: 42
+    final_stage: 5               # the model whose final E is analysed
+    stages: [1, 2, 3, 4, 5]      # memory AFTER task E0..E4
+
+  drift:                         # panel (d): attractor 0 vs 2 vs 3
+    config: configs/exp14_tem_variations.yaml
+    section: wn18rr
+    dir: results/stage14_tem_variations/wn18rr
+    arms: [sw_etem_base, sw_etem_attractor2, sw_etem_attractor3]
+    seed: 42
+    final_stage: 5
+
+# ------------------------------------------- graceful fallback training
+fallback_training:
+  enabled: true
+  dir: results/stage15_interpretability/fallback
+  arms:
+    "grid10x10/random_sparse_etem":     # not an arm in Stage 13
+      config: configs/exp13_continual_baselines.yaml
+      section: grid
+      final_stage: 6
+      variant:
+        name: random_sparse_etem
+        topology: random                # ER mask, density-matched
+        memory: engram
+        proj: linear
+
+# ------------------------------------------------------------- analysis
+analysis:
+  rate_maps:
+    n_walks: 60                   # seeded exploration walks, same for all arms
+    walk_len: 100
+    grid_envs: [6]                # novel ZS environments (full adjacency)
+  orthogonality:
+    walk_len: 100                 # replay-mode bound (snapshot mode ignores)
+  gate:
+    max_queries_per_task: 0       # 0 = every query
+  drift:
+    max_hops: 4
+    max_queries_per_task: 150     # per task (uniform truncation, seed-fixed)
+
+plots:
+  main: experiments/plots/step15_interpretability.png          # 2x2 flagship
+  appendix: experiments/plots/step15_engram_vs_hebbian.png     # retention
+
+results_dir: "results/stage15_interpretability"
+
+wandb:
+  tags: ["stage15", "interpretability", "rate-maps", "engram", "gate",
+         "calibration", "rollout-drift", "tem", "wn18rr", "zero-shot"]
+  notes: "Mechanistic interpretability suite: g_t spatial rate maps +
+    gridness (10x10 + multi-room), EngramHopfield slot orthogonality
+    across WN18RR E0..E4, confidence-gate calibration (AUROC/ECE), and
+    multi-hop rollout drift for the Stage-14 attractor arms — all from
+    existing Stage 10/11/13/14 checkpoints."

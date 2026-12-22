@@ -44,7 +44,7 @@ and reproducibility instructions. The concise arXiv version lives in
 \section{Executive summary}
 
 \begin{itemize}
-\item \textbf{Architecture.} \swetem{} = TEM \cite{george2021tem} with
+\item \textbf{Architecture.} \swetem{} = TEM \cite{whittington2020tem} with
 (a) a Watts--Strogatz masked recurrent state at density
 $\rho=0.125$, (b) a k-WTA Modern-Hopfield ``engram'' memory
 \cite{hopfield1982,ramsauer2020hopfield}, (c) a confidence-gated
@@ -68,8 +68,15 @@ specific small-world wiring is a wash vs its density-matched control);
 engram (not Hebbian) memory carries retention; the scale-matched gate
 (unlike the naive gate) actually opens; the low-rank relation pathway
 beats the dense one at $493\times$ fewer relation parameters.
+\item \textbf{Mechanistic picture (Stage 15).} Opening the trained
+checkpoints: the recurrent state is a place-like code (1.39--1.42
+bits/spike, no hexagonal gridness), Engram slot keys stay
+near-orthogonal across the five WN18RR tasks while later tasks reuse
+the hot slots, and the confidence gate ranks covered vs missed
+queries at AUROC 0.81 with engram memory vs 0.53--0.57 (chance)
+without it.
 \item \textbf{Honest boundary.} FB15k-237: budget-matched replay wins
-ZS outright (0.1219 vs 0.0538). Autonomous model-chained composition
+ZS outright (0.1219 vs 0.0320). Autonomous model-chained composition
 remains near-chance on family trees.
 \end{itemize}
 
@@ -98,6 +105,7 @@ Stage & Date & What was established \\
 12c& Dec 18 & Device-aware migration; Kaggle tooling removed \\
 13 & Dec 16 & Fair baselines: EWC + budget-matched replay + memory control \\
 14 & Dec 18 & Architectural ablation: attractor / factorised / k-WTA (36 model-seeds) \\
+15 & Dec 18 & Mechanistic interpretability: rate maps, slot orthogonality, gate AUROC, rollout drift \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -509,6 +517,73 @@ across attractor steps, WN18RR 6 arms, params-vs-ACC Pareto, BWT.}
 \label{fig:stage14}
 \end{figure}
 
+\stage{15}{Mechanistic interpretability (4 analyses, checkpoint-only)}
+
+Stages 8--14 established \emph{what} \swetem{} achieves; this stage
+opens the model. Four diagnostics in \texttt{src/utils/interpretability.py}
+(smoke test 0.3 s CPU) run on already-trained Stage 10/11/13/14
+checkpoints — the grid \texttt{random\_sparse\_etem} arm was missing
+and is re-trained once under the exact Stage-13 protocol (provenance
+banner printed). Demo 4.1 s, full run 82 s, W\&B
+\texttt{floral-dream-37}. Figure~\ref{fig:stage15}.
+
+\begin{itemize}
+\item \textbf{Spatial rate maps:} the top recurrent units tile both
+grids with $1.39$--$1.42$ bits/spike at $\sim$78\% active state, but
+rotation gridness of the top-10 units is $\approx 0$
+($-0.05$--$+0.02$) on every arm — a \emph{place-like} code, no
+hexagonal grid-cell structure, and the wiring pattern (small-world vs
+dense vs random-sparse) does not change the spatial content.
+\item \textbf{Engram slot orthogonality} (WN18RR $E0\!\to\!E4$, exact
+per-stage memory snapshots): slot keys near-orthogonal across tasks
+(sw\_etem within $0.004$ / cross $0.008$; hopfield $0.037$/$0.038$)
+with light slot-set overlap (Jaccard off-diag $0.097$ / $0.066$). The
+256-slot bank fills within E0/E1 (190 then 66 slots first touched)
+and later tasks \emph{reuse} the hot set — retention = new
+near-orthogonal keys in shared slots, not slot-per-task partitioning.
+\item \textbf{Confidence-gate calibration:} engram models rank
+coverage well (WN18RR AUROC $0.808$ sw\_etem / $0.791$
+hopfield\_transformer, $\alpha$ $0.71$ covered vs $0.34$ missed,
+$2.1\times$) while the Hebbian arms are at chance ($0.568$/$0.530$,
+$\alpha$--acc corr $\approx 0$, $\alpha$ pinned at $0.22$--$0.25$);
+grid arms $0.75$--$0.87$. The gate tracks retrieval \emph{only when a
+structured memory exists} — gate and engram co-adapt.
+\item \textbf{Multi-hop rollout drift} (Stage-14 arms): attractor
+cleanup triples chained hop-1 cosine ($0.028\to0.086$) but hops 2--4
+stay $\approx0.014$; guided prefix replay is non-monotone
+($0.028\to0.016\to0.064\to0.019$). Design check: guided curves are
+\emph{bit-identical} across the three arms (max $|\Delta| = 0$) —
+cleanup provably runs only inside the chained loop.
+\item \textbf{Retention (appendix):} from the Stage-10 $R$ matrices
+(5 seeds) engram ACC is flat (sw\_etem $0.037\to0.052$) while Hebbian
+collapses (vanilla\_tem E0-specific $0.080\to0.006$ by E2) — the
+behavioural signature of the slot geometry above
+(Figure~\ref{fig:stage15-ret}).
+\end{itemize}
+
+Raw tables: \texttt{results/stage15\_interpretability/summary.json};
+full tables in \texttt{agent/docs/stage15\_interpretability.md}.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\textwidth]{../experiments/plots/step15_interpretability.png}
+\caption{Stage 15: 2$\times$2 flagship — (a) SW-ETEM $g_t$ spatial
+rate maps of the 4 most informative units, (b) engram slot-key cosine
+by task with slot-utilisation inset, (c) gate $\alpha$ distributions
+split by coverage + ROC (sw\_etem vs sw\_tem), (d) per-hop guided vs
+chained rollout drift with SEM bars.}
+\label{fig:stage15}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.75\textwidth]{../experiments/plots/step15_engram_vs_hebbian.png}
+\caption{Stage 15 appendix: engram vs Hebbian retention curves
+($E0\!\to\!E4$, Stage-10 $R$ matrices, 5 seeds) and per-task slot
+Jaccard overlap.}
+\label{fig:stage15-ret}
+\end{figure}
+
 \section{Cross-cutting findings}
 
 \begin{enumerate}
@@ -536,6 +611,12 @@ relation parameters (12b), confirmed again in Stage 14.
 \item \textbf{Guided vs chained:} guided-prefix retrieval is the solved
 capability (9--50$\times$ \chance); autonomous per-hop chaining is
 near-chance on trees, 12--19$\times$ on WN18RR — the main open problem.
+\item \textbf{Mechanistic picture (Stage 15):} the capability sits in
+a place-like recurrent state (informative, non-grid), a
+near-orthogonal-but-shared Engram slot bank, and a confidence gate
+that is calibrated \emph{iff} a structured memory exists (engram AUROC
+0.81 vs Hebbian 0.53--0.57, i.e.\ $\approx$chance) — behaviour, geometry and gate
+agree, and no single component alone explains the advantage.
 \end{enumerate}
 
 \section{Open problems \& next steps}

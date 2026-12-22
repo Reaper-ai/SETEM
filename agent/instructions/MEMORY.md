@@ -3,17 +3,19 @@
 ## Project: Small-World Engram Tolman-Eichenbaum Machine (SW-ETEM)
 
 ### Current State
-- **Phase:** Stage 14 — TEM architectural variations ✅ (full run, 6
-  arms × 3 seeds × 2 benchmarks = 36 model-seeds, GPU) — all stages
-  1–14 complete; paper/ + report/ LaTeX drafts created (paper.pdf 7 pp,
-  report.pdf 14 pp)
+- **Phase:** Stage 15 — mechanistic interpretability suite ✅ (demo
+  4.1 s / full 82 s GPU, 4 checkpoint-agnostic analyses on existing
+  Stage 10/11/13/14 checkpoints + one loud fallback training, flagship
+  2×2 + appendix figure, W&B `floral-dream-37`) — all stages 1–15
+  complete; paper.pdf 7 pp, report.pdf 14 pp
 - **Last Updated:** 2026-12-18
 - **Active Task:** Next options — relation-pathway rank scaling (Stage
   14 showed fixed rank 64 is fine for 5 relations / n_g 128 but halves
   WN18RR guided ZS at 23 relations / n_g 256: sweep rel_rank
   ∝ vocabulary × state); attractor cleanup training-time integration
-  (eval-only lever helped WN18RR chained +29%, no effect on trees where
-  chaining is at chance — the answer was never bound); sparse `W_a`
+  (eval-only lever helped WN18RR chained +29%, but per-hop analysis
+  shows the gain is front-loaded at hop 1 — hops 2–4 stay ≈0.014, so
+  cleanup must be taught, not bolted on); sparse `W_a`
   kernel to bank the
   ρ=0.125 FLOPs the mask currently only *encodes*; raise object-query coverage (headline t=200 / more paths
   per object) so the object-ZS column has power (Stage 11 top1_cov sat
@@ -22,8 +24,10 @@
   still near chance — open problem); budget
   scaling study for the replay arm (grid replay held only 21/144 seqs —
   does 4× budget close the WN18RR ACC tie into a lead?); calibrating
-  Hebbian confidence so its gate can open (τ≈0.59 vs c≈0.16; Stage 11
-  vanilla gate α 0.26); WN18RR full-graph KGE comparison
+  Hebbian confidence so its gate can open (Stage 15: Hebbian AUROC
+  0.53–0.57 ≈ chance — the gate tracks coverage only when a structured
+  memory exists, so calibrate τ per memory type or drop α for Hebbian);
+  WN18RR full-graph KGE comparison
   (TransE/ComplEx) to anchor Top-1 0.060 against the literature;
   finalize arXiv authors/abstract in paper/paper.tex.
 
@@ -520,8 +524,10 @@ src/topology/     → Stage 2: Watts-Strogatz small-world mask
 src/memory/       → Stage 3: Hebbian + Engram Hopfield
 src/models/       → Stage 4: TEM core, Stage 5: baselines, Stage 13:
                     EWC / reservoir replay / HopfieldTransformer
-src/utils/        → metrics + wandb tracking + device selection
-experiments/      → step1..step13 scripts (config-driven)
+src/utils/        → metrics + wandb tracking + device selection +
+                    Stage 15 interpretability (rate maps / engram
+                    orthogonality / gate calibration / rollout drift)
+experiments/      → step1..step15 scripts (config-driven)
 agent/            → this folder (memory, updates, docs)
 ```
 
@@ -707,6 +713,43 @@ agent/            → this folder (memory, updates, docs)
   all stage tables/figures) + shared `paper/refs.bib`; both compile
   clean with pdflatex+bibtex.
 
+### Stage 15 Results (2026-12-18) — mechanistic interpretability (4 analyses, checkpoint-only + 1 fallback)
+- **4 utilities in `src/utils/interpretability.py`** (model + data in,
+  dict out, no weight mutation): `compute_spatial_rate_maps` (Skaggs
+  bits/spike + rotation gridness on CPU), `compute_engram_orthogonality`
+  (per-stage memory snapshots when given, else replay; task sets = each
+  task's top-quartile slot-count delta — first-activated saturates after
+  E0/E1), `compute_gate_calibration` (numpy AUROC/ECE, no sklearn),
+  `compute_rollout_drift` (guided prefix vs model-chained + cleanup,
+  relation-aware). Smoke test 0.3 s CPU.
+- **Provenance:** rate maps = Stage-13 grid + Stage-11 complex-grid
+  ckpts (grid `random_sparse_etem` is NOT a Stage-13 arm →
+  FALLBACK-TRAINED under the exact Stage-13 protocol, banner in stdout,
+  cached `results/stage15_interpretability/fallback/`); gate = Stage-10
+  WN18RR (sw_etem/sw_tem/vanilla_tem) + Stage-13 hopfield_transformer +
+  grid arms; orthogonality = Stage-13 wn18rr `ckpt_stage1..5` memory
+  snapshots; drift = Stage-14 wn18rr base/attractor2/attractor3.
+- **Rate maps:** all 6 models 1.39–1.42 bits/spike, ~78% active g_t,
+  gridness ≈ 0 (−0.05…+0.02) → place-like code, NO hexagonal structure
+  on either topology.
+- **Orthogonality (WN18RR E0→E4):** slot keys near-orthogonal (sw_etem
+  within 0.004 / cross 0.008), Jaccard off-diag 0.097 / 0.066; bank
+  fills in E0/E1 (190 then 66 slots touched) and later tasks REUSE the
+  hot set — retention = new keys in shared slots, not slot-per-task.
+- **Gate calibration:** engram arms rank coverage well (WN18RR AUROC
+  0.808 sw_etem / 0.791 hopfield, α 0.71 vs 0.34) vs Hebbian at chance
+  (0.568 / 0.530, α–acc corr ≈ 0) → α tracks retrieval only when a
+  structured memory exists; grid arms 0.75–0.87.
+- **Rollout drift:** attractor cleanup triples chained hop-1 (0.028 →
+  0.086) but hops 2–4 stay ≈0.014; guided non-monotone (0.028 → 0.016 →
+  0.064 → 0.019). Design check: guided bit-parity across attractor arms
+  (max|Δ| = 0.00e+00).
+- **Retention appendix:** engram flat 0.037→0.052 vs Hebbian collapse
+  (vanilla E0 0.080 → 0.006 by E2).
+- Doc: `agent/docs/stage15_interpretability.md`. Plots:
+  `experiments/plots/step15_interpretability.png` (2×2 flagship) +
+  `step15_engram_vs_hebbian.png` (appendix). W&B `floral-dream-37`.
+
 ### Key Hyperparameters (tiny_grid.yaml)
 - grid_size: 5
 - n_envs: 3
@@ -742,5 +785,6 @@ agent/            → this folder (memory, updates, docs)
 | 12c | device.py + all runners (device awareness) | ✅ Done (GPU-capable, CPU bit-identical) | cb1ef81 |
 | 13 | baselines.py (EWC + replay + HopfieldTransformer) | ✅ Done | 4aa6d6c |
 | 14 | tem_core attractor/g_top_k + relation-aware trees + step14 runner + paper/ | ✅ Done (full GPU run) | aaabc1e |
+| 15 | interpretability.py (rate maps / orthogonality / gate / drift) + step15 runner | ✅ Done (demo 4.1 s, full 82 s GPU) | (this commit) |
 | utils | tracking.py | ✅ Done | 3fb23b9 |
 | utils | metrics.py | ✅ Done | 3fb23b9 |
