@@ -9,6 +9,7 @@
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
 \usepackage{graphicx}
+\usepackage[font=footnotesize]{caption}
 \usepackage{microtype}
 \usepackage{xcolor}
 \usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
@@ -63,21 +64,21 @@ behind), though replay reaches ACC parity on WN18RR.
 \item \textbf{Stable dissociation.} Fit (Val MSE) and retrieval (held-out
 queries) are different capabilities: the best-fitting model is
 systematically an average-or-worse retriever on every benchmark.
-\item \textbf{What matters.} Being sparse carries the savings (the
-specific small-world wiring is a wash vs its density-matched control);
-engram (not Hebbian) memory carries retention; the scale-matched gate
-(unlike the naive gate) actually opens; the low-rank relation pathway
-beats the dense one at $493\times$ fewer relation parameters.
-\item \textbf{Mechanistic picture (Stage 15).} Opening the trained
-checkpoints: the recurrent state is a place-like code (1.39--1.42
-bits/spike, no hexagonal gridness), Engram slot keys stay
+\item \textbf{Key findings.} The parameter savings come from sparsity
+itself rather than the specific small-world wiring; retention is carried
+by engram rather than Hebbian memory; the scale-matched gate is
+necessary for the readout to use memory; the low-rank relation pathway
+matches the dense pathway at $493\times$ fewer relation parameters.
+\item \textbf{Mechanistic picture.} Analysis of the trained
+checkpoints shows that the recurrent state is a place-like code
+(1.39--1.42 bits/spike, no hexagonal gridness), Engram slot keys stay
 near-orthogonal across the five WN18RR tasks while later tasks reuse
 the hot slots, and the confidence gate ranks covered vs missed
 queries at AUROC 0.81 with engram memory vs 0.53--0.57 (chance)
 without it.
-\item \textbf{Honest boundary.} FB15k-237: budget-matched replay wins
-ZS outright (0.1219 vs 0.0320). Autonomous model-chained composition
-remains near-chance on family trees.
+\item \textbf{Limitations.} On FB15k-237, budget-matched replay
+achieves higher ZS (0.1219 vs 0.0320). Autonomous model-chained
+composition remains near-chance on family trees.
 \end{itemize}
 
 \section{Programme overview}
@@ -95,7 +96,7 @@ Stage & Date & What was established \\
 5  & Dec 08 & GRU/Transformer baselines \\
 6  & Dec 08 & Recipe ablation $\to$ fixed TEM recipe (successor binding, full-seq loss); sparsity free \\
 7  & Dec 09 & Zero-shot + continual protocol; strict-vs-revealed; label-provenance analysis \\
-7.5& Dec 10 & Gated readout: naive gate fails, \emph{scale-matched} gate wins \\
+7.5& Dec 10 & Gated readout: naive gate underperforms, \emph{scale-matched} gate succeeds \\
 8  & Dec 10 & 4$\times$ scale-up (10$\times$10 grid), engram top-$k$ retrieval, unified tables \\
 9  & Dec 14 & Family trees: transitive ZS (grandparent/uncle/cousin) \\
 10 & Dec 15 & Real WN18RR: 5 disjoint tasks, link ZS, chaining clears chance \\
@@ -230,7 +231,7 @@ control; Stage 7.5 established the readout. Headline \tocr{} at
 $t_{ctx}=40$ (chance 0.040): raw gated = fixed ($+0.000$, gate shut);
 scale-matched: engram\_tem 0.056 $\to$ \textbf{0.398±0.107},
 sw\_etem 0.111 $\to$ 0.269; vanilla best at fixed\_matched 0.176.
-Blend beats both endpoints (pure projection 0.069 / pure memory 0.286 /
+Blend outperforms both endpoints (pure projection 0.069 / pure memory 0.286 /
 matched blend 0.266). Gate scalars: $\gamma\approx4.4$--$5.1$.
 Figure~\ref{fig:stage7b}.
 
@@ -374,9 +375,9 @@ lookup \emph{is} a memory operation. Figure~\ref{fig:stage12a}.
 \texttt{rel\_id}; baselines stay relation-blind.
 \item Factorised: 63{,}168 relation params vs dense
 475$\cdot$256$^2$ = 31{,}129{,}600 (\textbf{493$\times$}); factorised
-\emph{beats} dense on pooled ZS $+0.0041$, ACC $+0.0033$, BWT $+0.0128$
-at identical Val MSE; dense wins only \tocr{} (0.143 vs 0.095).
-\item \textbf{Boundary result:} transformer\_replay wins ZS
+\emph{outperforms} dense on pooled ZS $+0.0041$, ACC $+0.0033$, BWT $+0.0128$
+at identical Val MSE; dense is better only in \tocr{} (0.143 vs 0.095).
+\item \textbf{Boundary result:} transformer\_replay achieves the highest ZS
 \textbf{0.1219±0.0106} (92$\times$ \chance{}), ACC 0.1264; best TEM arm
 vanilla\_tem 0.0538; gru\_ewc forgets catastrophically (BWT $-0.193$,
 $\lambda{=}5000$ insufficient on this data); hopfield\_transformer
@@ -517,10 +518,10 @@ across attractor steps, WN18RR 6 arms, params-vs-ACC Pareto, BWT.}
 \label{fig:stage14}
 \end{figure}
 
-\stage{15}{Mechanistic interpretability (4 analyses, checkpoint-only)}
+\paragraph{Mechanistic interpretability (4 analyses, checkpoint-only)}
 
-Stages 8--14 established \emph{what} \swetem{} achieves; this stage
-opens the model. Four diagnostics in \texttt{src/utils/interpretability.py}
+Earlier experiments established \emph{what} \swetem{} achieves; this
+analysis examines the trained model itself. Four diagnostics in \texttt{src/utils/interpretability.py}
 (smoke test 0.3 s CPU) run on already-trained Stage 10/11/13/14
 checkpoints — the grid \texttt{random\_sparse\_etem} arm was missing
 and is re-trained once under the exact Stage-13 protocol (provenance
@@ -567,20 +568,19 @@ full tables in \texttt{agent/docs/stage15\_interpretability.md}.
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{../experiments/plots/step15_interpretability.png}
-\caption{Stage 15: 2$\times$2 flagship — (a) SW-ETEM $g_t$ spatial
-rate maps of the 4 most informative units, (b) engram slot-key cosine
-by task with slot-utilisation inset, (c) gate $\alpha$ distributions
-split by coverage + ROC (sw\_etem vs sw\_tem), (d) per-hop guided vs
-chained rollout drift with SEM bars.}
+\caption{Mechanistic interpretability: (a) SW-ETEM $g_t$ spatial rate
+maps of the four most informative units, (b) engram slot-key cosine by
+task with slot-utilisation inset, (c) gate $\alpha$ distributions split
+by coverage and ROC (sw\_etem vs sw\_tem), (d) per-hop guided vs chained
+rollout drift with SEM bars.}
 \label{fig:stage15}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.75\textwidth]{../experiments/plots/step15_engram_vs_hebbian.png}
-\caption{Stage 15 appendix: engram vs Hebbian retention curves
-($E0\!\to\!E4$, Stage-10 $R$ matrices, 5 seeds) and per-task slot
-Jaccard overlap.}
+\caption{Engram versus Hebbian retention curves ($E0\!\to\!E4$,
+continual $R$ matrices, 5 seeds) and per-task slot Jaccard overlap.}
 \label{fig:stage15-ret}
 \end{figure}
 
@@ -591,7 +591,7 @@ Jaccard overlap.}
 win Val MSE and lose ZS; EWC trades retrieval for fit. Validation loss
 is not a proxy for relational generalisation.
 \item \textbf{Sparsity is free (and slightly better).} $\rho=0.125$
-matches or beats dense at 44--58\% fewer active params, on 5
+matches or outperforms dense at 44--58\% fewer active params, on 5
 benchmarks.
 \item \textbf{WS $\approx$ ER at fixed memory} (Stages 8, 9, 10, 11,
 12a, 12b): pooled deltas inside seed noise; the pattern only shows at
@@ -611,7 +611,7 @@ relation parameters (12b), confirmed again in Stage 14.
 \item \textbf{Guided vs chained:} guided-prefix retrieval is the solved
 capability (9--50$\times$ \chance); autonomous per-hop chaining is
 near-chance on trees, 12--19$\times$ on WN18RR — the main open problem.
-\item \textbf{Mechanistic picture (Stage 15):} the capability sits in
+\item \textbf{Mechanistic picture.} The capability sits in
 a place-like recurrent state (informative, non-grid), a
 near-orthogonal-but-shared Engram slot bank, and a confidence gate
 that is calibrated \emph{iff} a structured memory exists (engram AUROC

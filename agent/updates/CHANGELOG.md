@@ -935,3 +935,17 @@ Stage-15 section + module row + Phase/Active-Task refresh.
   Erdős--Rényi typo; anonymized author placeholder; hyperparameter
   appendix updated.
 - Report display fix (0.0538 → 0.0320); both PDFs recompiled clean.
+
+### Paper polish — 2026-12-22 — remove internal labels, formalise prose, 9pt captions
+
+- Removed internal experiment/stage labels (including "Stage 15",
+  "Stage 13", "S13"/"S11", stage-numbered appendix headings) from the
+  arXiv paper and Stage-15 labels from the report; replaced with
+  descriptive scientific headings.
+- Rewrote informal phrasing (e.g., "What matters: sparsity yes, wiring
+  pattern little" → "Sparsity and wiring pattern", "Fit≠retrieval" →
+  "Fit versus retrieval", "Place-like state, not grid cells" →
+  "Spatial coding", "Honest boundary" → "Limitations").
+- Added `caption` package with `font=footnotesize` (9 pt vs 11 pt body)
+  to both paper and report; regenerated headline figure with neutral
+  "replay best" annotation.

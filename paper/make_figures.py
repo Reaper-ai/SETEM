@@ -85,7 +85,7 @@ def fig_headline() -> None:
         ax1.text(sw * 1.32, y, ratio, va="center", ha="left",
                  fontsize=8.2, color=C_ETEM, fontweight="bold")
     # annotate the one benchmark where replay wins
-    ax1.annotate("replay\nwins", xy=(0.1219, 0),
+    ax1.annotate("replay\nbest", xy=(0.1219, 0),
                  xytext=(0.16, 0.45), fontsize=7.6, color="#b45309",
                  ha="center", va="bottom",
                  arrowprops=dict(arrowstyle="->", lw=0.9, color="#b45309"))

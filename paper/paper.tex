@@ -1,5 +1,5 @@
 % paper.tex — SW-ETEM: arXiv research paper (concise; key results in main body,
-% full per-stage tables + protocols in appendices).
+% full experiment tables + protocols in appendices).
 %
 % Compile:  pdflatex paper && bibtex paper && pdflatex paper && pdflatex paper
 % Figures live in paper/figures/ (see make_figures.py for the data-driven ones).
@@ -9,6 +9,7 @@
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs}
 \usepackage{graphicx}
+\usepackage[font=footnotesize]{caption}
 \usepackage{microtype}
 \usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
 
@@ -38,21 +39,22 @@ pattern separation and completion without catastrophic overwrite, and a
 confidence-gated, scale-matched readout. Under a strict zero-shot
 protocol---transitive relations held out of every training walk---we
 evaluate on five benchmarks ranging from synthetic grids to the real
-knowledge graphs WN18RR and FB15k-237. \swetem{} beats GRU/Transformer
+knowledge graphs WN18RR and FB15k-237. \swetem{} outperforms GRU/Transformer
 baselines by up to $38\times$ conditioned zero-shot \topone{} while using
-44--58\% fewer active parameters than its dense counterpart, clears chance
+44--58\% fewer active parameters than its dense counterpart, exceeds chance
 by $9$--$50\times$ on every benchmark, and retains a $1.8$--$9.8\times$
 retrieval margin over upgraded continual-learning baselines (EWC,
 budget-matched experience replay, and a memory-equipped Transformer
-control) even when those baselines match or beat its next-observation fit.
-Across all benchmarks we observe a stable dissociation between \emph{fit}
-(validation MSE) and \emph{retrieval} (held-out relational queries): the
-best-fitting models are systematically the worst retrievers. Ablations tie
-each biological ingredient to a behavioural effect: sparsity
-itself---not the specific small-world wiring---carries the parameter
-savings; $k$-WTA engram memory, not Hebbian decay, carries retention; and a
-low-rank factorisation of the relation pathway matches a dense
-per-relation implementation at $493\times$ fewer relation parameters.
+control) even when those baselines match or outperform its next-observation
+fit. Across all benchmarks we observe a stable dissociation between
+\emph{fit} (validation MSE) and \emph{retrieval} (held-out relational
+queries): the best-fitting models are not the strongest retrievers.
+Ablations tie each biological ingredient to a behavioural effect: the
+parameter savings come from sparsity itself rather than the specific
+small-world wiring; retention is carried by $k$-WTA engram memory rather
+than Hebbian decay; and a low-rank factorisation of the relation pathway
+matches a dense per-relation implementation at $493\times$ fewer relation
+parameters.
 \end{abstract}
 
 \section{Introduction}
@@ -93,11 +95,11 @@ architectures:
 quadratic recurrent parameter cost;
 (ii) does it survive \emph{continual} learning and strong, fairly-tuned
 baselines;
-(iii) which architectural ingredients actually matter.
+(iii) which architectural ingredients are necessary.
 
 This paper answers them with \swetem{}, a fully specified open
-implementation studied over 15 staged experiments ($>$250 trained
-models). Our contributions:
+implementation evaluated across five benchmarks, ablations and
+interpretability analyses ($>$250 trained models). Our contributions:
 \begin{enumerate}
 \item \textbf{Architecture.} A small-world sparse recurrent state
 (entorhinal analog), a sparse $k$-WTA Modern-Hopfield engram memory
@@ -109,13 +111,14 @@ transitive edges never appear in training or context walks, on five
 benchmarks; baselines upgraded with EWC \cite{kirkpatrick2017ewc} and
 budget-matched replay \cite{mnih2015dqn,vitter1985reservoir} at exactly
 the memory's float budget, plus a memory-equipped Transformer control.
-\item \textbf{Findings, including negatives.} Large zero-shot retrieval
+\item \textbf{Findings, including limitations.} Large zero-shot retrieval
 margins at 44--58\% fewer active parameters; a robust fit--retrieve
-dissociation; sparsity is free while the wiring pattern is not decisive;
-engram memory drives retention; factorised relations beat dense ones at
-$493\times$ fewer parameters. Transparently, budget-matched replay wins
-on FB15k-237, autonomous multi-hop chaining remains weak, and coverage
-limits raw Top-1 on the largest graphs.
+dissociation; the parameter savings stem from sparsity rather than the
+specific wiring pattern; engram memory drives retention; factorised
+relations match dense ones at $493\times$ fewer parameters. We also report
+limitations transparently: budget-matched replay achieves higher scores on
+FB15k-237, autonomous multi-hop chaining remains weak, and coverage limits
+raw Top-1 on the largest graphs.
 \end{enumerate}
 
 \section{Method}
@@ -283,8 +286,8 @@ FB15k-237 (link prediction)            & 0.0013 & 0.0320 & 24$\times$ & \textbf{
 \end{tabular}
 \\[2pt]
 {\footnotesize $^\dagger$ memory-equipped Transformer control;
-$^\ddagger$ budget-matched replay baseline, the one case a baseline
-wins (Sec.~\ref{sec:discussion}).}
+$^\ddagger$ budget-matched replay baseline, the single case in which
+a baseline outperforms \swetem{} (Sec.~\ref{sec:discussion}).}
 \end{table}
 
 \section{Results}
@@ -292,34 +295,34 @@ wins (Sec.~\ref{sec:discussion}).}
 
 \paragraph{Zero-shot margins (Table~\ref{tab:summary},
 Figure~\ref{fig:headline}a).}
-\swetem{} clears chance by $9$--$50\times$ on every benchmark and beats
-the strongest plain sequence baselines by $1.5$--$38\times$, at
-44--58\% fewer active parameters than its dense counterpart. On WN18RR,
+\swetem{} exceeds chance by $9$--$50\times$ on every benchmark and
+outperforms the strongest plain sequence baselines by $1.5$--$38\times$,
+at 44--58\% fewer active parameters than its dense counterpart. On WN18RR,
 conditioned \tocr{} on \emph{covered} queries (final hop observed in the
 context walk) reaches $0.41$--$0.44$ for engram models
 ($\sim$$350\times$ chance).
 
-\paragraph{Fair continual baselines.}
+\paragraph{Comparison with continual-learning baselines.}
 Upgrading the baselines with EWC (calibrated $\lambda{=}5000$),
 replay capped at exactly the engram's float budget, and a
 memory-equipped Transformer with TEM's readout does not close the
 retrieval gap (Table~\ref{tab:fair}): no upgraded arm comes within
 $1.8\times$ of \swetem{}'s conditioned ZS on either benchmark.
 Replay reaches \emph{ACC parity} on WN18RR (0.0593 vs 0.0535) but stays
-$11\times$ behind on the grid; EWC improves fit and BWT while collapsing
+$11\times$ behind on the grid; EWC improves fit and BWT while degrading
 covered-query retrieval (grid \tocr{} $\to$ 0.0000). The
-memory-equipped Transformer isolates the residual: memory + TEM's
-readout lift ZS $22\times$ over the raw Transformer (grid 0.0128
-$\to$ 0.2786) yet still trail \swetem{} by $1.8\times$/$9.8\times$ and
-forget fastest -- the remaining advantage lives in the sparse recurrent
-state, not in memory or readout alone.
+memory-equipped Transformer isolates the remaining effect: memory plus
+TEM's readout increases ZS $22\times$ over the raw Transformer (grid
+0.0128 $\to$ 0.2786) yet still trails \swetem{} by $1.8\times$/$9.8\times$
+and exhibits the largest forgetting---the remaining advantage lies in the
+sparse recurrent state, not in memory or readout alone.
 
 \begin{table}[t]
 \centering
 \small
-\caption{Fair-baseline comparison (Stage 13; mean over 3 seeds; exact
-budget parity: memory floats 20,480 grid / 81,920 WN18RR). ZS =
-conditioned Top-1$|$cov.}
+\caption{Fair-baseline comparison (mean over 3 seeds; exact budget
+parity: memory floats 20,480 grid / 81,920 WN18RR). ZS = conditioned
+\tocr{}.}
 \label{tab:fair}
 \begin{tabular}{lcc@{\qquad}lcc}
 \toprule
@@ -342,81 +345,84 @@ hopfield\_transformer& 0.2786 & 0.0795 & hopfield\_transformer & 0.0477 & 0.0191
 \caption{\textbf{Zero-shot retrieval and continual retention.}
 (a)~Zero-shot Top-1 on five benchmarks (log scale); diamond = chance,
 square = best baseline, circle = \swetem{}; labels give the margin over
-chance. \swetem{} is the best model on four benchmarks and beats every
-baseline except budget-matched replay on FB15k-237.
+chance. \swetem{} achieves the highest score on four benchmarks and
+outperforms every baseline except budget-matched replay on FB15k-237.
 (b)~Retention of the first WN18RR task E0 across continual stages
-(5 seeds, mean $\pm$ s.d.): engram-based arms stay flat while Hebbian
-TEM and the Transformer decline.}
+(5 seeds, mean $\pm$ s.d.): engram-based arms remain stable while
+Hebbian TEM and the Transformer decline.}
 \label{fig:headline}
 \end{figure}
 
-\paragraph{Fit$\neq$retrieval (Figure~\ref{fig:fitretrieve}).}
+\paragraph{Fit versus retrieval (Figure~\ref{fig:fitretrieve}).}
 The dissociation repeats on every benchmark: on family trees the
-Transformer posts Val MSE 0.129 / cosine 0.928 ($10\times$ better than
-all TEM arms) yet ZS 0.109 and the worst BWT; on FB15k-237 and the
+Transformer attains Val MSE 0.129 / cosine 0.928 ($10\times$ lower than
+all TEM arms) yet ZS 0.109 and the lowest BWT; on FB15k-237 and the
 complex grid the best-fitting arm (replay) is an average retriever; EWC
 trades retrieval for fit. Validation loss and held-out relational
-retrieval are different capabilities of these architectures.
+retrieval therefore measure different capabilities of these
+architectures.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_fit_retrieve.png}
-\caption{\textbf{Fit does not predict retrieval.} Validation MSE ($x$;
-lower = better fit) versus zero-shot retrieval ($y$) across four
-benchmarks; Spearman $\rho$ shown per panel, chance dotted. \swetem{}
-and engram TEM achieve the strongest retrieval despite not being the
-best-fitting models; the best-fitting sequence baselines are average or
-poor retrievers.}
+\caption{\textbf{Validation fit versus zero-shot retrieval.} Validation
+MSE ($x$; lower = better fit) versus zero-shot retrieval ($y$) across
+four benchmarks; Spearman $\rho$ shown per panel, chance dotted.
+\swetem{} and engram TEM achieve the strongest retrieval despite not
+being the best-fitting models; the best-fitting sequence baselines are
+not the strongest retrievers.}
 \label{fig:fitretrieve}
 \end{figure}
 
-\paragraph{What matters: sparsity yes, wiring pattern little.}
-At fixed memory, the small-world mask matches or beats its
-density-matched Erd\H{o}s--R\'{e}nyi control within seed noise on pooled
-metrics across four benchmarks (the pattern shows only at retention
-edges), while both beat dense models -- \emph{being} sparse is the
-effect. $k$-WTA engram memory, not Hebbian decay, carries retention
-(Figure~\ref{fig:headline}b): BWT $-0.01..-0.06$ (engram) vs
-$-0.12..-0.13$ (Hebbian) vs $-0.17$ (Transformer). The low-rank
-relation pathway beats the dense one on pooled ZS/ACC/BWT with
+\paragraph{Sparsity and wiring pattern.}
+At fixed memory, the small-world mask matches or exceeds its
+density-matched Erd\H{o}s--R\'{e}nyi control within seed variability on
+pooled metrics across four benchmarks (the pattern appears only in
+retention-edge comparisons), while both outperform dense models,
+indicating that sparsity itself drives the effect. Retention is carried
+by $k$-WTA engram memory rather than Hebbian decay
+(Figure~\ref{fig:headline}b): BWT is $-0.01$ to $-0.06$ (engram) versus
+$-0.12$ to $-0.13$ (Hebbian) and $-0.17$ (Transformer). The low-rank
+relation pathway outperforms the dense pathway on pooled ZS/ACC/BWT with
 $63{,}168$ vs $31{,}129{,}600$ relation parameters ($493\times$).
 
-\paragraph{Architectural levers (ablation).}
+\paragraph{Ablation of architectural levers.}
 An ablation of three levers---iterative attractor cleanup of the
 chained readout (0/2/3 Hopfield steps), full vs factorised relation
 pathway, and k-WTA state sparsity at 25\% of $n_g$---across 6 arms
-$\times$ 3 seeds $\times$ both established protocols is reported in
+$\times$ 3 seeds $\times$ both protocols is reported in
 Appendix~\ref{app:ablation}.
 
-\subsection{Mechanistic Interpretability (Stage 15)}
+\subsection{Mechanistic Interpretability}
 \label{sec:interp}
 
-Four checkpoint-only diagnostics open the trained models; Figure~\ref{fig:interp}
-shows the signatures and Table~\ref{tab:interp} summarises them (full tables
-in Appendix~\ref{app:interp}).
+Four checkpoint-only diagnostics characterise the trained models;
+Figure~\ref{fig:interp} shows the signatures and Table~\ref{tab:interp}
+summarises them (full tables in Appendix~\ref{app:interp}).
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_interpretability.png}
 \caption{\textbf{Mechanistic interpretability of trained SW-ETEM.}
 (a)~Confidence-gate AUROC for covered versus uncovered queries: engram
-arms are calibrated ($0.75$--$0.87$), while Hebbian controls sit at
+arms are calibrated ($0.75$--$0.87$), while Hebbian controls remain near
 chance ($0.53$--$0.57$).
 (b)~Retention of the first WN18RR task E0 across continual stages
-(5 seeds, mean $\pm$ s.d.): engram memory holds, Hebbian decay forgets.
+(5 seeds, mean $\pm$ s.d.): engram memory remains stable while Hebbian
+decay forgets.
 (c)~Multi-hop rollout drift on WN18RR: attractor cleanup triples the
 first chained hop ($0.028\to0.086$) but hops 2--4 stay near $0.014$.
 (d)~Top recurrent units carry $1.39$--$1.42$ bits/spike of spatial
-information with gridness near zero ($-0.05$--$+0.02$): a place-like
-code, not grid cells.}
+information with gridness near zero ($-0.05$--$+0.02$), consistent with
+a place-like rather than grid-cell representation.}
 \label{fig:interp}
 \end{figure}
 
 \begin{table}[t]
 \centering
 \small
-\caption{Stage-15 diagnostic summary (checkpoint-only analyses). Full
-per-arm tables in Appendix~\ref{app:interp}.}
+\caption{Diagnostic summary of the trained models (checkpoint-only
+analyses). Full per-arm tables in Appendix~\ref{app:interp}.}
 \label{tab:interp}
 \begin{tabular}{llc}
 \toprule
@@ -434,10 +440,10 @@ Chained hops 2--4 & attractor 2 / 3 steps & $\approx$0.014 / $\approx$0.016 \\
 \end{tabular}
 \end{table}
 
-\paragraph{Place-like state, not grid cells.} The top recurrent units
-tile both grids with $1.39$--$1.42$ bits/spike of spatial information
-yet show no hexagonal gridness (rotation score $-0.05$--$+0.02$): the
-state is a place code, not a grid-cell code.
+\paragraph{Spatial coding.} The top recurrent units tile both grids with
+$1.39$--$1.42$ bits/spike of spatial information yet show no hexagonal
+gridness (rotation score $-0.05$--$+0.02$): the representation is
+place-like rather than grid-cell-like.
 
 \paragraph{Engram geometry and gate calibration.} EngramHopfield slot
 keys stay near-orthogonal across the five WN18RR tasks (within-task
@@ -455,17 +461,18 @@ real and front-loaded.
 \section{Discussion}
 \label{sec:discussion}
 
-\swetem{}'s retrieval advantage is real but not universal: on FB15k-237
-budget-matched replay wins ZS outright (0.1219 vs 0.0320) -- the one
-benchmark where raw relational supervision is dense enough that
-replaying sequences beats reading a successor memory, and where our
-relation pathway is compared against a 92$\times$-chance replay
-baseline. Second, model-chained (autonomous) composition remains weak:
-without the ground-truth prefix, per-hop argmax chaining sits near
-chance on family trees and only $12$--$19\times$ chance on WN18RR --
-guided-prefix retrieval is solved; autonomous chaining is not. Third,
-coverage limits raw Top-1 on the largest graphs; reporting \tocr{}
-alongside raw Top-1 is essential. Future work: closing the chaining gap
+The retrieval advantage of \swetem{} is consistent across four of the
+five benchmarks but not universal: on FB15k-237, budget-matched replay
+achieves higher ZS (0.1219 vs 0.0320)---the one benchmark where raw
+relational supervision is dense enough that replaying sequences
+outperforms reading a successor memory, and where our relation pathway
+is compared against a 92$\times$-chance replay baseline. Second,
+model-chained (autonomous) composition remains weak: without the
+ground-truth prefix, per-hop argmax chaining sits near chance on family
+trees and only $12$--$19\times$ chance on WN18RR---guided-prefix
+retrieval is substantially solved, whereas autonomous chaining remains
+unsolved. Third, coverage limits raw Top-1 on the largest graphs;
+reporting \tocr{} alongside raw Top-1 is essential. Future work: closing the chaining gap
 (attractor cleanup, Sec.~\ref{app:ablation}), scaling the relation
 pathway budget, and a full KGE comparison (TransE/ComplEx
 \cite{bordes2013transe,trouillon2016complex}) to anchor absolute
@@ -486,7 +493,7 @@ reproducible by fit, weight consolidation, or replay alone.
 \section{Full result tables}
 \label{app:full}
 
-\paragraph{A.1 Grid $10{\times}10$ (Stage 8; ZS $|$cov, chance 0.01).}
+\paragraph{A.1 Grid $10{\times}10$ (ZS \tocr{}, chance 0.01).}
 \begin{center}\small
 \begin{tabular}{lccccc}
 \toprule
@@ -503,7 +510,7 @@ transformer       & 103,904 & \textbf{0.916} & 0.013 & 0.011 & $+0.007$ \\
 \end{tabular}
 \end{center}
 
-\paragraph{A.2 Family trees (Stage 9; ZS transitive Top-1, chance 0.028).}
+\paragraph{A.2 Family trees (ZS transitive Top-1, chance 0.028).}
 \begin{center}\small
 \begin{tabular}{lccccc}
 \toprule
@@ -520,7 +527,7 @@ transformer         & 103,904 & \textbf{0.129} & 0.109 & 0.088 & $-0.169$ \\
 \end{tabular}
 \end{center}
 
-\paragraph{A.3 WN18RR (Stage 10; ZS link \tocr{}, chance 0.0012, coverage 0.062).}
+\paragraph{A.3 WN18RR (ZS link \tocr{}, chance 0.0012, coverage 0.062).}
 \begin{center}\small
 \begin{tabular}{lccccc}
 \toprule
@@ -536,7 +543,7 @@ transformer       & 108,032 & 1.2120 & 0.0391 & 0.0339 & $-0.0509$ \\
 \end{tabular}
 \end{center}
 
-\paragraph{A.4 Complex $12{\times}12$ 4-room grid (Stage 11; doorway ZS \tocr{}, chance 0.0083).}
+\paragraph{A.4 Complex $12{\times}12$ 4-room grid (doorway ZS \tocr{}, chance 0.0083).}
 \begin{center}\small
 \begin{tabular}{lccccc}
 \toprule
@@ -553,7 +560,7 @@ hopfield\_transformer & 342,962 & 0.7209 & 0.3556 & \textbf{0.5556} & 0.0798 \\
 \end{tabular}
 \end{center}
 
-\paragraph{A.5 Wikidata royal pedigrees (Stage 12a; ZS transitive, chance 0.0040, coverage 0.069).}
+\paragraph{A.5 Wikidata royal pedigrees (ZS transitive, chance 0.0040, coverage 0.069).}
 \begin{center}\small
 \begin{tabular}{lcccccc}
 \toprule
@@ -575,7 +582,7 @@ active parameters than dense \texttt{engram\_tem} and leads ZS,
 uncle\_aunt ($0.081$) $>$ cousin ($0.056$) $>$ great\_grandparent
 ($0.042$).\normalsize
 
-\paragraph{A.6 FB15k-237 (Stage 12b; ZS link Top-1, chance 0.0013, coverage 0.067).}
+\paragraph{A.6 FB15k-237 (ZS link Top-1, chance 0.0013, coverage 0.067).}
 \begin{center}\small
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{llcccccc}
@@ -597,8 +604,8 @@ sw\_etem\_full$^\dagger$ & 3,932,162 & 31,129,600 & \textbf{0.9974} & 0.0279 & \
 \texttt{sw\_etem} uses $493\times$ fewer relation parameters
 ($63{,}168$ vs $31{,}129{,}600$) and matches the dense variant on
 Val MSE and pooled ZS/ACC/BWT (ZS $+0.0041$, ACC $+0.0033$, BWT
-$+0.0128$); budget-matched replay is the sole arm that wins outright
-(ZS $0.1219$, ACC $0.1264$).\normalsize
+$+0.0128$); budget-matched replay is the only arm that outperforms
+\swetem{} (ZS $0.1219$, ACC $0.1264$).\normalsize
 
 \section{Protocols and metrics}
 \label{app:protocol}
@@ -624,8 +631,7 @@ entry/jump id (trees: 4 walk relations + entry = 5; WN18RR: 22 + jump
 \section{Hyperparameters and reproducibility}
 \label{app:repro}
 
-Recipe fixed at Stage 6/7.5/8 and used unchanged through Stage 14
-(Stage 15 only analyses existing checkpoints): successor binding;
+Training recipe held fixed across all experiments: successor binding;
 full-sequence MSE; linear $W_{out}$; gated readout with scale matching
 and learnable gate $\gamma_{gate},\tau$ (initialised 4.0, 0.5); state
 decay $\gamma_{state}{=}0.9$; Adam, lr $10^{-3}$, grad clip 1.0;
@@ -648,11 +654,11 @@ eval-only, mid-training incl.\ optimizer), W\&B logging of per-seed
 metrics, tables and plot artifacts. All seeds, configs and raw
 per-stage $R$ matrices ship with the release.
 
-\section{Architectural ablation (Stage 14)}
+\section{Architectural ablation}
 \label{app:ablation}
 
-Six arms $\times$ 3 seeds $\times$ both established protocols
-(family trees now relation-aware: 4 walk relations + entry id;
+Six arms $\times$ 3 seeds $\times$ both protocols
+(family trees relation-aware: 4 walk relations + entry id;
 WN18RR: 22 + jump), ablating (i) attractor cleanup steps
 $\{0,2,3\}$ on the model-chained readout, (ii) full vs factorised
 (rank 64) relation pathway, (iii) k-WTA state sparsity at 25\% of
@@ -682,8 +688,9 @@ combined    & 0.202 & \textbf{0.051} & $-0.133$ & 0.392 &
 
 Three observations. (1)~Attractor cleanup raises chained Top-1
 monotonically on WN18RR ($+29\%$ at 3 steps; combined $+49\%$) but
-does not move family trees, where chaining sits at $1.3$--$1.8\times$
-\chance{} -- cleanup fixes drift, not the absence of a bound answer.
+has no effect on family trees, where chaining sits at $1.3$--$1.8\times$
+\chance{}---cleanup reduces drift but does not compensate for the absence
+of a bound answer.
 (2)~Factorisation at fixed rank 64 \emph{improves} trees guided
 retrieval and cuts forgetting $3.3\times$ (best per-relation lifts on
 the hardest relations: grandparent $0.083\to0.194$) while halving
@@ -693,16 +700,16 @@ $44\times$ fewer relation parameters on WN18RR. (3)~k-WTA sparsity
 posts the best validation loss on \emph{both} benchmarks while splitting
 continual ACC (trees $-47\%$, WN18RR $+27\%$, best raw ZS 0.0664) --
 the fit--retrieve dissociation reproduced inside a single model family.
-No lever is required for the headline results: every arm stays
-$\ge6.6\times$ (trees) / $\ge56\times$ (WN18RR) \chance{} guided.
+No single lever is required for the main results: every arm remains
+$\ge6.6\times$ (trees) / $\ge56\times$ (WN18RR) above \chance{} under
+guided retrieval.
 
-\section{Mechanistic interpretability (Stage 15)}
+\section{Mechanistic interpretability}
 \label{app:interp}
 
-Four diagnostics run on already-trained checkpoints only (Stages
-10/11/13/14; the grid random-sparse arm is not a Stage-13 arm and was
-re-trained under the exact Stage-13 protocol, seed 42, with provenance
-printed at run time).
+Four diagnostics are computed from already-trained checkpoints only; the
+grid random-sparse arm was re-trained under the same protocol (seed 42)
+with provenance recorded at run time.
 
 \paragraph{Spatial rate maps.}
 Seeded exploration walks give mean $g_t$ per lattice cell; spatial
@@ -714,12 +721,12 @@ rotation autocorrelation score of the top-10 units.
 \toprule
 Grid & Model & Info (bits/spike) & Active $g_t$ & Gridness \\
 \midrule
-$10{\times}10$ (S13) & sw\_etem             & 1.387 & 0.778 & $+0.021$ \\
-$10{\times}10$ (S13) & engram\_tem          & 1.406 & 0.779 & $-0.022$ \\
-$10{\times}10$ (S13) & random\_sparse\_etem$^\dagger$ & 1.395 & 0.772 & $-0.004$ \\
-multi-room (S11)     & sw\_etem             & 1.421 & 0.785 & $-0.040$ \\
-multi-room (S11)     & engram\_tem          & 1.420 & 0.777 & $-0.040$ \\
-multi-room (S11)     & random\_sparse\_etem & 1.407 & 0.776 & $-0.055$ \\
+$10{\times}10$ & sw\_etem             & 1.387 & 0.778 & $+0.021$ \\
+$10{\times}10$ & engram\_tem          & 1.406 & 0.779 & $-0.022$ \\
+$10{\times}10$ & random\_sparse\_etem$^\dagger$ & 1.395 & 0.772 & $-0.004$ \\
+multi-room     & sw\_etem             & 1.421 & 0.785 & $-0.040$ \\
+multi-room     & engram\_tem          & 1.420 & 0.777 & $-0.040$ \\
+multi-room     & random\_sparse\_etem & 1.407 & 0.776 & $-0.055$ \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -729,7 +736,7 @@ fields with no hexagonal structure, and the wiring pattern (small-world
 vs dense vs random-sparse) does not change the spatial content.
 
 \paragraph{Engram slot orthogonality (WN18RR $E0\!\to\!E4$, exact
-per-stage memory snapshots).}
+memory snapshots after each continual stage).}
 
 \begin{center}\small
 \begin{tabular}{lccc}
@@ -776,7 +783,7 @@ $\alpha$) while the Hebbian arms sit at chance with $\alpha$ pinned at
 $0.22$--$0.25$ regardless of coverage --- the gate and the engram
 co-adapt.
 
-\paragraph{Multi-hop rollout drift (WN18RR, Stage-14 arms).}
+\paragraph{Multi-hop rollout drift (WN18RR, ablation arms).}
 Cosine of the readout with the true entity at each hop, mean over
 5 tasks $\times$ 150 paths ($t_{ctx}=200$).
 
@@ -800,9 +807,9 @@ $\approx0.014$: the attractor gain is real and front-loaded, and the
 compounding error comes from the model's own argmax choices rather
 than depth alone.
 
-\paragraph{Retention (Stage-10 $R$ matrices, 5 seeds).}
+\paragraph{Retention (continual $R$ matrices, 5 seeds).}
 Engram arms are flat (sw\_etem ACC $0.037\to0.052$) while the Hebbian
-controls collapse (vanilla\_tem E0-specific retention
+controls degrade sharply (vanilla\_tem E0-specific retention
 $0.080\to0.006$ by E2), the behavioural signature of the slot
 geometry above.
 
