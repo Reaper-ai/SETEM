@@ -272,9 +272,8 @@ backward transfer $\mathrm{BWT} = \mathrm{mean}_{j<K-1}
 \caption{Zero-shot retrieval across benchmarks (mean over seeds;
 \swetem{} = small-world + engram + gated readout). ``Best baseline'' =
 best GRU/Transformer-style arm (budget-matched replay where noted).
-Active parameters exclude relation-specific factors (FB15k-237 adds
-$63{,}168$ shared low-rank relation parameters). Full tables in
-Appendix~\ref{app:full}.}
+Active parameters include the $63{,}168$ shared low-rank relation
+parameters for FB15k-237; full tables in Appendix~\ref{app:full}.}
 \label{tab:summary}
 \setlength{\tabcolsep}{3.5pt}
 \footnotesize
@@ -451,7 +450,7 @@ $1.39$--$1.42$ bits/spike of spatial information yet show no hexagonal
 gridness (rotation score $-0.05$--$+0.02$): the representation is
 place-like rather than grid-cell-like.
 
-\paragraph{Engram geometry and gate calibration.} EngramHopfield slot
+\paragraph{Engram geometry and gate calibration.} Engram/Hopfield slot
 keys stay near-orthogonal across the five WN18RR tasks (within-task
 $0.004$ vs cross-task $0.008$ cosine, Jaccard overlap $0.097$) while
 later tasks reuse the hot slots filled during E0/E1---retention as new
@@ -710,6 +709,9 @@ guided retrieval.
 
 \section{Mechanistic interpretability}
 \label{app:interp}
+\begingroup
+\setlength{\topsep}{0pt}
+\renewcommand{\arraystretch}{0.82}
 
 Four diagnostics are computed from already-trained checkpoints only; the
 grid random-sparse arm was re-trained under the same protocol (seed 42)
@@ -734,6 +736,7 @@ multi-room     & random\_sparse\_etem & 1.407 & 0.776 & $-0.055$ \\
 \bottomrule
 \end{tabular}
 \end{center}
+\vspace{-3pt}
 
 $^\dagger$~fallback-trained. Every arm carries informative place-like
 fields with no hexagonal structure, and the wiring pattern (small-world
@@ -757,6 +760,7 @@ vanilla\_tem (Hebbian) & ---   & ---   & --- \\
 \\[2pt]
 {\footnotesize --- = not applicable: Hebbian memory has no slot bank.}
 \end{center}
+\vspace{-3pt}
 
 The 256-slot bank fills within E0/E1 (190 then 66 slots first
 touched; later tasks only 20--34) and later tasks \emph{reuse} the
@@ -784,6 +788,7 @@ WN18RR & hopfield\_transformer & 0.791 & 0.157 & 0.100 & $+0.15$ \\
 \bottomrule
 \end{tabular}
 \end{center}
+\vspace{-3pt}
 
 The gate is calibrated \emph{iff} a structured memory exists: engram
 models separate covered from missed queries ($2.1\times$ in mean
@@ -807,6 +812,7 @@ chained, attractor 3   & \textbf{0.084} & 0.013 & 0.016 & 0.020 \\
 \bottomrule
 \end{tabular}
 \end{center}
+\vspace{-3pt}
 
 Guided curves are bit-identical across the three arms
 (max~$|\Delta| = 0$), verifying that cleanup runs only inside the
@@ -820,5 +826,7 @@ Engram arms are flat (sw\_etem ACC $0.037\to0.052$) while the Hebbian
 controls degrade sharply (vanilla\_tem E0-specific retention
 $0.080\to0.006$ by E2), the behavioural signature of the slot
 geometry above.
+
+\endgroup
 
 \end{document}
