@@ -139,14 +139,13 @@ maintains small-world recurrent connections; the hippocampus (DG/CA3)
 binds experience into sparse engram ensembles via k-WTA pattern
 separation and Modern-Hopfield attractors.
 (b)~Core computational architecture: observation $x_t$ drives a
-Watts--Strogatz sparse recurrent state ($\rho=0.125$, annotated
-$p=0.125$ in panel a); a $k$-WTA Modern-Hopfield engram memory
-retrieves successor observations; a confidence-gated, scale-matched
-readout blends the structural projection with memory.
+Watts--Strogatz sparse recurrent state ($\rho=0.125$); a $k$-WTA
+Modern-Hopfield engram memory retrieves successor observations; a
+confidence-gated, scale-matched readout blends the structural projection
+with memory.
 (c)~Low-rank multi-relational factorisation:
-$W_{r_t}=S\odot(U\operatorname{diag}(v_{r_t})V^\top)$ uses $493\times$
-fewer relation parameters than a dense per-relation pathway on FB15k-237
-($63{,}168$ vs $31{,}129{,}600$).
+$W_{r_t}=S\odot(U\operatorname{diag}(v_{r_t})V^\top)$ uses fewer
+relation parameters than a dense pathway.
 (d)~Zero-shot protocol: transitive/held-out relations are removed from
 all training walks, so queries test generalisation to relations never
 traversed.}
