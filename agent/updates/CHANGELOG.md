@@ -826,10 +826,10 @@ baselines/EWC/replay), so every gap is attributable to a lever:
   / n_rel 23), guided + chained eval with `cleanup()` ONLY in the
   chained loop, R probes guided-only with memory snapshot/restore,
   unified tables, 2×2 plot, ckpt/resume + demo resume tests, W&B.
-- `paper/paper.tex` + `paper/report.tex` + `paper/refs.bib` — arXiv
-  paper (7 pp, key results in body, full tables in appendices) and
-  co-author report (14 pp, every stage table + figure); both compile
-  clean (pdflatex + bibtex).
+- `paper/paper.tex` + `paper/refs.bib` — arXiv paper (key results in
+  body, full tables in appendices); the comprehensive co-author report
+  from this revision is now maintained at `agent/docs/full_report.md`.
+  Both compiled clean with pdflatex + bibtex.
 
 **Full run** — 36/36 model-seeds, 5,421 s (GPU), W&B
 `different-plasma-33` (yqu9gb6m), plot
@@ -929,7 +929,8 @@ Stage-15 section + module row + Phase/Active-Task refresh.
   Hopfield beta.
 - `paper/refs.bib`: replaced erroneous `george2021tem` with
   `whittington2020tem` (Whittington et al., Cell 2020,
-  arXiv:1912.00807); updated cites in paper.tex and report.tex.
+  arXiv:1912.00807); updated cites in paper.tex and the then-current
+  co-author report (now `agent/docs/full_report.md`).
 - Fixed FB15k-237 SW-ETEM ZS in Table 1/discussion from 0.0538
   (vanilla_tem value) to 0.0320 (24× chance); Table 1/A.6 widths;
   Erdős--Rényi typo; anonymized author placeholder; hyperparameter
@@ -949,3 +950,36 @@ Stage-15 section + module row + Phase/Active-Task refresh.
 - Added `caption` package with `font=footnotesize` (9 pt vs 11 pt body)
   to both paper and report; regenerated headline figure with neutral
   "replay best" annotation.
+
+### Paper refinement and report migration — 2026-12-25
+
+**Changed**
+- Replaced Fig. 1 with the new four-panel architecture image
+  (`paper/figures/sw_etem_architecture.png`) and aligned the caption
+  with its panels (MEC small-world circuitry, DG/CA3 engram binding,
+  core pipeline, factorisation, zero-shot protocol).
+- Corrected FB15k-237 SW-ETEM active parameter count in Table 1 from
+  40,962 to 104,130 (excluding 63,168 shared low-rank relation
+  parameters, now stated in the caption); updated the parameter-saving
+  range to 35–58% throughout.
+- Replaced Fig. 4b with the exact Stage-15 engram slot-key cosine
+  heatmap over WN18RR tasks E0–E4, recomputed from Stage-13 memory
+  snapshots in `paper/make_figures.py`; updated the caption to support
+  the 0.004 within-task / 0.008 cross-task cosine claim.
+- Added TEM-t citation (Whittington, Warren & Behrens, 2022,
+  arXiv:2112.04035) and a two-sentence distinction covering the
+  fixed-budget k-WTA slot bank and scale-matched confidence gate.
+- Tidied Appendix D row alignment and Appendix E slot-orthogonality
+  table spacing/note plus `α|cov` / `α|miss` gate-column formatting;
+  fixed PDF bookmark math warning for the k-WTA subsection heading.
+- Verified prior text/table fixes in compiled output: Appendix A
+  thousands separators, arXiv/ComplEx/β symbols, and Table 1 Grid row
+  ordering.
+
+**Docs / cleanup**
+- Migrated the comprehensive co-author report to maintained Markdown
+  at `agent/docs/full_report.md`; removed `paper/report.tex` and
+  `paper/report.pdf` and updated README, MEMORY, Stage-15 doc and
+  CHANGELOG references.
+- Recompiled `paper/paper.pdf` cleanly (14 pp, no undefined references
+  or overfull/underfull boxes).

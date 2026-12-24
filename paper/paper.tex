@@ -41,7 +41,7 @@ protocol---transitive relations held out of every training walk---we
 evaluate on five benchmarks ranging from synthetic grids to the real
 knowledge graphs WN18RR and FB15k-237. \swetem{} outperforms GRU/Transformer
 baselines by up to $38\times$ conditioned zero-shot \topone{} while using
-44--58\% fewer active parameters than its dense counterpart, exceeds chance
+35--58\% fewer active parameters than its dense counterpart, exceeds chance
 by $9$--$50\times$ on every benchmark, and retains a $1.8$--$9.8\times$
 retrieval margin over upgraded continual-learning baselines (EWC,
 budget-matched experience replay, and a memory-equipped Transformer
@@ -112,7 +112,7 @@ benchmarks; baselines upgraded with EWC \cite{kirkpatrick2017ewc} and
 budget-matched replay \cite{mnih2015dqn,vitter1985reservoir} at exactly
 the memory's float budget, plus a memory-equipped Transformer control.
 \item \textbf{Findings, including limitations.} Large zero-shot retrieval
-margins at 44--58\% fewer active parameters; a robust fit--retrieve
+margins at 35--58\% fewer active parameters; a robust fit--retrieve
 dissociation; the parameter savings stem from sparsity rather than the
 specific wiring pattern; engram memory drives retention; factorised
 relations match dense ones at $493\times$ fewer parameters. We also report
@@ -134,13 +134,13 @@ biological motivation onto the architecture.
 \centering
 \includegraphics[width=\textwidth]{figures/sw_etem_architecture.png}
 \caption{\textbf{SW-ETEM architecture and its biological analogs.}
-(a)~Biological circuit mapping: entorhinal cortex maintains a sparse
-small-world recurrent state $g_t$; the hippocampus binds that state to
-observations in competitive engram ensembles; readout is gated by
-retrieval confidence.
-(b)~SW-ETEM pipeline: observation $x_t$ drives a Watts--Strogatz sparse
-recurrent state ($\rho=0.125$, annotated $p=0.125$ in panel a);
-a $k$-WTA Modern-Hopfield engram memory
+(a)~Biological circuit mapping: medial entorhinal cortex (MEC)
+maintains small-world recurrent connections; the hippocampus (DG/CA3)
+binds experience into sparse engram ensembles via k-WTA pattern
+separation and Modern-Hopfield attractors.
+(b)~Core computational architecture: observation $x_t$ drives a
+Watts--Strogatz sparse recurrent state ($\rho=0.125$, annotated
+$p=0.125$ in panel a); a $k$-WTA Modern-Hopfield engram memory
 retrieves successor observations; a confidence-gated, scale-matched
 readout blends the structural projection with memory.
 (c)~Low-rank multi-relational factorisation:
@@ -186,7 +186,7 @@ $r_{rel}(2n_g+n_r)$ parameters rather than $n_r n_g^2$---$63{,}168$ vs
 $31{,}129{,}600$ ($493\times$ fewer) on FB15k-237. Walk-entry and
 teleport steps use a dedicated jump relation id.
 
-\subsection{$k$-WTA Modern Hopfield Engram Memory (Hippocampal Analog)}
+\subsection{\texorpdfstring{$k$}{k}-WTA Modern Hopfield Engram Memory (Hippocampal Analog)}
 \label{sec:engram}
 
 The memory plays the role of the hippocampal formation. Each binding
@@ -216,6 +216,12 @@ inverse temperature (\texttt{engram\_beta}), $m_t$ is the retrieved
 successor observation, and $c_t\in[0,1]$ is the retrieval confidence
 (peaked when one slot dominates). A Hebbian decay memory
 \cite{dayan1993successor} serves as the unstructured control.
+TEM-t relates transformers to models and neural representations of the
+hippocampal formation via a fast-weight associative memory
+\cite{whittington2022temt}. In contrast, \swetem{} keeps memory separate
+from attention as a fixed-budget bank of $n_s$ k-WTA slots and adds a
+scale-matched confidence gate that decides when memory should override
+the structural readout.
 
 \subsection{Scale-Matched, Confidence-Gated Readout}
 \label{sec:readout}
@@ -268,7 +274,9 @@ backward transfer $\mathrm{BWT} = \mathrm{mean}_{j<K-1}
 \caption{Zero-shot retrieval across benchmarks (mean over seeds;
 \swetem{} = small-world + engram + gated readout). ``Best baseline'' =
 best GRU/Transformer-style arm (budget-matched replay where noted).
-Full tables in Appendix~\ref{app:full}.}
+Active parameters exclude relation-specific factors (FB15k-237 adds
+$63{,}168$ shared low-rank relation parameters). Full tables in
+Appendix~\ref{app:full}.}
 \label{tab:summary}
 \setlength{\tabcolsep}{3.5pt}
 \footnotesize
@@ -281,7 +289,7 @@ Grid $10{\times}10$ (held-out edges)   & 0.010 & 0.492 & 49$\times$ & 0.013 & 10
 Family trees (transitive)              & 0.028 & 0.252 &  9$\times$ & 0.111 & 10,242 \\
 WN18RR (link prediction)               & 0.0012 & 0.0597 & 50$\times$ & 0.0391 & 40,962 \\
 Royal pedigrees (transitive)           & 0.0040 & 0.0533 & 13$\times$ & 0.0467$^\dagger$ & 18,434 \\
-FB15k-237 (link prediction)            & 0.0013 & 0.0320 & 24$\times$ & \textbf{0.1219}$^\ddagger$ & 40,962 \\
+FB15k-237 (link prediction)            & 0.0013 & 0.0320 & 24$\times$ & \textbf{0.1219}$^\ddagger$ & 104,130 \\
 \bottomrule
 \end{tabular}
 \\[2pt]
@@ -297,7 +305,7 @@ a baseline outperforms \swetem{} (Sec.~\ref{sec:discussion}).}
 Figure~\ref{fig:headline}a).}
 \swetem{} exceeds chance by $9$--$50\times$ on every benchmark and
 outperforms the strongest plain sequence baselines by $1.5$--$38\times$,
-at 44--58\% fewer active parameters than its dense counterpart. On WN18RR,
+at 35--58\% fewer active parameters than its dense counterpart. On WN18RR,
 conditioned \tocr{} on \emph{covered} queries (final hop observed in the
 context walk) reaches $0.41$--$0.44$ for engram models
 ($\sim$$350\times$ chance).
@@ -407,9 +415,9 @@ summarises them (full tables in Appendix~\ref{app:interp}).
 (a)~Confidence-gate AUROC for covered versus uncovered queries: engram
 arms are calibrated ($0.75$--$0.87$), while Hebbian controls remain near
 chance ($0.53$--$0.57$).
-(b)~Retention of the first WN18RR task E0 across continual stages
-(5 seeds, mean $\pm$ s.d.): engram memory remains stable while Hebbian
-decay forgets.
+(b)~Engram slot-key cosine across WN18RR tasks E0--E4 (mean within-task
+$0.004$, cross-task $0.008$): slot keys remain near-orthogonal while
+later tasks reuse the shared slot bank.
 (c)~Multi-hop rollout drift on WN18RR: attractor cleanup triples the
 first chained hop ($0.028\to0.086$) but hops 2--4 stay near $0.014$.
 (d)~Top recurrent units carry $1.39$--$1.42$ bits/spike of spatial
@@ -677,11 +685,9 @@ Arm & guided \tocr{} & chained & BWT & guided \tocr{} & chained & ACC \\
 base        & 0.224 & 0.051 & $-0.122$ & 0.474 & 0.015 & 0.045 \\
 attractor2  & 0.224 & 0.049 & $-0.122$ & 0.474 & 0.017 & 0.045 \\
 attractor3  & 0.224 & 0.049 & $-0.122$ & 0.474 & \textbf{0.019} & 0.045 \\
-factorised  & \textbf{0.242} & 0.044 & \textbf{$-0.037$} &
- 0.242 & 0.019 & 0.047 \\
+factorised  & \textbf{0.242} & 0.044 & \textbf{$-0.037$} & 0.242 & 0.019 & 0.047 \\
 gk\_sparse  & 0.183 & 0.037 & $-0.199$ & 0.454 & 0.011 & \textbf{0.057} \\
-combined    & 0.202 & \textbf{0.051} & $-0.133$ & 0.392 &
- \textbf{0.022} & 0.043 \\
+combined    & 0.202 & \textbf{0.051} & $-0.133$ & 0.392 & \textbf{0.022} & 0.043 \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -739,15 +745,19 @@ vs dense vs random-sparse) does not change the spatial content.
 memory snapshots after each continual stage).}
 
 \begin{center}\small
+\setlength{\tabcolsep}{8pt}
 \begin{tabular}{lccc}
 \toprule
 Model & Within-task cos & Cross-task cos & Jaccard (off-diag) \\
 \midrule
 sw\_etem               & 0.004 & 0.008 & 0.097 \\
 hopfield\_transformer  & 0.037 & 0.038 & 0.066 \\
+\addlinespace
 vanilla\_tem (Hebbian) & ---   & ---   & --- \\
 \bottomrule
 \end{tabular}
+\\[2pt]
+{\footnotesize --- = not applicable: Hebbian memory has no slot bank.}
 \end{center}
 
 The 256-slot bank fills within E0/E1 (190 then 66 slots first

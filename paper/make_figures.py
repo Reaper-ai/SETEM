@@ -14,6 +14,8 @@ Data sources:
   Stage 8/9  — paper Tables A.1/A.2 (no summary.json on disk)
   Stage 10   — results/stage10_wn18rr/{summary.json, <arm>_seed*/results.json}
   Stage 11   — results/stage11_complex_grid/summary.json
+  Stage 13/15 — results/stage13_continual_baselines/wn18rr/sw_etem_seed42/
+                ckpt_stage1..5.pt (slot geometry + results/stage15_interpretability/summary.json)
 """
 from __future__ import annotations
 
@@ -277,6 +279,66 @@ def fig_fit_retrieve() -> None:
 # ----------------------------------------------------------------------
 # 3. Mechanistic interpretability (Stage 15)
 # ----------------------------------------------------------------------
+def _engram_slot_geometry() -> np.ndarray:
+    """Recompute the Stage-15 WN18RR task x task slot-key cosine matrix.
+
+    Mirrors ``compute_engram_orthogonality`` (snapshot mode) exactly:
+    per-task slot sets are each task's top-quartile count delta, capped
+    at the slots it touched; entries are mean cosine between normalized
+    final slot keys. Uses CUDA when available to match the checkpoint
+    provenance reported in the paper (tie-breaking in ``topk``).
+    """
+    import torch
+    import torch.nn.functional as F
+
+    ckpt_dir = (ROOT / "results" / "stage13_continual_baselines"
+                / "wn18rr" / "sw_etem_seed42")
+    snaps = []
+    for k in range(1, 6):
+        ck = torch.load(ckpt_dir / f"ckpt_stage{k}.pt",
+                        map_location="cpu", weights_only=False)
+        snaps.append(ck["memory"])
+
+    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    n_tasks = len(snaps)
+    n_slots = int(snaps[-1]["E"].shape[0])
+    counts_after = [s["counts"].to(dev).float() for s in snaps]
+
+    hist = torch.zeros(n_tasks, n_slots, device=dev)
+    base_c = torch.zeros(n_slots, device=dev)
+    for k in range(n_tasks):
+        hist[k] = (counts_after[k] - base_c).clamp_min(0.0)
+        base_c = counts_after[k]
+
+    q = max(2, n_slots // 4)
+    owned = torch.zeros(n_tasks, n_slots, dtype=torch.bool, device=dev)
+    for k in range(n_tasks):
+        touched = torch.where(hist[k] > 0)[0]
+        if len(touched) == 0:
+            continue
+        take = min(q, len(touched))
+        top = touched[torch.topk(hist[k][touched], take).indices]
+        owned[k, top] = True
+
+    E = F.normalize(snaps[-1]["E"].to(dev), p=2, dim=-1)
+    cos = torch.full((n_tasks, n_tasks), float("nan"), device=dev)
+    for k in range(n_tasks):
+        for m in range(n_tasks):
+            ak, am = owned[k], owned[m]
+            if not bool(ak.any()) or not bool(am.any()):
+                continue
+            if k == m:
+                idx = torch.where(ak)[0]
+                n2 = len(idx)
+                if n2 > 1:
+                    C = E[idx] @ E[idx].T
+                    cos[k, k] = (float(torch.triu(C, 1).sum())
+                                 / (n2 * (n2 - 1) / 2))
+            else:
+                cos[k, m] = float((E[ak] @ E[am].T).mean())
+    return cos.cpu().numpy()
+
+
 def fig_interpretability() -> None:
     s15 = json.load(open(ROOT / "results" / "stage15_interpretability" / "summary.json"))
     fig, axes = plt.subplots(2, 2, figsize=(11.2, 7.3))
@@ -299,50 +361,39 @@ def fig_interpretability() -> None:
         ax.text(val + 0.012, y, f"{val:.2f}", va="center", ha="left",
                 fontsize=7.8, color=col, fontweight="bold")
     ax.axvline(0.5, color=C_CHANCE, ls="--", lw=1.0, zorder=2)
-    ax.text(0.5, len(rows) - 0.35, " chance", color=C_CHANCE,
+    ax.text(0.5, len(rows) - 0.22, " chance", color=C_CHANCE,
             fontsize=7.6, va="bottom")
     ax.set_yticks(ys)
     ax.set_yticklabels([r[0] for r in rows], fontsize=7.6)
+    ax.set_ylim(-0.55, len(rows))
     ax.set_xlim(0, 1.04)
     ax.set_xlabel("AUROC of gate $\\alpha_t$ (covered vs uncovered)")
     ax.set_title("(a) Confidence-gate calibration", loc="left")
     ax.grid(axis="y", visible=False)
 
-    # ---- (b) task-E0 retention curves ----
+    # ---- (b) engram slot-key orthogonality heatmap ----
     ax = axes[0, 1]
-    arms = [
-        ("SW-ETEM (engram)", "sw_etem", C_ETEM, "-", "o"),
-        ("Engram TEM", "engram_tem", C_ETEM2, "-", "s"),
-        ("SW-TEM (Hebbian)", "sw_tem", C_HEB2, "--", "^"),
-        ("Vanilla TEM (Hebbian)", "vanilla_tem", C_HEB, "--", "v"),
-    ]
-    stages = np.arange(5)
-    for label, arm, color, ls, mk in arms:
-        files = sorted(glob.glob(
-            str(ROOT / "results" / "stage10_wn18rr" / f"{arm}_seed*" / "results.json")))
-        curves = []
-        for f in files:
-            R = np.asarray(json.load(open(f))["R"], dtype=float)
-            curves.append([R[k - 1, 0] for k in range(1, 6)])
-        C = np.asarray(curves)
-        mean, sd = C.mean(0), C.std(0)
-        ax.plot(stages, mean, color=color, ls=ls, lw=1.9, marker=mk,
-                ms=5.0, mec="white", mew=0.6, label=label, zorder=3)
-        ax.fill_between(stages, mean - sd, mean + sd, color=color,
-                        alpha=0.11, lw=0, zorder=1)
-        if arm in ("sw_etem", "engram_tem"):
-            ax.annotate(f"{mean[-1]:.3f}", xy=(4.0, mean[-1]),
-                        xytext=(4.10, mean[-1]), fontsize=7.6,
-                        color=color, va="center", fontweight="bold")
-    ax.set_xticks(stages)
-    ax.set_xticklabels(["E0", "E1", "E2", "E3", "E4"])
-    ax.set_xlim(-0.25, 4.72)
-    ax.set_ylim(0, 0.105)
-    ax.set_xlabel("Continual stage")
-    ax.set_ylabel("Top-1 on task E0")
-    ax.set_title("(b) Engram holds; Hebbian interferes (5 seeds)",
+    cos = _engram_slot_geometry()
+    im = ax.imshow(cos, cmap="RdBu_r", vmin=-0.02, vmax=0.02,
+                   aspect="auto", interpolation="nearest")
+    n_tasks = cos.shape[0]
+    ax.set_xticks(range(n_tasks), [f"E{i}" for i in range(n_tasks)])
+    ax.set_yticks(range(n_tasks), [f"E{i}" for i in range(n_tasks)])
+    for i in range(n_tasks):
+        for j in range(n_tasks):
+            val = float(cos[i, j])
+            ax.text(j, i, f"{val:.3f}", ha="center", va="center",
+                    fontsize=7.8,
+                    color="white" if abs(val) > 0.016 else "#111827")
+    ax.set_xlabel("Task")
+    ax.set_ylabel("Task")
+    ax.set_title("(b) Engram slot-key cosine (WN18RR, E0$\\to$E4)",
                  loc="left")
-    ax.legend(loc="upper right", handlelength=1.8)
+    ax.grid(False)
+    cb = fig.colorbar(im, ax=ax, fraction=0.046, pad=0.03)
+    cb.set_label("slot-key cosine", fontsize=8)
+    cb.set_ticks([-0.02, 0.0, 0.02])
+    cb.ax.tick_params(labelsize=7)
 
     # ---- (c) multi-hop rollout drift ----
     ax = axes[1, 0]

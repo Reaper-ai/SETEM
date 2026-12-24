@@ -237,5 +237,5 @@ numbers instead of assumptions.
 - `experiments/plots/step15_engram_vs_hebbian.png` — appendix figure.
 - `results/stage15_interpretability/{summary.json,
   fallback/grid10x10_random_sparse_etem/}`.
-- `paper/paper.tex` (Appendix) + `paper/report.tex` — Stage-15 results
-  added per the every-stage Build Rule.
+- `paper/paper.tex` (Appendix) + `agent/docs/full_report.md` — Stage-15
+  results added per the every-stage Build Rule.

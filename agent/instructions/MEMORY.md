@@ -7,8 +7,9 @@
   4.1 s / full 82 s GPU, 4 checkpoint-agnostic analyses on existing
   Stage 10/11/13/14 checkpoints + one loud fallback training, flagship
   2×2 + appendix figure, W&B `floral-dream-37`) — all stages 1–15
-  complete; paper.pdf 7 pp, report.pdf 14 pp
-- **Last Updated:** 2026-12-18
+  complete; paper.pdf 14 pp; comprehensive co-author report maintained at
+  `agent/docs/full_report.md`
+- **Last Updated:** 2026-12-25
 - **Active Task:** Next options — relation-pathway rank scaling (Stage
   14 showed fixed rank 64 is fine for 5 relations / n_g 128 but halves
   WN18RR guided ZS at 23 relations / n_g 256: sweep rel_rank
@@ -507,11 +508,12 @@ Key findings (full reasoning in `agent/docs/stage11_complex_grid.md`):
 - Each module has a `if __name__ == "__main__":` demo block
 - Runs in <60s on CPU/GPU, <2 GB VRAM
 - **Package management: use `uv add <package>` — NEVER create requirements.txt**
-- **After EVERY stage: update `paper/paper.tex` (arXiv) and
-  `paper/report.tex` (co-author report) with the stage's key results —
-  main body for headline numbers, appendices for full tables — then
-  recompile both (`cd paper && pdflatex && bibtex && pdflatex ×2`) and
-  commit the refreshed PDFs with the stage. Stage 14 onwards.
+- **After EVERY stage: update `paper/paper.tex` (arXiv) with the stage's
+  key results — main body for headline numbers, appendices for full
+  tables — and update `agent/docs/full_report.md` + `agent/docs/stageN_*.md`
+  with the detailed narrative, then recompile
+  (`cd paper && pdflatex && bibtex && pdflatex ×2`) and commit the
+  refreshed PDF with the stage. Stage 14 onwards.
 
 ### Architecture
 ```
@@ -708,10 +710,10 @@ agent/            → this folder (memory, updates, docs)
 - Doc: `agent/docs/stage14_tem_variations.md`. Plot:
   `experiments/plots/step14_tem_variations.png` (2×2: trees guided vs
   chained × attractor / WN18RR 6 arms / params-vs-ACC Pareto / BWT).
-- **Paper artifacts:** `paper/paper.tex` (arXiv, 7 pp, key results in
-  main body + appendices) + `paper/report.tex` (co-author report, 14 pp,
-  all stage tables/figures) + shared `paper/refs.bib`; both compile
-  clean with pdflatex+bibtex.
+- **Paper artifacts:** `paper/paper.tex` + `paper/paper.pdf` (arXiv,
+  7 pp, key results in main body + appendices), shared `paper/refs.bib`,
+  and Markdown co-author report at `agent/docs/full_report.md`; paper
+  compiles clean with pdflatex+bibtex.
 
 ### Stage 15 Results (2026-12-18) — mechanistic interpretability (4 analyses, checkpoint-only + 1 fallback)
 - **4 utilities in `src/utils/interpretability.py`** (model + data in,
