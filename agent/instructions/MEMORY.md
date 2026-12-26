@@ -3,34 +3,35 @@
 ## Project: Small-World Engram Tolman-Eichenbaum Machine (SW-ETEM)
 
 ### Current State
-- **Phase:** Stage 15 — mechanistic interpretability suite ✅ (demo
-  4.1 s / full 82 s GPU, 4 checkpoint-agnostic analyses on existing
-  Stage 10/11/13/14 checkpoints + one loud fallback training, flagship
-  2×2 + appendix figure, W&B `floral-dream-37`) — all stages 1–15
-  complete; paper.pdf 14 pp; comprehensive co-author report maintained at
-  `agent/docs/full_report.md`
-- **Last Updated:** 2026-12-25
-- **Active Task:** Next options — relation-pathway rank scaling (Stage
-  14 showed fixed rank 64 is fine for 5 relations / n_g 128 but halves
-  WN18RR guided ZS at 23 relations / n_g 256: sweep rel_rank
-  ∝ vocabulary × state); attractor cleanup training-time integration
-  (eval-only lever helped WN18RR chained +29%, but per-hop analysis
-  shows the gain is front-loaded at hop 1 — hops 2–4 stay ≈0.014, so
-  cleanup must be taught, not bolted on); sparse `W_a`
-  kernel to bank the
-  ρ=0.125 FLOPs the mask currently only *encodes*; raise object-query coverage (headline t=200 / more paths
-  per object) so the object-ZS column has power (Stage 11 top1_cov sat
-  on ~5 pooled covered queries, ±0.4 seed std); autonomous multi-hop
-  chaining (chained clears chance but vanilla_tem chains best; trees
-  still near chance — open problem); budget
-  scaling study for the replay arm (grid replay held only 21/144 seqs —
-  does 4× budget close the WN18RR ACC tie into a lead?); calibrating
-  Hebbian confidence so its gate can open (Stage 15: Hebbian AUROC
-  0.53–0.57 ≈ chance — the gate tracks coverage only when a structured
-  memory exists, so calibrate τ per memory type or drop α for Hebbian);
-  WN18RR full-graph KGE comparison
-  (TransE/ComplEx) to anchor Top-1 0.060 against the literature;
-  finalize arXiv authors/abstract in paper/paper.tex.
+- **Phase:** All stages 1–19 complete; paper rewritten per REVISION.md;
+  paper.pdf 17 pp, clean compile (no undefined refs, no overfull/underfull
+  boxes); comprehensive co-author report at `agent/docs/full_report.md`;
+  generated tables at `agent/docs/generated_tables.md`.
+- **Last Updated:** 2026-12-26
+- **Active Task:** Finalize docs, compile paper.pdf, commit intended files
+  only (never deleted `src/**`, modified `wandb/*`, or the video).
+- **Completed since last MEMORY update:**
+  - Stage 16 component ablations (WN18RR relation-aware, 3 seeds 42-44
+    + 1-seed fixed_blend/slots/rank sweeps): all 14 arms finished,
+    results.json on disk, aggregated into results/aggregated_tables.json
+  - Stage 17 calibration + multihop: complete; ECE/Brier/reliability/
+    risk-coverage; gate detects coverage more than correctness
+    (AUROC_cov 0.80-0.85 vs AUROC_hit 0.51-0.69; alpha-acc corr 0.00-0.14)
+  - Stage 18 KGE baselines: TransE/ComplEx/RotatE on WN18RR/FB15k-237,
+    filtered MRR/Hits@k, single seed; separate protocol from TEM
+  - Stage 19 efficiency: fixed FLOP measurement (TorchDispatchMode);
+    stored MB, impl + analytic FLOPs/step, latency, throughput,
+    retrieval/update cost, train seconds/epoch on RTX 4050 Laptop seed 42
+  - paper/paper.tex comprehensively rewritten: central RQ, narrow claims,
+    biology as inspiration, raw + conditioned accuracy with query counts/
+    coverage, explicit seed counts, mean±SD, paired permutation tests,
+    grid recency caveat, KGE section separate, efficiency section,
+    calibration ECE/Brier/risk-coverage, guided vs chained separation
+  - paper/make_figures.py rerun: fig_headline, fig_fit_retrieve,
+    fig_interpretability, fig_calibration, fig_path_length all regenerated
+  - agent/tools/aggregate_results.py: Stage 16 spec + reference arm,
+    Stage 18 queries column, Stage 19 query_step_ms/analytic FLOPs fields,
+    Stage 16/18/19 Markdown sections
 
 ### Stage 1 Results (2026-12-08)
 - Grid: 5×5 = 25 states, 40 edges, 8 held out (20%)

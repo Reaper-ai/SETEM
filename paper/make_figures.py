@@ -63,53 +63,89 @@ C_CHANCE = "#6b7280"
 # 1. Headline: zero-shot margins + task-E0 retention
 # ----------------------------------------------------------------------
 def fig_headline() -> None:
-    fig, (ax1, ax2) = plt.subplots(
-        1, 2, figsize=(11.6, 4.5), gridspec_kw={"width_ratios": [1.18, 1.0]})
+    agg = json.load(open(ROOT / "results" / "aggregated_tables.json"))
 
-    # ---- (a) zero-shot across benchmarks (horizontal, log x) ----
-    # (label, chance, sw_etem, best_baseline, ratio_label)
-    benches = [
-        ("Grid 10$\\times$10", 0.010, 0.4920, 0.0130, "49$\\times$"),
-        ("Family trees", 0.028, 0.2520, 0.1110, "9$\\times$"),
-        ("WN18RR", 0.0012, 0.0597, 0.0391, "50$\\times$"),
-        ("Royal pedigrees", 0.0040, 0.0533, 0.0467, "13$\\times$"),
-        ("FB15k-237", 0.0013, 0.0320, 0.1219, "24$\\times$"),
+    def arm(block, benchmark, arm_name):
+        a = agg[block]["arms"][arm_name]
+        m = a["metrics"]
+        return {
+            "raw": m["raw_top1"]["mean"],
+            "raw_sd": m["raw_top1"]["sd"],
+            "cov": m["coverage"]["mean"],
+            "covacc": m["covered_top1"]["mean"],
+            "n": a["n_queries"],
+            "n_cov": a["n_covered_mean"],
+            "seeds": a["n_seeds"],
+        }
+
+    rows = [
+        ("Grid 10$\\times$10 (revealed)", 0.010,
+         arm("stage13_grid_revealed", "grid", "sw_etem")),
+        ("Family trees", 0.028,
+         arm("stage14_trees", "trees", "sw_etem_base")),
+        ("WN18RR (relation-blind)", 0.0012,
+         arm("stage10_wn18rr", "wn18rr", "sw_etem")),
+        ("Royal pedigrees", 0.0040,
+         arm("stage12a_royal_pedigrees", "pedigrees", "sw_etem")),
+        ("FB15k-237", 0.0013,
+         arm("stage12b_fb15k237", "fb15k", "sw_etem")),
     ]
-    ys = np.arange(len(benches))[::-1]
-    for y, (label, ch, sw, base, ratio) in zip(ys, benches):
-        ax1.plot([ch, sw], [y, y], color=C_ETEM, lw=1.4, alpha=0.28, zorder=1)
-        ax1.scatter([ch], [y], marker="D", s=42, facecolor="white",
-                    edgecolor=C_CHANCE, lw=1.4, zorder=3)
-        ax1.scatter([base], [y], marker="s", s=44, color="#e08a00",
-                    zorder=4)
-        ax1.scatter([sw], [y], marker="o", s=74, color=C_ETEM,
-                    edgecolor="white", lw=0.8, zorder=5)
-        ax1.text(sw * 1.32, y, ratio, va="center", ha="left",
-                 fontsize=8.2, color=C_ETEM, fontweight="bold")
-    # annotate the one benchmark where replay wins
-    ax1.annotate("replay\nbest", xy=(0.1219, 0),
-                 xytext=(0.16, 0.45), fontsize=7.6, color="#b45309",
-                 ha="center", va="bottom",
-                 arrowprops=dict(arrowstyle="->", lw=0.9, color="#b45309"))
+
+    fig, (ax1, ax2, ax3) = plt.subplots(
+        1, 3, figsize=(15.0, 4.3),
+        gridspec_kw={"width_ratios": [1.05, 1.05, 0.95]})
+    ys = np.arange(len(rows))[::-1]
+
+    # ---- (a) raw zero-shot Top-1 on log scale ----
+    for y, (label, ch, r) in zip(ys, rows):
+        ax1.plot([ch, r["raw"]], [y, y], color=C_ETEM, lw=1.4,
+                 alpha=0.28, zorder=1)
+        ax1.scatter([ch], [y], marker="D", s=40, facecolor="white",
+                    edgecolor=C_CHANCE, lw=1.3, zorder=3)
+        ax1.errorbar([r["raw"]], [y], xerr=[1.96 * r["raw_sd"] / np.sqrt(r["seeds"])],
+                     fmt="o", ms=7, color=C_ETEM, mec="white", mew=0.7,
+                     elinewidth=1.0, capsize=2.2, zorder=5)
+        ax1.text(r["raw"] * 1.30, y,
+                 f"{r['raw']:.3f} ({r['raw']/ch:.0f}$\\times$)",
+                 va="center", ha="left", fontsize=7.5, color=C_ETEM)
     ax1.set_xscale("log")
-    ax1.set_xlim(0.00075, 2.2)
-    ax1.set_ylim(-0.7, len(benches) - 0.25)
+    ax1.set_xlim(0.00075, 0.85)
+    ax1.set_ylim(-0.7, len(rows) - 0.25)
     ax1.set_yticks(ys)
-    ax1.set_yticklabels([b[0] for b in benches], fontsize=9)
+    ax1.set_yticklabels([r[0] for r in rows], fontsize=8.4)
     ax1.set_xticks([0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0])
     ax1.set_xticklabels(["0.001", "0.003", "0.01", "0.03", "0.1", "0.3", "1.0"])
-    ax1.set_xlabel("Zero-shot Top-1 (log scale)")
-    ax1.set_title("(a) Zero-shot relational retrieval", loc="left")
+    ax1.set_xlabel("Raw zero-shot Top-1 (all queries, log scale)")
+    ax1.set_title("(a) Raw Top-1 vs chance", loc="left")
     ax1.grid(axis="y", visible=False)
-    # legend proxies
-    ax1.scatter([], [], marker="D", s=42, facecolor="white",
-                edgecolor=C_CHANCE, lw=1.4, label="chance")
-    ax1.scatter([], [], marker="s", s=44, color="#e08a00",
-                label="best baseline")
-    ax1.scatter([], [], marker="o", s=64, color=C_ETEM, label="SW-ETEM")
-    ax1.legend(loc="lower right", handletextpad=0.5, borderaxespad=0.3)
+    ax1.scatter([], [], marker="D", s=40, facecolor="white",
+                edgecolor=C_CHANCE, lw=1.3, label="chance")
+    ax1.scatter([], [], marker="o", s=58, color=C_ETEM, label="SW-ETEM (mean, 95% CI)")
+    ax1.legend(loc="lower right", handletextpad=0.5, borderaxespad=0.2,
+               fontsize=7.4)
 
-    # ---- (b) task-E0 retention across continual stages (WN18RR) ----
+    # ---- (b) coverage and conditioned accuracy ----
+    h = 0.34
+    for y, (label, ch, r) in zip(ys, rows):
+        ax2.barh(y + h / 2, r["cov"], height=h, color=C_ETEM2,
+                 alpha=0.55, edgecolor="white", lw=0.4, zorder=3)
+        ax2.barh(y - h / 2, r["covacc"], height=h, color=C_ETEM,
+                 alpha=0.90, edgecolor="white", lw=0.4, zorder=3)
+        ax2.text(max(r["cov"], r["covacc"]) + 0.025, y,
+                 f"cov {r['cov']*100:.1f}%  |  Top-1|cov {r['covacc']:.3f}",
+                 va="center", ha="left", fontsize=7.0, color="#334155")
+    ax2.set_yticks(ys)
+    ax2.set_yticklabels([r[0] for r in rows], fontsize=8.4)
+    ax2.set_xlim(0, 1.18)
+    ax2.set_ylim(-0.7, len(rows) - 0.25)
+    ax2.set_xlabel("Fraction of queries")
+    ax2.set_title("(b) Coverage vs Top-1 $|$ covered", loc="left")
+    ax2.grid(axis="y", visible=False)
+    ax2.barh([], [], color=C_ETEM2, alpha=0.55, label="coverage")
+    ax2.barh([], [], color=C_ETEM, alpha=0.90, label="Top-1 $|$ covered")
+    ax2.legend(loc="lower right", fontsize=7.4, handlelength=1.1)
+
+    # ---- (c) task-E0 retention across continual stages (WN18RR) ----
     arms = [
         ("SW-ETEM", "sw_etem", C_ETEM, "-", "o"),
         ("Engram TEM", "engram_tem", C_ETEM2, "-", "s"),
@@ -118,35 +154,34 @@ def fig_headline() -> None:
         ("Transformer", "transformer", C_BASE, ":", "x"),
     ]
     stages = np.arange(5)
-    for label, arm, color, ls, mk in arms:
+    for label, arm_name, color, ls, mk in arms:
         files = sorted(glob.glob(
-            str(ROOT / "results" / "stage10_wn18rr" / f"{arm}_seed*" / "results.json")))
+            str(ROOT / "results" / "stage10_wn18rr" / f"{arm_name}_seed*" / "results.json")))
         curves = []
         for f in files:
             R = np.asarray(json.load(open(f))["R"], dtype=float)
             curves.append([R[k - 1, 0] for k in range(1, 6)])
         C = np.asarray(curves)
         mean, sd = C.mean(0), C.std(0)
-        ax2.plot(stages, mean, color=color, ls=ls, lw=1.9, marker=mk,
-                 ms=5.2, mec="white", mew=0.6, label=label, zorder=3)
-        ax2.fill_between(stages, mean - sd, mean + sd, color=color,
+        ax3.plot(stages, mean, color=color, ls=ls, lw=1.8, marker=mk,
+                 ms=4.8, mec="white", mew=0.5, label=label, zorder=3)
+        ax3.fill_between(stages, mean - sd, mean + sd, color=color,
                          alpha=0.11, lw=0, zorder=1)
-        if arm in ("sw_etem", "engram_tem"):
-            ax2.annotate(f"{mean[-1]:.3f}",
+        if arm_name in ("sw_etem", "engram_tem"):
+            ax3.annotate(f"{mean[-1]:.3f}",
                          xy=(4.0, mean[-1]), xytext=(4.10, mean[-1]),
-                         fontsize=7.6, color=color, va="center",
+                         fontsize=7.2, color=color, va="center",
                          fontweight="bold")
-    ax2.set_xticks(stages)
-    ax2.set_xticklabels(["E0", "E1", "E2", "E3", "E4"], fontsize=9)
-    ax2.set_xlim(-0.25, 4.72)
-    ax2.set_ylim(0, 0.105)
-    ax2.set_xlabel("Continual training stage (tasks seen so far)")
-    ax2.set_ylabel("Top-1 on task E0")
-    ax2.set_title("(b) Retention of the first task E0 (WN18RR, 5 seeds)",
-                  loc="left")
-    ax2.legend(loc="upper right", ncol=1, handlelength=1.8)
+    ax3.set_xticks(stages)
+    ax3.set_xticklabels(["E0", "E1", "E2", "E3", "E4"], fontsize=8.5)
+    ax3.set_xlim(-0.25, 4.72)
+    ax3.set_ylim(0, 0.105)
+    ax3.set_xlabel("Continual stage (tasks seen so far)")
+    ax3.set_ylabel("Top-1 on task E0")
+    ax3.set_title("(c) Retention of task E0 (WN18RR)", loc="left")
+    ax3.legend(loc="upper right", fontsize=7.0, handlelength=1.6)
 
-    fig.tight_layout(w_pad=2.4)
+    fig.tight_layout(w_pad=2.6)
     fig.savefig(FIG / "fig_headline.png")
     plt.close(fig)
     print(f"saved {FIG / 'fig_headline.png'}")
@@ -462,8 +497,165 @@ def fig_interpretability() -> None:
     print(f"saved {FIG / 'fig_interpretability.png'}")
 
 
+# ----------------------------------------------------------------------
+# 4. Calibration: reliability, accuracy vs confidence, risk-coverage
+# ----------------------------------------------------------------------
+def fig_calibration() -> None:
+    s17 = json.load(open(ROOT / "results" / "stage17_calibration_multihop"
+                         / "summary.json"))
+    fig, axes = plt.subplots(1, 3, figsize=(13.2, 3.9))
+
+    ax = axes[0]
+    arms = [
+        ("stage14_wn18rr", "sw_etem_base", "SW-ETEM (relation-aware)", C_ETEM, "o"),
+        ("stage13_wn18rr", "sw_etem", "SW-ETEM (relation-blind)", C_ETEM2, "s"),
+        ("stage13_wn18rr", "hopfield_transformer", "Hopfield Transformer", C_BASE, "^"),
+    ]
+    for bench, arm, label, col, mk in arms:
+        if bench not in s17 or arm not in s17[bench]:
+            continue
+        pc = s17[bench][arm]["pooled_calibration"]
+        bins = [b for b in pc["reliability_bins"] if b["n"] > 0]
+        xs = [b["mean_alpha"] for b in bins]
+        ys = [b["accuracy"] for b in bins]
+        ax.plot(xs, ys, marker=mk, ms=4.2, lw=1.4, color=col, label=label)
+    ax.plot([0, 1], [0, 1], ls="--", lw=0.9, color=C_CHANCE, label="perfect")
+    pc = s17["stage14_wn18rr"]["sw_etem_base"]["pooled_calibration"]
+    ax.text(0.03, 0.97,
+            f"SW-ETEM: ECE={pc['ece_alpha']:.2f}\n"
+            f"Brier={pc['brier_alpha']:.2f}",
+            transform=ax.transAxes, va="top", fontsize=7.4,
+            color="#334155")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 0.45)
+    ax.set_xlabel("Predicted confidence ($\\alpha_t$)")
+    ax.set_ylabel("Empirical hit rate")
+    ax.set_title("(a) Reliability diagram", loc="left")
+    ax.legend(loc="upper left", bbox_to_anchor=(0.0, 0.83), fontsize=7.0,
+              handlelength=1.4)
+
+    ax = axes[1]
+    qs = pc["alpha_quartiles"]
+    x = np.arange(len(qs))
+    w = 0.38
+    means = [q["mean_alpha"] for q in qs]
+    accs = [q["accuracy"] for q in qs]
+    ax.bar(x - w / 2, means, width=w, color=C_ETEM2, alpha=0.85,
+           label="mean $\\alpha_t$")
+    ax.bar(x + w / 2, accs, width=w, color=C_ETEM, alpha=0.9,
+           label="hit rate")
+    for i, (m, a) in enumerate(zip(means, accs)):
+        ax.text(i - w / 2, m + 0.015, f"{m:.2f}", ha="center",
+                fontsize=7.0, color="#0e7490")
+        ax.text(i + w / 2, a + 0.015, f"{a:.3f}", ha="center",
+                fontsize=7.0, color=C_ETEM)
+    ax.set_xticks(x)
+    ax.set_xticklabels(["Q1", "Q2", "Q3", "Q4"])
+    ax.set_ylim(0, 1.0)
+    ax.set_ylabel("Confidence / accuracy")
+    ax.set_xlabel("Confidence quartile")
+    ax.set_title("(b) Accuracy vs confidence (SW-ETEM)", loc="left")
+    ax.legend(loc="upper left", fontsize=7.2)
+
+    ax = axes[2]
+    for bench, arm, label, col, mk in [
+        ("stage14_wn18rr", "sw_etem_base", "SW-ETEM (rel-aware)", C_ETEM, "o"),
+        ("stage13_wn18rr", "engram_tem", "engram TEM", C_ETEM2, "s"),
+        ("stage13_wn18rr", "hopfield_transformer", "Hopfield Transformer", C_BASE, "^"),
+    ]:
+        if bench not in s17 or arm not in s17[bench]:
+            continue
+        rc = s17[bench][arm]["pooled_calibration"]["risk_coverage"]
+        xs = [r["coverage"] for r in rc]
+        ys = [r["risk"] for r in rc]
+        ax.plot(xs, ys, lw=1.4, color=col, label=label)
+        ax.scatter(xs[::3], ys[::3], s=13, color=col, marker=mk, zorder=3)
+    base_risk = 1 - pc["hit_rate"]
+    ax.axhline(base_risk, ls=":", lw=1.0, color=C_CHANCE)
+    ax.text(1.0, base_risk, " overall risk", ha="right", va="bottom",
+            fontsize=7.2, color=C_CHANCE)
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0.5, 1.0)
+    ax.set_xlabel("Fraction of queries answered (coverage)")
+    ax.set_ylabel("Risk = 1 - accuracy")
+    ax.set_title("(c) Risk-coverage curve", loc="left")
+    ax.legend(loc="lower left", fontsize=7.0)
+
+    fig.tight_layout(w_pad=2.0)
+    fig.savefig(FIG / "fig_calibration.png")
+    plt.close(fig)
+    print(f"saved {FIG / 'fig_calibration.png'}")
+
+
+# ----------------------------------------------------------------------
+# 5. Path-length evaluation: guided-prefix vs autonomous chaining
+# ----------------------------------------------------------------------
+def fig_path_length() -> None:
+    s17 = json.load(open(ROOT / "results" / "stage17_calibration_multihop"
+                         / "summary.json"))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.4, 3.9))
+    specs = [
+        ("stage14_wn18rr", "sw_etem_base", "SW-ETEM (rel-aware)", C_ETEM, "-", "o"),
+        ("stage13_wn18rr", "sw_etem", "SW-ETEM (rel-blind)", C_ETEM2, "--", "s"),
+        ("stage10_wn18rr", "sw_etem", "SW-ETEM (5-seed protocol)", "#16a34a", ":", "^"),
+        ("stage13_wn18rr", "hopfield_transformer", "Hopfield Transformer", C_BASE, "--", "D"),
+    ]
+    depths = ["2", "3", "4", "5+"]
+    xs = np.arange(len(depths))
+    for bench, arm, label, col, ls, mk in specs:
+        if bench not in s17 or arm not in s17[bench]:
+            continue
+        bd = s17[bench][arm].get("pooled_by_depth", {})
+        if not bd:
+            continue
+        vals = [bd.get(d, {}).get("guided_top1_cov") for d in depths]
+        if all(v is None for v in vals):
+            continue
+        ax1.plot(xs, vals, ls=ls, marker=mk, ms=4.3, lw=1.5, color=col,
+                 label=label)
+    ax1.axhline(1/1000, color=C_CHANCE, ls=":", lw=0.9)
+    ax1.text(0.02, 1/1000, " WN18RR chance ~0.001", color=C_CHANCE,
+             fontsize=7.0, va="bottom")
+    ax1.set_xticks(xs)
+    ax1.set_xticklabels(depths)
+    ax1.set_xlabel("Query prefix depth bucket")
+    ax1.set_ylabel("Guided Top-1 | covered")
+    ax1.set_ylim(0, 0.75)
+    ax1.set_title("(a) Guided-prefix retrieval", loc="left")
+    ax1.legend(fontsize=7.0, loc="lower left")
+
+    for bench, arm, label, col, mk in [
+        ("stage14_wn18rr", "sw_etem_base", "SW-ETEM (rel-aware)", C_ETEM, "o"),
+        ("stage14_wn18rr", "sw_etem_attractor3", "SW-ETEM + attractor 3", "#7c3aed", "D"),
+        ("stage14_wn18rr", "sw_etem_gk_sparse", "SW-ETEM + k-WTA state", C_HEB2, "^"),
+        ("stage14_wn18rr", "sw_etem_factorized", "Factorized relations", C_ETEM2, "s"),
+    ]:
+        if bench not in s17 or arm not in s17[bench]:
+            continue
+        bd = s17[bench][arm].get("pooled_by_depth", {})
+        vals = [bd.get(d, {}).get("chained_top1") for d in depths]
+        if all(v is None for v in vals):
+            continue
+        ax2.plot(xs, vals, marker=mk, ms=4.3, lw=1.5, color=col, label=label)
+    ax2.axhline(1/1000, color=C_CHANCE, ls=":", lw=0.9)
+    ax2.set_xticks(xs)
+    ax2.set_xticklabels(depths)
+    ax2.set_xlabel("Query prefix depth bucket")
+    ax2.set_ylabel("Autonomous chained Top-1")
+    ax2.set_ylim(0, 0.05)
+    ax2.set_title("(b) Autonomous chaining", loc="left")
+    ax2.legend(fontsize=7.0, loc="upper right")
+
+    fig.tight_layout(w_pad=2.2)
+    fig.savefig(FIG / "fig_path_length.png")
+    plt.close(fig)
+    print(f"saved {FIG / 'fig_path_length.png'}")
+
+
 if __name__ == "__main__":
     fig_headline()
     fig_fit_retrieve()
     fig_interpretability()
+    fig_calibration()
+    fig_path_length()
 

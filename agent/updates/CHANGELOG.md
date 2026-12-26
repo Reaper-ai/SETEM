@@ -983,3 +983,91 @@ Stage-15 section + module row + Phase/Active-Task refresh.
   CHANGELOG references.
 - Recompiled `paper/paper.pdf` cleanly (14 pp, no undefined references
   or overfull/underfull boxes).
+
+## [Unreleased] — 2026-12-26 — Stages 16–19 + paper rewrite per REVISION.md
+
+### Stage 16 Complete — Component ablations (WN18RR relation-aware)
+- `experiments/step16_component_ablations.py` — 14 arms × seeds:
+  3-seed (42–44): reference, no_memory, hopfield_fifo, budget_hebbian,
+  cosine_top1, no_gate_additive, no_scale_match; 1-seed (42): fixed_blend_0.5,
+  slots_64/128/512, rank_8/16/32/128. All results.json on disk; no errors.
+- Key results: no_memory/budget_hebbian Top-1|cov ~0.015 (gate+memory essential);
+  hopfield_fifo Top-1|cov 0.520±0.044 (FIFO competitive allocation works);
+  no_scale_match Top-1|cov 0.031±0.010 (scale matching required for gate);
+  rank sweep: r8 0.333 / r64 0.242 / r128 0.259 Top-1|cov at
+  45k/75k/109k active params (rank must scale with vocab × state).
+- One-seed sweep points labelled honestly; no fabricated error bars.
+- Raw tables: `results/stage16_component_ablations/wn18rr/*_seed*/results.json`.
+
+### Stage 17 Complete — Calibration + multi-hop path length
+- `experiments/step17_calibration_multihop.py` — all benches complete,
+  `results/stage17_calibration_multihop/summary.json`.
+- Central calibration finding: gate detects coverage more than correctness
+  (AUROC_cov 0.80–0.85 vs AUROC_hit 0.51–0.69; alpha-accuracy corr
+  0.00–0.14); ECE ≈0.27–0.29 (engram), Brier ≈0.17–0.19; Hebbian arms
+  at chance (0.53–0.57).
+- Reliability diagrams, accuracy-vs-confidence, risk-coverage curves
+  in `paper/figures/fig_calibration.png`.
+- Path length: guided Top-1|cov 0.36–0.54 across depth buckets 2–5+;
+  autonomous chained Top-1 near chance (0.001) beyond hop 1 even with
+  attractor cleanup (0.028→0.086 first hop, hops 2–4 ≈0.014).
+- `paper/figures/fig_path_length.png` separates guided vs chained.
+
+### Stage 18 Complete — Standard KGE baselines (filtered MRR/Hits@k)
+- `experiments/step18_kge_baselines.py` — all six runs complete
+  (WN18RR × TransE/ComplEx/RotatE, FB15k-237 × TransE/ComplEx/RotatE),
+  single seed 42, separate protocol from TEM continual evaluation.
+- WN18RR: TransE MRR 0.171/H@1 0.036/H@3 0.255/H@10 0.416;
+  ComplEx MRR 0.389/H@1 0.375/H@3 0.394/H@10 0.416;
+  RotatE MRR 0.392/H@1 0.328/H@3 0.428/H@10 0.508.
+- FB15k-237: TransE MRR 0.161/H@1 0.100/H@3 0.171/H@10 0.278;
+  ComplEx MRR 0.196/H@1 0.107/H@3 0.220/H@10 0.383;
+  RotatE MRR 0.162/H@1 0.098/H@3 0.171/H@10 0.288.
+- TransE: normalised entities + pairwise ranking; ComplEx: bilinear sigmoid;
+  RotatE: complex L2 + unit-normalised entities + scale-free pairwise loss
+  (initial RotatE bug fixed; validated seed-99 MRR ~0.4095).
+- Raw tables: `results/stage18_kge_baselines/*_seed42.json`.
+
+### Stage 19 Complete — Measured efficiency (RTX 4050 Laptop, seed 42)
+- `experiments/step19_efficiency.py` — FLOP measurement fixed (TorchDispatchMode
+  counting mm/mv/addmm/bmm/matmul + elementwise ops; analytic dense/active
+  FLOPs reported separately with dense-mask caveat). Completed once.
+- sw_etem: stored 0.940 MB, mem 0.315 MB, params 98,306, active 40,962,
+  impl FLOPs/step 264,967, analytic 81,920, query 0.464 ms, 2,156 steps/s,
+  retrieval 63.7 us, update 358.4 us, train 0.358 s/epoch.
+- Factorized pathways reduce stored params/MB but materialise W_r per step
+  (impl FLOPs rise with rank: r64 = 8,669,959 vs analytic 81,920).
+- Raw tables: `results/stage19_efficiency/efficiency.json`.
+
+### Paper rewrite (comprehensive, per REVISION.md)
+- `paper/paper.tex` fully rewritten: central RQ ("Can a fixed-budget,
+  sparse episodic memory integrated with recurrent relational representations
+  improve retrieval of unseen relations under continual learning?"),
+  biology as inspiration not replication, narrowed claims, raw + conditioned
+  accuracy with query counts/coverage, explicit seed counts (Stage 10/12b:
+  5 seeds 42–46; Stage 11/12a/13/14/16: 3 seeds 42–44; Stage 15: 1 seed 42),
+  mean±SD with 95% CI in appendix, paired permutation tests on shared seeds,
+  grid recency-memorisation caveat (strict = chance, separate revealed),
+  KGE section separate (not comparable), efficiency section, calibration
+  ECE/Brier/reliability/risk-coverage, guided vs chained separation,
+  9pt captions, author Gaurav Upreti / IIT Una, no stage labels,
+  formal prose.
+- `paper/make_figures.py` rerun: fig_headline, fig_fit_retrieve,
+  fig_interpretability, fig_calibration, fig_path_length regenerated.
+- `paper/paper.pdf`: 17 pp, clean compile (no undefined refs, no
+  overfull/underfull boxes).
+- `agent/tools/aggregate_results.py`: Stage 16 spec + reference arm,
+  Stage 18 queries column, Stage 19 query_step_ms/analytic FLOPs fields,
+  Stage 16/18/19 Markdown sections regenerated.
+- `agent/docs/generated_tables.md` regenerated from all per-seed raw logs.
+- `agent/docs/full_report.md` updated with Stages 16–19.
+
+### Seed coverage policy (enforced)
+- Stage 10/12b: 5 seeds 42–46. Stage 11/12a/13/14/16: 3 seeds 42–44.
+- Stage 15: 1 seed 42 (analysis-only). Never pool mismatched seed sets
+  silently; tables report n seeds and mean±SD (95% CI in appendix);
+  paired permutation tests only on shared seeds.
+- Stage 10 WN18RR 5-seed relation-blind reported separately from 3-seed
+  Stage 13 relation-blind and Stage 14 relation-aware.
+- Stage 15 single-seed labelled seed-42 case study without inferential
+  generalization; calibration claims rest on multi-seed Stage 17.

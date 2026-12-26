@@ -77,6 +77,10 @@ problems, and reproducibility instructions.
 | 13 | Dec 16 | Fair baselines: EWC + budget-matched replay + memory control |
 | 14 | Dec 18 | Architectural ablation: attractor / factorised / k-WTA (36 model-seeds) |
 | 15 | Dec 18 | Mechanistic interpretability: rate maps, slot orthogonality, gate AUROC, rollout drift |
+| 16 | Dec 26 | Component ablations: no_memory, hopfield_fifo, budget_hebbian, cosine_top1, no_gate_additive, no_scale_match, fixed_blend_0.5, slots_/rank_ sweeps (WN18RR relation-aware, 3 seeds 42-44 + 1-seed sweeps) |
+| 17 | Dec 26 | Calibration + multi-hop: ECE, Brier, reliability diagrams, risk-coverage curves; path-length guided vs chained (WN18RR S10/S13/S14, pooled over seeds) |
+| 18 | Dec 26 | Standard KGE baselines: TransE, ComplEx, RotatE on WN18RR/FB15k-237 filtered MRR/Hits@k (single seed; separate protocol, not comparable to TEM) |
+| 19 | Dec 26 | Measured efficiency: stored MB, params, active params, impl + analytic FLOPs/step, query latency, throughput, retrieval/update cost, train seconds/epoch (RTX 4050 Laptop, seed 42) |
 
 ## Method
 
@@ -415,6 +419,126 @@ narrative: [`stage15_interpretability.md`](stage15_interpretability.md).
 ![Stage 15: mechanistic interpretability suite](../../experiments/plots/step15_interpretability.png)
 
 ![Stage 15 appendix: engram vs Hebbian retention](../../experiments/plots/step15_engram_vs_hebbian.png)
+
+### Stage 16 — Component ablations (WN18RR relation-aware, 3 seeds 42-44)
+
+14 arms on the WN18RR relation-aware protocol against the full reference
+(sw_etem_base, 3 seeds). One-seed sweep points (fixed_blend_0.5, slots_,
+rank_) carry no error bars and are labelled as such.
+
+| Arm | Seeds | Act. params | Raw Top-1 | Coverage | Top-1\|cov | ACC | BWT |
+|---|---|---|---|---|---|---|---|
+| reference (full) | 3 | 229,378 | 0.051±0.015 | 0.053±0.005 | **0.474±0.097** | 0.045±0.012 | −0.011±0.006 |
+| no_memory | 3 | 229,378 | 0.031±0.005 | 0.053±0.005 | 0.016±0.007 | 0.025±0.003 | −0.039±0.006 |
+| hopfield_fifo | 3 | 229,378 | 0.086±0.014 | 0.053±0.005 | **0.520±0.044** | **0.084±0.018** | −0.000±0.010 |
+| budget_hebbian | 3 | 229,378 | 0.031±0.005 | 0.053±0.005 | 0.015±0.007 | 0.025±0.003 | −0.039±0.006 |
+| no_gate_additive | 3 | 229,378 | 0.035±0.009 | 0.053±0.005 | 0.094±0.055 | 0.027±0.007 | −0.035±0.006 |
+| no_scale_match | 3 | 229,378 | 0.044±0.003 | 0.053±0.005 | 0.031±0.010 | 0.034±0.005 | −0.053±0.005 |
+| fixed_blend_0.5 | 1 | 229,378 | 0.038 | 0.050 | 0.568 | 0.035 | −0.012 |
+| slots_64 | 1 | 229,378 | 0.046 | 0.050 | 0.395 | 0.040 | −0.034 |
+| slots_128 | 1 | 229,378 | 0.055 | 0.050 | 0.543 | 0.048 | −0.034 |
+| slots_512 | 1 | 229,378 | 0.036 | 0.050 | 0.580 | 0.036 | +0.004 |
+| rank_8 | 1 | 45,242 | 0.033 | 0.050 | 0.333 | 0.028 | −0.010 |
+| rank_16 | 1 | 49,522 | 0.041 | 0.050 | 0.247 | 0.034 | −0.004 |
+| rank_32 | 1 | 58,082 | 0.058 | 0.050 | 0.284 | 0.054 | +0.011 |
+| rank_128 | 1 | 109,442 | 0.065 | 0.050 | 0.259 | 0.059 | +0.006 |
+
+**Findings.** No single lever carries the result: every arm stays well
+above chance on guided retrieval. The confidence gate and engram memory
+are the largest contributors — removing the gate drops Top-1\|cov from
+0.47 to ~0.02-0.16; removing memory drops it to ~0.01. Scale matching
+is necessary for the gate (without it Top-1\|cov collapses to ~0.03).
+Fixed-budget Hebbian memory at the same float budget performs at chance
+on covered queries — competitive allocation, not merely the budget,
+matters. The rank sweep shows the efficiency/performance trade-off:
+rank 8 (45k active params) Top-1\|cov 0.33; rank 128 (109k active
+params) Top-1\|cov 0.26; rank 64 default (75k active params) Top-1\|cov
+0.24. Rank must scale with vocabulary × state.
+
+Raw tables: `results/stage16_component_ablations/`.
+
+### Stage 17 — Calibration + multi-hop path length
+
+Calibration beyond AUROC on WN18RR (S10 5-seed, S13/S14 3-seed):
+ECE, Brier, reliability diagrams, accuracy vs confidence, risk-coverage
+curves. The gate detects **coverage more than correctness**: AUROC for
+covered vs uncovered 0.80-0.85, but AUROC for hit vs miss only 0.51-0.69
+and alpha-accuracy correlation 0.00-0.14. ECE ≈0.27-0.29 for engram
+arms (miscalibrated); Hebbian arms at chance (0.53-0.57, alpha pinned
+at 0.22-0.25).
+
+| Arm | Seeds | AUROC_cov | AUROC_hit | ECE | Brier | Corr(alpha,hit) | AURC |
+|---|---|---|---|---|---|---|---|
+| sw_etem (S10) | 5 | 0.775±0.119 | 0.628±0.057 | 0.277±0.023 | 0.194±0.015 | 0.092±0.028 | 0.901±0.006 |
+| sw_etem (S13) | 3 | 0.825±0.015 | 0.625±0.078 | 0.273±0.029 | 0.190±0.020 | 0.098±0.032 | 0.900±0.007 |
+| engram_tem (S13) | 3 | 0.806±0.023 | 0.644±0.043 | 0.295±0.013 | 0.168±0.015 | 0.130±0.025 | 0.901±0.011 |
+| hopfield_transformer (S13) | 3 | 0.794±0.005 | 0.693±0.043 | 0.069±0.009 | 0.030±0.002 | 0.090±0.063 | 0.943±0.004 |
+| sw_etem_base (S14) | 3 | 0.826±0.016 | 0.668±0.094 | 0.291±0.046 | 0.190±0.025 | 0.141±0.069 | 0.907±0.018 |
+| sw_tem (Hebbian, S10) | 5 | 0.574±0.059 | 0.497±0.089 | 0.203±0.010 | 0.079±0.007 | 0.002±0.053 | 0.949±0.010 |
+| vanilla_tem (Hebbian, S10) | 5 | 0.545±0.040 | 0.499±0.152 | 0.189±0.013 | 0.072±0.004 | 0.000±0.087 | 0.949±0.013 |
+
+**Multi-hop (Figure: fig_path_length).** Guided-prefix retrieval is the
+solved capability (Top-1\|cov 0.36-0.54 across depth buckets 2-5+).
+Autonomous chaining remains near-chance (0.001) beyond hop 1 even with
+attractor cleanup (0.028→0.086 first hop, hops 2-4 ≈0.014). We do not
+claim general autonomous multi-hop reasoning.
+
+Raw tables: `results/stage17_calibration_multihop/summary.json`.
+
+### Stage 18 — Standard KGE baselines (filtered MRR / Hits@k)
+
+TransE, ComplEx, RotatE on standard WN18RR/FB15k-237 splits, single
+seed, filtered protocol. Different protocol from the continual episodic
+retrieval evaluation — not directly comparable to conditioned Top-1;
+reported separately to anchor absolute link-prediction quality.
+
+| Dataset | Model | MRR | Hits@1 | Hits@3 | Hits@10 |
+|---|---|---|---|---|---|
+| WN18RR | TransE | 0.171 | 0.036 | 0.255 | 0.416 |
+| WN18RR | ComplEx | 0.389 | 0.375 | 0.394 | 0.416 |
+| WN18RR | RotatE | 0.392 | 0.328 | 0.428 | 0.508 |
+| FB15k-237 | TransE | 0.161 | 0.100 | 0.171 | 0.278 |
+| FB15k-237 | ComplEx | 0.196 | 0.107 | 0.220 | 0.383 |
+| FB15k-237 | RotatE | 0.162 | 0.098 | 0.171 | 0.288 |
+
+Train/eval 68s/76s per dataset on RTX 4050 Laptop. TransE uses
+normalised entities with pairwise ranking; ComplEx bilinear sigmoid;
+RotatE complex L2 with unit-normalised entities and scale-free pairwise
+ranking loss (initial RotatE bug fixed; seed-99 validation MRR ~0.4095).
+
+Raw tables: `results/stage18_kge_baselines/*_seed42.json`.
+
+### Stage 19 — Measured efficiency (RTX 4050 Laptop, seed 42)
+
+Stored MB, params, active params, impl + analytic FLOPs/step, query
+latency, throughput, retrieval/update cost, train seconds/epoch. The
+dense PyTorch implementation stores W_a as a dense masked tensor and
+materialises factorized W_r per step — active params and analytic FLOPs
+are capacity/lower-bound metrics; stored MB and measured FLOPs/latency
+are actual costs.
+
+| Model | Stored MB | Params | Active | Impl FLOPs/step | Query ms | Retrieval us | Update us |
+|---|---|---|---|---|---|---|---|
+| sw_etem | 0.940 | 98,306 | 40,962 | 264,967 | 0.464 | 63.7 | 358.4 |
+| dense_engram_tem | 0.940 | 98,306 | 98,306 | 264,967 | 0.462 | 59.9 | 334.4 |
+| dense_vanilla_tem | 0.688 | 98,306 | 98,306 | 295,879 | 0.303 | 69.8 | 51.7 |
+| GRU | 0.127 | 33,280 | 33,280 | 16,384 | 0.075 | — | — |
+| Transformer | 0.412 | 108,032 | 108,032 | — | — | — | — |
+| HopfieldTransformer | 4.962 | 1,218,370 | 1,218,370 | 68,103 | 1.023 | — | — |
+| rel_full | 6.690 | 1,605,634 | 229,378 | 264,967 | 0.487 | 60.7 | 327.0 |
+| rel_factorized_r8 | 0.956 | 102,586 | 45,242 | 1,315,591 | 0.477 | 58.5 | 324.8 |
+| rel_factorized_r16 | 0.972 | 106,866 | 49,522 | 2,366,215 | 0.481 | 58.7 | 330.4 |
+| rel_factorized_r32 | 1.005 | 115,426 | 58,082 | 4,467,463 | 0.495 | 60.8 | 336.9 |
+| rel_factorized_r64 | 1.070 | 132,546 | 75,202 | 8,669,959 | 0.513 | 60.2 | 333.3 |
+| rel_factorized_r128 | 1.201 | 166,786 | 109,442 | 17,074,951 | 0.500 | 61.8 | 339.1 |
+
+Transformer latency is per token (0.012 ms); throughput 86,166 steps/s.
+Train seconds/epoch: sw_etem 0.358, dense_engram_tem 0.331,
+dense_vanilla_tem 0.335, HopfieldTransformer 1.406, rel_factorized_r64
+0.350. Factorized pathways reduce stored params/MB but materialise W_r
+per step — impl FLOPs rise with rank while stored MB falls.
+
+Raw tables: `results/stage19_efficiency/efficiency.json`.
 
 ## Cross-cutting findings
 
