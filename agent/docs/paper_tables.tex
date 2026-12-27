@@ -1,0 +1,223 @@
+% Auto-generated from results/aggregated_tables.json by agent/tools/generate_paper_tables.py
+% Do not edit by hand: regenerate with aggregate_results.py then generate_paper_tables.py
+
+\begin{table}[t]
+\centering
+\small
+\caption{Context-conditioned relational retrieval across benchmarks. Raw Top-1 and Top-1 on covered queries ($\tocr$), with query counts and seeds. Strict conditions have zero coverage.}
+\label{tab:auto_summary}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{tabular}{lcccccc}
+\toprule
+Benchmark & Seeds & Chance & Raw Top-1 & Coverage & Top-1\,$|\,$cov & $n$ queries \\
+\midrule
+WN18RR (relation-blind) & 5 & 0.0012 & 0.0597$\pm$0.0079 & 0.0624$\pm$0.0197 & 0.4444$\pm$0.0625 & 1,627 \\
+WN18RR (relation-aware) & 3 & 0.0012 & 0.0611$\pm$0.0108 & 0.0533$\pm$0.0050 & 0.4687$\pm$0.0749 & 1,627 \\
+WN18RR (relation-aware, dense) & 3 & 0.0012 & 0.0508$\pm$0.0150 & 0.0533$\pm$0.0050 & 0.4735$\pm$0.0973 & 1,627 \\
+FB15k-237 & 5 & 0.0013 & 0.0320$\pm$0.0055 & 0.0672$\pm$0.0045 & 0.0945$\pm$0.0250 & 2,322 \\
+Royal pedigrees & 3 & 0.0040 & 0.0533$\pm$0.0197 & 0.0689$\pm$0.0196 & 0.7564$\pm$0.1579 & 1,007 \\
+Grid $10{\times}10$ (revealed) & 3 & 0.0100 & 0.1019$\pm$0.0175 & 0.1968$\pm$0.0281 & 0.4922$\pm$0.0610 & 144 \\
+Grid $10{\times}10$ (strict) & 3 & 0.0100 & 0.0023$\pm$0.0040 & 0.0000 & --- & 144 \\
+Family trees & 3 & 0.0278 & 0.1713$\pm$0.0145 & 0.6181$\pm$0.0318 & 0.2241$\pm$0.0189 & 144 \\
+Complex grid doorway (revealed) & 3 & 0.0083 & 0.0625$\pm$0.0469 & 0.1615$\pm$0.0705 & 0.3444$\pm$0.1575 & 64 \\
+Complex grid doorway (strict) & 3 & 0.0083 & 0.0000 & 0.0000 & --- & 64 \\
+\bottomrule
+\end{tabular}
+\[2pt]
+{\footnotesize Representative sparse engram arm per protocol. Covered-query accuracy is direct associative lookup from context memory, not general zero-shot inference.}
+\end{table}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Continual-learning baseline comparison: Grid $10{\times}10$ (revealed).}
+\label{tab:auto_baselines_stage13_grid_revealed}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{tabular}{lccrcccrr}
+\toprule
+Arm & Seeds & Act. params & Raw Top-1 & Coverage & $\tocr$ & ACC & BWT \\
+\midrule
+\texttt{engram_tem} & 3 & 24,578 & 0.1042$\pm$0.0184 & 0.1968$\pm$0.0281 & 0.5179$\pm$0.0194 & 0.1319$\pm$0.0162 & -0.0093$\pm$0.0160 \\
+\texttt{gru_ewc} & 3 & 29,152 & 0.0139$\pm$0.0069 & 0.1968$\pm$0.0281 & 0.0000 & 0.0123$\pm$0.0048 & 0.0028$\pm$0.0028 \\
+\texttt{gru} & 3 & 29,152 & 0.0023$\pm$0.0040 & 0.1968$\pm$0.0281 & 0.0128$\pm$0.0222 & 0.0100$\pm$0.0058 & 0.0074$\pm$0.0085 \\
+\texttt{hopfield_transformer} & 3 & 338,850 & 0.0579$\pm$0.0175 & 0.1968$\pm$0.0281 & 0.2786$\pm$0.1275 & 0.0795$\pm$0.0210 & -0.0102$\pm$0.0239 \\
+\texttt{sw_etem} & 3 & 10,242 & 0.1019$\pm$0.0175 & 0.1968$\pm$0.0281 & 0.4922$\pm$0.0610 & 0.1397$\pm$0.0158 & 0.0009$\pm$0.0085 \\
+\texttt{transformer_replay} & 3 & 103,904 & 0.0069$\pm$0.0069 & 0.1968$\pm$0.0281 & 0.0357$\pm$0.0387 & 0.0123$\pm$0.0035 & 0.0083$\pm$0.0073 \\
+\texttt{transformer} & 3 & 103,904 & 0.0069 & 0.1968$\pm$0.0281 & 0.0128$\pm$0.0222 & 0.0108$\pm$0.0074 & 0.0074$\pm$0.0058 \\
+\bottomrule
+\end{tabular}
+\[2pt]
+{\footnotesize 3 seeds (42--44); strict coverage = 0.}
+\end{table}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Continual-learning baseline comparison: WN18RR (relation-blind).}
+\label{tab:auto_baselines_stage13_wn18rr}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{tabular}{lccrcccrr}
+\toprule
+Arm & Seeds & Act. params & Raw Top-1 & Coverage & $\tocr$ & ACC & BWT \\
+\midrule
+\texttt{engram_tem} & 3 & 98,306 & 0.0527$\pm$0.0082 & 0.0533$\pm$0.0050 & 0.4119$\pm$0.1172 & 0.0462$\pm$0.0101 & -0.0113$\pm$0.0068 \\
+\texttt{gru_ewc} & 3 & 33,280 & 0.0244$\pm$0.0052 & 0.0533$\pm$0.0050 & 0.0163$\pm$0.0141 & 0.0187$\pm$0.0042 & -0.0614$\pm$0.0253 \\
+\texttt{gru} & 3 & 33,280 & 0.0338$\pm$0.0027 & 0.0533$\pm$0.0050 & 0.0314$\pm$0.0156 & 0.0296$\pm$0.0035 & -0.0787$\pm$0.0278 \\
+\texttt{hopfield_transformer} & 3 & 1,218,370 & 0.0238$\pm$0.0009 & 0.0533$\pm$0.0050 & 0.0477$\pm$0.0266 & 0.0191$\pm$0.0010 & -0.0739$\pm$0.0068 \\
+\texttt{sw_etem} & 3 & 40,962 & 0.0611$\pm$0.0108 & 0.0533$\pm$0.0050 & 0.4687$\pm$0.0749 & 0.0535$\pm$0.0095 & -0.0113$\pm$0.0016 \\
+\texttt{transformer_replay} & 3 & 108,032 & 0.0680$\pm$0.0196 & 0.0533$\pm$0.0050 & 0.0303$\pm$0.0159 & 0.0593$\pm$0.0158 & -0.0162$\pm$0.0126 \\
+\texttt{transformer} & 3 & 108,032 & 0.0457$\pm$0.0121 & 0.0533$\pm$0.0050 & 0.0121$\pm$0.0120 & 0.0398$\pm$0.0127 & -0.0513$\pm$0.0411 \\
+\bottomrule
+\end{tabular}
+\[2pt]
+{\footnotesize 3 seeds (42--44).}
+\end{table}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Controlled memory-policy comparison on WN18RR (relation-aware, context $t=200$). FIFO may exceed competitive allocation.}
+\label{tab:auto_memory_policies}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{tabular}{lccrcccrr}
+\toprule
+Policy / arm & Seeds & Act. params & Raw Top-1 & Coverage & $\tocr$ & ACC & BWT \\
+\midrule
+\texttt{reference_full} & 3 & 229,378 & 0.0508$\pm$0.0150 & 0.0533$\pm$0.0050 & 0.4735$\pm$0.0973 & 0.0449$\pm$0.0124 & -0.0108$\pm$0.0061 \\
+\texttt{no_memory} & 3 & 229,378 & 0.0311$\pm$0.0047 & 0.0533$\pm$0.0050 & 0.0156$\pm$0.0074 & 0.0248$\pm$0.0034 & -0.0393$\pm$0.0058 \\
+\texttt{budget_hebbian} & 3 & 229,378 & 0.0313$\pm$0.0046 & 0.0533$\pm$0.0050 & 0.0156$\pm$0.0074 & 0.0250$\pm$0.0035 & -0.0390$\pm$0.0069 \\
+\texttt{hopfield_fifo} & 3 & 229,378 & 0.0860$\pm$0.0139 & 0.0533$\pm$0.0050 & 0.5201$\pm$0.0438 & 0.0835$\pm$0.0180 & -0.0004$\pm$0.0101 \\
+\texttt{hopfield_all_slots} & 3 & 229,378 & 0.0563$\pm$0.0206 & 0.0533$\pm$0.0050 & 0.5047$\pm$0.0734 & 0.0503$\pm$0.0157 & -0.0050$\pm$0.0047 \\
+\texttt{cosine_top1} & 3 & 229,378 & 0.0537$\pm$0.0080 & 0.0533$\pm$0.0050 & 0.4977$\pm$0.0750 & 0.0479$\pm$0.0064 & -0.0070$\pm$0.0024 \\
+\texttt{no_gate_additive} & 3 & 229,378 & 0.0348$\pm$0.0092 & 0.0533$\pm$0.0050 & 0.0939$\pm$0.0590 & 0.0274$\pm$0.0078 & -0.0354$\pm$0.0103 \\
+\texttt{no_scale_match} & 3 & 229,378 & 0.0440$\pm$0.0030 & 0.0533$\pm$0.0050 & 0.0313$\pm$0.0091 & 0.0337$\pm$0.0019 & -0.0528$\pm$0.0022 \\
+\bottomrule
+\end{tabular}
+\[2pt]
+{\footnotesize One-seed capacity/rank/constant-blend sweep points are omitted here and labelled exploratory in `generated_tables.md`.}
+\end{table}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Sparsity and topology control: WN18RR (relation-blind).}
+\label{tab:auto_sparsity_stage10_wn18rr}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{tabular}{lcrrccrr}
+\toprule
+Arm & Seeds & Act. params & Rel. params & Raw Top-1 & $\tocr$ & ACC & BWT \\
+\midrule
+\texttt{vanilla_tem} & 5 & 98,306 & --- & 0.0323$\pm$0.0037 & 0.0495$\pm$0.0550 & 0.0275$\pm$0.0041 & -0.0306$\pm$0.0070 \\
+\texttt{sw_tem} & 5 & 40,962 & --- & 0.0309$\pm$0.0024 & 0.0623$\pm$0.0441 & 0.0262$\pm$0.0028 & -0.0303$\pm$0.0079 \\
+\texttt{random_sparse_tem} & 5 & 41,018 & --- & 0.0313$\pm$0.0050 & 0.0623$\pm$0.0441 & 0.0260$\pm$0.0043 & -0.0311$\pm$0.0070 \\
+\texttt{engram_tem} & 5 & 98,306 & --- & 0.0572$\pm$0.0086 & 0.4117$\pm$0.0886 & 0.0502$\pm$0.0090 & -0.0109$\pm$0.0051 \\
+\texttt{sw_etem} & 5 & 40,962 & --- & 0.0597$\pm$0.0079 & 0.4444$\pm$0.0625 & 0.0523$\pm$0.0070 & -0.0089$\pm$0.0040 \\
+\texttt{random_sparse_etem} & 5 & 41,018 & --- & 0.0573$\pm$0.0135 & 0.4416$\pm$0.0889 & 0.0505$\pm$0.0115 & -0.0061$\pm$0.0040 \\
+\bottomrule
+\end{tabular}
+\[2pt]
+{\footnotesize WS vs density-matched random sparse isolates topology; sparsity reduces active parameters at matched retrieval.}
+\end{table}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Sparsity and topology control: FB15k-237.}
+\label{tab:auto_sparsity_stage12b_fb15k237}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{tabular}{lcrrccrr}
+\toprule
+Arm & Seeds & Act. params & Rel. params & Raw Top-1 & $\tocr$ & ACC & BWT \\
+\midrule
+\texttt{vanilla_tem} & 5 & 161,474 & 63,168 & 0.0538$\pm$0.0054 & 0.0686$\pm$0.0325 & 0.0555$\pm$0.0056 & -0.0397$\pm$0.0078 \\
+\texttt{sw_etem} & 5 & 104,130 & 63,168 & 0.0320$\pm$0.0055 & 0.0945$\pm$0.0250 & 0.0315$\pm$0.0052 & -0.0461$\pm$0.0144 \\
+\texttt{random_sparse_etem} & 5 & 104,186 & 63,168 & 0.0274$\pm$0.0037 & 0.1125$\pm$0.0299 & 0.0270$\pm$0.0034 & -0.0563$\pm$0.0081 \\
+\texttt{engram_tem} & 5 & 161,474 & 63,168 & 0.0326$\pm$0.0014 & 0.1294$\pm$0.0254 & 0.0320$\pm$0.0020 & -0.0509$\pm$0.0033 \\
+\texttt{sw_etem_full} & 5 & 3,932,162 & 31,129,600 & 0.0279$\pm$0.0030 & 0.1429$\pm$0.0214 & 0.0282$\pm$0.0032 & -0.0589$\pm$0.0038 \\
+\bottomrule
+\end{tabular}
+\[2pt]
+{\footnotesize WS vs density-matched random sparse isolates topology; sparsity reduces active parameters at matched retrieval.}
+\end{table}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Confidence-gate calibration: coverage detection vs prediction correctness (WN18RR, pooled over seeds).}
+\label{tab:auto_calibration}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{tabular}{lccccccc}
+\toprule
+Arm & Seeds & AUROC$_{cov}$ & AUROC$_{hit}$ & ECE$(\alpha)$ & Brier & Corr$(\alpha,$hit$)$ & AURC \\
+\midrule
+\texttt{sw_etem} (stage10_wn18rr) & 5 & 0.7748$\pm$0.1190 & 0.6285$\pm$0.0569 & 0.2769$\pm$0.0227 & 0.1938$\pm$0.0150 & 0.0918$\pm$0.0278 & 0.9014$\pm$0.0061 \\
+\texttt{sw_etem} (stage13_wn18rr) & 3 & 0.8251$\pm$0.0155 & 0.6253$\pm$0.0781 & 0.2735$\pm$0.0288 & 0.1895$\pm$0.0196 & 0.0978$\pm$0.0318 & 0.8996$\pm$0.0069 \\
+\texttt{engram_tem} (stage13_wn18rr) & 3 & 0.8057$\pm$0.0232 & 0.6437$\pm$0.0427 & 0.2951$\pm$0.0134 & 0.1677$\pm$0.0147 & 0.1304$\pm$0.0251 & 0.9012$\pm$0.0109 \\
+\texttt{sw_etem_base} (stage14_wn18rr) & 3 & 0.8263$\pm$0.0157 & 0.6678$\pm$0.0935 & 0.2908$\pm$0.0465 & 0.1903$\pm$0.0252 & 0.1405$\pm$0.0690 & 0.9074$\pm$0.0175 \\
+\texttt{hopfield_transformer} (stage13_wn18rr) & 3 & 0.7939$\pm$0.0054 & 0.6926$\pm$0.0433 & 0.0689$\pm$0.0088 & 0.0295$\pm$0.0023 & 0.0899$\pm$0.0629 & 0.9432$\pm$0.0042 \\
+\texttt{sw_tem} (stage10_wn18rr) & 5 & 0.5744$\pm$0.0588 & 0.4971$\pm$0.0891 & 0.2035$\pm$0.0101 & 0.0791$\pm$0.0068 & 0.0023$\pm$0.0533 & 0.9494$\pm$0.0100 \\
+\texttt{vanilla_tem} (stage10_wn18rr) & 5 & 0.5446$\pm$0.0401 & 0.4993$\pm$0.1517 & 0.1891$\pm$0.0126 & 0.0718$\pm$0.0045 & 0.0002$\pm$0.0870 & 0.9490$\pm$0.0132 \\
+\bottomrule
+\end{tabular}
+\[2pt]
+{\footnotesize The gate separates covered from uncovered queries far better than hit from miss; high ECE indicates miscalibration as a correctness probability.}
+\end{table}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Standard KGE baselines, filtered protocol (single seed; separate from the continual retrieval evaluation).}
+\label{tab:auto_kge}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{tabular}{llcrcccc}
+\toprule
+Dataset & Model & Params & Emb MB & MRR & Hits@1 & Hits@3 & Hits@10 \\
+\midrule
+fb15k237 & \texttt{complex} & 2,955,600 & 11.27 & 0.196 & 0.107 & 0.220 & 0.383 \\
+fb15k237 & \texttt{rotate} & 2,931,900 & 11.18 & 0.162 & 0.098 & 0.171 & 0.288 \\
+fb15k237 & \texttt{transe} & 1,477,800 & 5.64 & 0.161 & 0.100 & 0.171 & 0.278 \\
+wn18rr & \texttt{complex} & 8,190,800 & 31.25 & 0.389 & 0.375 & 0.394 & 0.416 \\
+wn18rr & \texttt{rotate} & 8,189,700 & 31.24 & 0.392 & 0.328 & 0.428 & 0.508 \\
+wn18rr & \texttt{transe} & 4,095,400 & 15.62 & 0.171 & 0.036 & 0.255 & 0.416 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Measured efficiency (seed 42, RTX 4050 Laptop). Dense masked implementation: active counts are capacity metrics; stored MB.}
+\label{tab:auto_efficiency}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{tabular}{lrrrcrrr}
+\toprule
+Model & Stored MB & Params & Active & Impl FLOPs/step & Query ms & Retrieval $\mu$s & Update $\mu$s \\
+\midrule
+\texttt{sw_etem} & 0.940 & 98,306 & 40,962 & 264,967 & 0.464 & 63.7 & 358.4 \\
+\texttt{random_sparse_etem} & 0.940 & 98,306 & 41,018 & 264,967 & 0.475 & 62.6 & 346.1 \\
+\texttt{dense_engram_tem} & 0.940 & 98,306 & 98,306 & 264,967 & 0.462 & 59.9 & 334.4 \\
+\texttt{dense_vanilla_tem} & 0.688 & 98,306 & 98,306 & 295,879 & 0.303 & 69.8 & 51.7 \\
+\texttt{gru} & 0.127 & 33,280 & 33,280 & 16,384 & 0.075 & --- & --- \\
+\texttt{transformer} & 0.412 & 108,032 & 108,032 & --- & --- & --- & --- \\
+\texttt{hopfield_transformer} & 4.962 & 1,218,370 & 1,218,370 & 68,103 & 1.023 & --- & --- \\
+\texttt{rel_full} & 6.690 & 1,605,634 & 229,378 & 264,967 & 0.487 & 60.7 & 327.0 \\
+\texttt{rel_factorized_r8} & 0.956 & 102,586 & 45,242 & 1,315,591 & 0.477 & 58.5 & 324.8 \\
+\texttt{rel_factorized_r16} & 0.972 & 106,866 & 49,522 & 2,366,215 & 0.481 & 58.7 & 330.4 \\
+\texttt{rel_factorized_r32} & 1.005 & 115,426 & 58,082 & 4,467,463 & 0.495 & 60.8 & 336.9 \\
+\texttt{rel_factorized_r64} & 1.070 & 132,546 & 75,202 & 8,669,959 & 0.513 & 60.2 & 333.3 \\
+\texttt{rel_factorized_r128} & 1.201 & 166,786 & 109,442 & 17,074,951 & 0.500 & 61.8 & 339.1 \\
+\texttt{rel_factorized_r64_random} & 1.070 & 132,546 & 75,258 & 8,669,959 & 0.501 & 59.1 & 330.8 \\
+\bottomrule
+\end{tabular}
+\[2pt]
+{\footnotesize Impl FLOPs count observed matrix products and elementwise ops; factorized pathways materialise $W_r$ per step.}
+\end{table}

@@ -380,6 +380,11 @@ def main():
         models[f"rel_factorized_r{r}"] = rel_tem("factorized", r)
     models["rel_factorized_r64_random"] = rel_tem("factorized", 64, rnd_mask)
 
+    # Memory-capacity latency/storage sweep (REVISION_v2 Phase 3D)
+    for slots in (64, 128, 256, 512, 1024):
+        models[f"cap_slots_{slots}"] = tem(
+            engram_slots=slots, engram_top_k=max(1, slots // 16))
+
     seq = torch.randn(30, n_x, device=device) * 0.1
     # Warm up CUDA kernels so the first timed model is not penalised by
     # one-off initialisation/compilation overhead.
