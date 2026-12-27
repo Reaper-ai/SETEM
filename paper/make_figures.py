@@ -120,7 +120,7 @@ def fig_headline() -> None:
     ax1.grid(axis="y", visible=False)
     ax1.scatter([], [], marker="D", s=40, facecolor="white",
                 edgecolor=C_CHANCE, lw=1.3, label="chance")
-    ax1.scatter([], [], marker="o", s=58, color=C_ETEM, label="SW-ETEM (mean, 95% CI)")
+    ax1.scatter([], [], marker="o", s=58, color=C_ETEM, label="SE-TEM (mean, 95% CI)")
     ax1.legend(loc="lower right", handletextpad=0.5, borderaxespad=0.2,
                fontsize=7.4)
 
@@ -147,7 +147,7 @@ def fig_headline() -> None:
 
     # ---- (c) task-E0 retention across continual stages (WN18RR) ----
     arms = [
-        ("SW-ETEM", "sw_etem", C_ETEM, "-", "o"),
+        ("SE-TEM", "sw_etem", C_ETEM, "-", "o"),
         ("Engram TEM", "engram_tem", C_ETEM2, "-", "s"),
         ("SW-TEM (Hebbian)", "sw_tem", C_HEB2, "--", "^"),
         ("Vanilla TEM (Hebbian)", "vanilla_tem", C_HEB, "--", "v"),
@@ -203,7 +203,7 @@ def _spearman(x, y):
 
 def fig_fit_retrieve() -> None:
     # data: list of (name, family, val_mse, zs, zs_label)
-    # family: etem (SW-ETEM/engram), heb (Hebbian TEM), base (sequence)
+    # family: etem (SE-TEM/engram), heb (Hebbian TEM), base (sequence)
     grid = [
         ("sw_etem", "sw", 0.974, 0.492),
         ("engram_tem", "etem", 1.039, 0.518),
@@ -255,17 +255,17 @@ def fig_fit_retrieve() -> None:
                        color=colors[fam], edgecolor="white", lw=0.7,
                        zorder=zorder[fam],
                        label={
-                           "sw": "SW-ETEM", "etem": "engram TEM",
+                           "sw": "SE-TEM", "etem": "engram TEM",
                            "heb": "Hebbian TEM", "base": "sequence baseline",
                        }[fam] if name in ("sw_etem", "engram_tem", "sw_tem", "transformer") else None)
         # chance line
         ax.axhline(chance, color=C_CHANCE, ls=":", lw=1.0, zorder=1)
         ax.text(0.99, chance, "chance", transform=ax.get_yaxis_transform(),
                 ha="right", va="bottom", fontsize=7.2, color=C_CHANCE)
-        # annotate SW-ETEM and best-fit arm
+        # annotate SE-TEM and best-fit arm
         sw = next(d for d in data if d[0] == "sw_etem")
         bestfit = min(data, key=lambda d: d[2])
-        ax.annotate("SW-ETEM", xy=(sw[2], sw[3]),
+        ax.annotate("SE-TEM", xy=(sw[2], sw[3]),
                     xytext=(0, 11 if sw[3] < 0.8 * max(d[3] for d in data) else -15),
                     textcoords="offset points", ha="center",
                     fontsize=7.8, color=C_ETEM, fontweight="bold")
@@ -297,7 +297,7 @@ def fig_fit_retrieve() -> None:
 
     # shared legend
     handles = [
-        plt.Line2D([], [], marker="o", ls="", color=C_ETEM, ms=7.5, label="SW-ETEM"),
+        plt.Line2D([], [], marker="o", ls="", color=C_ETEM, ms=7.5, label="SE-TEM"),
         plt.Line2D([], [], marker="s", ls="", color=C_ETEM2, ms=6, label="engram TEM"),
         plt.Line2D([], [], marker="^", ls="", color="#f08a5d", ms=6, label="Hebbian TEM"),
         plt.Line2D([], [], marker="D", ls="", color=C_BASE, ms=5.5, label="sequence baseline"),
@@ -470,7 +470,7 @@ def fig_interpretability() -> None:
     infos, gridness, colors = [], [], []
     for r in rm:
         bench = "Grid" if "grid10x10" in r["bench"] else "Multi-room"
-        short = {"sw_etem": "SW-ETEM", "engram_tem": "engram",
+        short = {"sw_etem": "SE-TEM", "engram_tem": "engram",
                  "random_sparse_etem": "rand-sp."}[r["arm"]]
         labels.append(f"{bench} · {short}")
         infos.append(r["mean_spatial_info"])
@@ -507,8 +507,8 @@ def fig_calibration() -> None:
 
     ax = axes[0]
     arms = [
-        ("stage14_wn18rr", "sw_etem_base", "SW-ETEM (relation-aware)", C_ETEM, "o"),
-        ("stage13_wn18rr", "sw_etem", "SW-ETEM (relation-blind)", C_ETEM2, "s"),
+        ("stage14_wn18rr", "sw_etem_base", "SE-TEM (relation-aware)", C_ETEM, "o"),
+        ("stage13_wn18rr", "sw_etem", "SE-TEM (relation-blind)", C_ETEM2, "s"),
         ("stage13_wn18rr", "hopfield_transformer", "Hopfield Transformer", C_BASE, "^"),
     ]
     for bench, arm, label, col, mk in arms:
@@ -522,7 +522,7 @@ def fig_calibration() -> None:
     ax.plot([0, 1], [0, 1], ls="--", lw=0.9, color=C_CHANCE, label="perfect")
     pc = s17["stage14_wn18rr"]["sw_etem_base"]["pooled_calibration"]
     ax.text(0.03, 0.97,
-            f"SW-ETEM: ECE={pc['ece_alpha']:.2f}\n"
+            f"SE-TEM: ECE={pc['ece_alpha']:.2f}\n"
             f"Brier={pc['brier_alpha']:.2f}",
             transform=ax.transAxes, va="top", fontsize=7.4,
             color="#334155")
@@ -554,12 +554,12 @@ def fig_calibration() -> None:
     ax.set_ylim(0, 1.0)
     ax.set_ylabel("Confidence / accuracy")
     ax.set_xlabel("Confidence quartile")
-    ax.set_title("(b) Accuracy vs confidence (SW-ETEM)", loc="left")
+    ax.set_title("(b) Accuracy vs confidence (SE-TEM)", loc="left")
     ax.legend(loc="upper left", fontsize=7.2)
 
     ax = axes[2]
     for bench, arm, label, col, mk in [
-        ("stage14_wn18rr", "sw_etem_base", "SW-ETEM (rel-aware)", C_ETEM, "o"),
+        ("stage14_wn18rr", "sw_etem_base", "SE-TEM (rel-aware)", C_ETEM, "o"),
         ("stage13_wn18rr", "engram_tem", "engram TEM", C_ETEM2, "s"),
         ("stage13_wn18rr", "hopfield_transformer", "Hopfield Transformer", C_BASE, "^"),
     ]:
@@ -595,9 +595,9 @@ def fig_path_length() -> None:
                          / "summary.json"))
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.4, 3.9))
     specs = [
-        ("stage14_wn18rr", "sw_etem_base", "SW-ETEM (rel-aware)", C_ETEM, "-", "o"),
-        ("stage13_wn18rr", "sw_etem", "SW-ETEM (rel-blind)", C_ETEM2, "--", "s"),
-        ("stage10_wn18rr", "sw_etem", "SW-ETEM (5-seed protocol)", "#16a34a", ":", "^"),
+        ("stage14_wn18rr", "sw_etem_base", "SE-TEM (rel-aware)", C_ETEM, "-", "o"),
+        ("stage13_wn18rr", "sw_etem", "SE-TEM (rel-blind)", C_ETEM2, "--", "s"),
+        ("stage10_wn18rr", "sw_etem", "SE-TEM (5-seed protocol)", "#16a34a", ":", "^"),
         ("stage13_wn18rr", "hopfield_transformer", "Hopfield Transformer", C_BASE, "--", "D"),
     ]
     depths = ["2", "3", "4", "5+"]
@@ -625,9 +625,9 @@ def fig_path_length() -> None:
     ax1.legend(fontsize=7.0, loc="lower left")
 
     for bench, arm, label, col, mk in [
-        ("stage14_wn18rr", "sw_etem_base", "SW-ETEM (rel-aware)", C_ETEM, "o"),
-        ("stage14_wn18rr", "sw_etem_attractor3", "SW-ETEM + attractor 3", "#7c3aed", "D"),
-        ("stage14_wn18rr", "sw_etem_gk_sparse", "SW-ETEM + k-WTA state", C_HEB2, "^"),
+        ("stage14_wn18rr", "sw_etem_base", "SE-TEM (rel-aware)", C_ETEM, "o"),
+        ("stage14_wn18rr", "sw_etem_attractor3", "SE-TEM + attractor 3", "#7c3aed", "D"),
+        ("stage14_wn18rr", "sw_etem_gk_sparse", "SE-TEM + k-WTA state", C_HEB2, "^"),
         ("stage14_wn18rr", "sw_etem_factorized", "Factorized relations", C_ETEM2, "s"),
     ]:
         if bench not in s17 or arm not in s17[bench]:
