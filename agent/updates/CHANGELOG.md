@@ -1071,3 +1071,30 @@ Stage-15 section + module row + Phase/Active-Task refresh.
   Stage 13 relation-blind and Stage 14 relation-aware.
 - Stage 15 single-seed labelled seed-42 case study without inferential
   generalization; calibration claims rest on multi-seed Stage 17.
+
+## [Unreleased] — 2026-12-27 — W&B time-series telemetry + instructions untracked
+
+### Changed — W&B logging now records per-epoch time series
+- Diagnosed: `WandbTracker.log()` was called once per run with flat summary
+  scalars and no step axis; `train_stage` returned only the final epoch loss,
+  so W&B charts showed isolated single numbers instead of curves.
+- `results/src/utils/tracking.py`: added `TrainingCurveLogger`,
+  `WandbTracker.log_series`, `top1_from_obs`, monotonic step tracking with
+  per-curve offsets for shared W&B runs, W&B-safe `clean_metrics`, and
+  `WANDB_MODE` env override. Summary `log()` calls now stay on the current
+  curve step so they never break monotonicity.
+- Patched main training runners (step8, step9, step10, step11, step12a,
+  step12b, step13, step14, step16) to stream per-epoch `train/loss`,
+  `train/top1`, `val/{mse,cos,top1}`, per-stage `continual/R_<k>_<j>`,
+  `acc`/`bwt`, and `zs/{top1,coverage}`; per-epoch validation uses a small
+  deterministic subset with memory snapshot/restore so training is untouched.
+- Curves persisted in `results.json` under `training_curve` (or
+  `curves/<arm>_seed<seed>.json` for step8/9). Verified with demo runs of all
+  7 multi-arm runners: zero W&B step warnings, genuine multi-point curves.
+- Added `agent/tools/backfill_wandb_curves.py` to replay historical per-stage
+  `stage_losses` and `R` matrices as W&B curves (285 files / 2,925 points).
+
+### Git / ignore
+- Untracked `agent/instructions/` from git index and remote (`CONVENTIONS.md`,
+  `MEMORY.md`) and added `agent/instructions/` to `.gitignore`; local copies
+  preserved.

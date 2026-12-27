@@ -113,6 +113,26 @@ Heavy experiment chains should be run **sequentially** with low priority and
 thread caps (`OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 nice -n 10`) to avoid
 memory pressure.
 
+### W&B time-series telemetry
+
+`src/utils/tracking.py` (runtime copy: `results/src/utils/tracking.py`)
+provides `WandbTracker.log_series` and `TrainingCurveLogger`, which log
+**per-epoch curves** on a single monotonic global-epoch step axis:
+
+- `train/<name>/s<seed>/loss` — training MSE per epoch
+- `train/<name>/s<seed>/top1` — next-observation Top-1 accuracy per epoch
+- `val/<name>/s<seed>/{mse,cos,top1}` — validation fit and accuracy per epoch
+- `continual/<name>/s<seed>/R_<k>_<j>` — continual-probe accuracy per stage
+- `model/<name>/s<seed>/{acc,bwt}` and `zs/<name>/s<seed>/{top1,coverage}`
+
+Per-epoch validation uses a small deterministic trajectory subset and
+snapshots/restores memory so telemetry never perturbs training. Curves are
+also saved to `training_curve` in per-seed `results.json` (or
+`curves/<arm>_seed<seed>.json` for aggregation-only runners). Historical runs
+can be backfilled as per-stage curves with
+`PYTHONPATH=results python agent/tools/backfill_wandb_curves.py --dry-run`
+(then `--mode online` to upload).
+
 ## Documentation
 
 - [Paper (TeX)](paper/paper.tex) · [Compiled PDF](paper/paper.pdf)

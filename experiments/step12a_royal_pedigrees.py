@@ -120,7 +120,8 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                                       empirical_diagonal_fisher)
     from src.models.tem_core import TEMCore
     from src.topology.small_world import SmallWorldTopology, erdos_renyi_mask
-    from src.utils.tracking import WandbTracker, load_config
+    from src.utils.tracking import (WandbTracker, TrainingCurveLogger,
+                                    load_config, top1_from_obs)
 
     exp = load_config(config_path)
     wandb_config = load_config("configs/wandb.yaml")
@@ -324,15 +325,16 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
         return F.mse_loss(preds[:-1], s[1:])
 
     def train_stage(model, name: str, seqs, opt, ewc=None,
-                    replay=None) -> float:
+                    replay=None, epoch_cb=None) -> float:
         """Train one continual stage (replay mixed in / EWC penalty on)."""
         r_cfg = cm_cfg["replay"]
         state_arm = name in STATE_ARMS
         gru = name in GRU_ARMS
         last_loss = 0.0
-        for _ in range(tr_cfg["n_epochs"]):
+        for ep in range(tr_cfg["n_epochs"]):
             model.train()
             epoch_loss = 0.0
+            ep_preds, ep_tgts = [], []
             for seq in seqs:
                 opt.zero_grad()
                 if state_arm:
@@ -343,6 +345,9 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                         loss = (F.mse_loss(preds[:-1], seq[1:])
                                 if tem_cfg["full_sequence_loss"]
                                 else F.mse_loss(preds[-2], seq[-1]))
+                        if epoch_cb is not None:
+                            ep_preds.append(preds[:-1].detach())
+                            ep_tgts.append(seq[1:].detach())
                     else:
                         model.reset_state()
                         total = torch.zeros(1, device=device)
@@ -350,6 +355,9 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                         for t in range(len(seq) - 1):
                             out = model.forward(seq[t], bind=True)
                             last_t = F.mse_loss(out.x_pred, seq[t + 1])
+                            if epoch_cb is not None:
+                                ep_preds.append(out.x_pred.detach())
+                                ep_tgts.append(seq[t + 1].detach())
                             total = total + last_t
                         loss = (total / (len(seq) - 1)
                                 if tem_cfg["full_sequence_loss"] else last_t)
@@ -359,6 +367,9 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                     else:
                         preds = model.forward(seq).prediction
                     loss = F.mse_loss(preds[:-1], seq[1:])
+                    if epoch_cb is not None:
+                        ep_preds.append(preds[:-1].detach())
+                        ep_tgts.append(seq[1:].detach())
                     # --- experience replay: mix a reservoir minibatch
                     if replay is not None and len(replay) > 0:
                         r_seqs = replay.sample(max(int(r_cfg["ratio"]), 1))
@@ -380,16 +391,21 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                 opt.step()
                 epoch_loss += loss.item()
             last_loss = epoch_loss / len(seqs)
+            if epoch_cb is not None:
+                epoch_cb(ep, last_loss, ep_preds, ep_tgts)
         return last_loss
 
-    def evaluate_val(model, name: str) -> tuple[float, float]:
-        """Next-observation MSE / cosine (memory reset + online binding)."""
+    def evaluate_val(model, name: str, max_trajectories=None,
+                     return_top1=False, obs_bank=None):
+        """Next-observation MSE / cosine / optional Top-1 on val walks."""
         state_arm = name in STATE_ARMS
         gru = name in GRU_ARMS
-        mse = cos = n = 0
+        mse = cos = top1 = n = 0
         model.eval()
         with torch.no_grad():
-            for seq in val_seqs:
+            use = (val_seqs[:max_trajectories]
+                   if max_trajectories else val_seqs)
+            for seq in use:
                 if state_arm:
                     model.reset_memory()
                     if name == HOP_ARM:
@@ -411,7 +427,11 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                     tgts = seq[1:]
                 mse += F.mse_loss(preds, tgts).item()
                 cos += F.cosine_similarity(preds, tgts, dim=-1).mean().item()
+                if return_top1 and obs_bank is not None:
+                    top1 += top1_from_obs(preds, tgts, obs_bank)
                 n += 1
+        if return_top1:
+            return mse / n, cos / n, top1 / n
         return mse / n, cos / n
 
     # ------------------------------------------------------------ walk utils
@@ -649,10 +669,28 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                      if start_stage < K else
                      f"-> all {K} stages done, re-evaluating"))
 
+        curve = TrainingCurveLogger(
+            tracker, name, seed,
+            epochs_per_stage=int(tr_cfg['n_epochs']),
+            start_stage=start_stage)
         for k in range(start_stage, K):
             seqs = train_by_env[schedule[k]]
+            def epoch_cb(ep, loss, ep_preds, ep_tgts, _k=k):
+                bank = obs[schedule[_k]].to(device)
+                tp = (top1_from_obs(torch.cat(ep_preds),
+                                    torch.cat(ep_tgts), bank)
+                      if ep_preds else None)
+                snap = snapshot_memory(model)
+                v = evaluate_val(model, name, max_trajectories=2,
+                                 return_top1=True, obs_bank=bank)
+                restore_memory(model, snap)
+                curve.record_val(_k, epoch=ep, val_mse=v[0], val_cos=v[1],
+                                 val_top1=v[2])
+                curve.record_epoch(_k, ep, train_loss=loss,
+                                   train_top1=tp)
             stage_losses.append(train_stage(model, name, seqs, opt,
-                                            ewc=ewc, replay=replay))
+                                            ewc=ewc, replay=replay,
+                                            epoch_cb=epoch_cb))
             # --- continual bookkeeping AFTER the stage
             if ewc is not None:
                 fisher = empirical_diagonal_fisher(model, seqs, _gru_seq_loss)
@@ -669,6 +707,10 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                 for rel in rels:
                     R_rel[rel][k, j] = s["by_rel"][rel]["top1"]
             restore_memory(model, mem_before)
+            curve.record_stage(k, r_row=list(R[k]),
+                               acc=float(np.mean(R[k])),
+                               bwt=(float(R[k, k - 1] - R[k - 1, k - 1])
+                                    if k > 0 else None))
             if hasattr(model, "reset_state"):
                 model.reset_state()
             torch.save({
@@ -708,6 +750,12 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
             run["gate_gamma"] = float(model.gate_gamma.item())
             run["gate_tau"] = float(model.gate_tau.item())
 
+        z_h = zs[str(headline_ctx)]
+        curve.record_stage(K - 1, acc=run["acc"], bwt=run["bwt"],
+                           zs_top1=z_h["top1"], zs_cov=z_h["coverage"],
+                           extra={"val_mse": val_mse,
+                                  "val_cos": val_cos})
+        curve.attach(run)
         (d / "results.json").write_text(
             json.dumps(to_jsonable(run), indent=1))
 

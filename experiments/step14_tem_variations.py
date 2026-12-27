@@ -90,7 +90,8 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
     from src.data.wn18rr_continual import WN18RRContinual
     from src.models.tem_core import TEMCore
     from src.topology.small_world import SmallWorldTopology, erdos_renyi_mask
-    from src.utils.tracking import WandbTracker, load_config
+    from src.utils.tracking import (WandbTracker, TrainingCurveLogger,
+                                    load_config, top1_from_obs)
     from src.utils.device import get_device, place
 
     exp = load_config(config_path)
@@ -241,13 +242,15 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
         mem.step = snap["step"]
 
     # --------------------------------------------------- train / eval core
-    def train_stage(model, pairs, opt, bcfg: dict) -> float:
+    def train_stage(model, pairs, opt, bcfg: dict,
+                    epoch_cb=None) -> float:
         """Train one continual stage on (observation, incoming-rel) pairs."""
         tr_cfg, tem_cfg = bcfg["training"], bcfg["tem"]
         last_loss = 0.0
-        for _ in range(tr_cfg["n_epochs"]):
+        for ep in range(tr_cfg["n_epochs"]):
             model.train()
             epoch_loss = 0.0
+            ep_preds, ep_tgts = [], []
             for obs, in_rels in pairs:
                 opt.zero_grad()
                 model.reset_state()
@@ -257,6 +260,9 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                     out = model.forward(obs[t], bind=True,
                                         rel_id=int(in_rels[t]))
                     last_t = F.mse_loss(out.x_pred, obs[t + 1])
+                    if epoch_cb is not None:
+                        ep_preds.append(out.x_pred.detach())
+                        ep_tgts.append(obs[t + 1].detach())
                     total = total + last_t
                 loss = (total / (len(obs) - 1)
                         if tem_cfg["full_sequence_loss"] else last_t)
@@ -266,14 +272,19 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                 opt.step()
                 epoch_loss += loss.item()
             last_loss = epoch_loss / len(pairs)
+            if epoch_cb is not None:
+                epoch_cb(ep, last_loss, ep_preds, ep_tgts)
         return last_loss
 
-    def evaluate_val(model, val_pairs) -> tuple[float, float]:
-        """Next-observation MSE / cosine (memory reset + online binding)."""
-        mse = cos = n = 0
+    def evaluate_val(model, val_pairs, max_trajectories=None,
+                     return_top1=False, obs_bank=None):
+        """Next-observation MSE / cosine / optional Top-1 on val walks."""
+        mse = cos = top1 = n = 0
         model.eval()
         with torch.no_grad():
-            for obs, in_rels in val_pairs:
+            use = (val_pairs[:max_trajectories]
+                   if max_trajectories else val_pairs)
+            for obs, in_rels in use:
                 model.reset_memory()          # clears memory AND state
                 pp, tt = [], []
                 for t in range(len(obs) - 1):
@@ -284,7 +295,11 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                 preds, tgts = torch.stack(pp), torch.stack(tt)
                 mse += F.mse_loss(preds, tgts).item()
                 cos += F.cosine_similarity(preds, tgts, dim=-1).mean().item()
+                if return_top1 and obs_bank is not None:
+                    top1 += top1_from_obs(preds, tgts, obs_bank)
                 n += 1
+        if return_top1:
+            return mse / n, cos / n, top1 / n
         return mse / n, cos / n
 
     def score(x: torch.Tensor, targets: list[int], obs_env: torch.Tensor):
@@ -537,6 +552,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                 "headline_key": str(zs_cfg["headline_context"]),
                 "chance": chance, "n_relations": n_relations,
                 "entry_rel": entry_rel, "chained": True,
+                "obs_bank": (lambda e: obs[e].to(device)),
                 "label": "family trees (Stage-9 protocol)"}
 
     # ----------------------------------------------------- benchmark 2: WN18RR
@@ -640,6 +656,7 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                 "chance": chance, "n_relations": n_relations,
                 "entry_rel": entry_rel,
                 "chained": bool(zs_cfg.get("chained", True)),
+                "obs_bank": (lambda e: tasks[e].obs.to(device)),
                 "label": "WN18RR (Stage-10 protocol)"}
 
     # ------------------------------------------- persistence (ckpt + resume)
@@ -680,9 +697,28 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                      if start_stage < K else
                      f"-> all {K} stages done, re-evaluating"))
 
+        curve = TrainingCurveLogger(
+            tracker, name, seed,
+            epochs_per_stage=int(bcfg['training']['n_epochs']),
+            start_stage=start_stage)
         for k in range(start_stage, K):
             seqs = proto["train_seqs"](schedule[k])
-            stage_losses.append(train_stage(model, seqs, opt, bcfg))
+            def epoch_cb(ep, loss, ep_preds, ep_tgts, _k=k):
+                bank = proto["obs_bank"](schedule[_k])
+                tp = (top1_from_obs(torch.cat(ep_preds),
+                                    torch.cat(ep_tgts), bank)
+                      if ep_preds else None)
+                snap = snapshot_memory(model)
+                v = evaluate_val(model, proto["val_seqs"](),
+                                 max_trajectories=2, return_top1=True,
+                                 obs_bank=bank)
+                restore_memory(model, snap)
+                curve.record_val(_k, epoch=ep, val_mse=v[0], val_cos=v[1],
+                                 val_top1=v[2])
+                curve.record_epoch(_k, ep, train_loss=loss,
+                                   train_top1=tp)
+            stage_losses.append(train_stage(model, seqs, opt, bcfg,
+                                            epoch_cb=epoch_cb))
             # --- R probes: guided only (chained would multiply query cost
             #     K-fold); snapshot/restore the bound memory so measurement
             #     cannot perturb training
@@ -693,6 +729,10 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                 rows = run_queries(model, ctx, chained=False)
                 R[k, j] = summarise(rows)["top1"]
             restore_memory(model, mem_before)
+            curve.record_stage(k, r_row=list(R[k]),
+                               acc=float(np.mean(R[k])),
+                               bwt=(float(R[k, k - 1] - R[k - 1, k - 1])
+                                    if k > 0 else None))
             model.reset_state()
             torch.save({
                 "next_stage": k + 1, "variant": name, "seed": seed,
@@ -728,6 +768,12 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
             run["gate_gamma"] = float(model.gate_gamma.item())
             run["gate_tau"] = float(model.gate_tau.item())
 
+        z_h = zs[proto["headline_key"]]
+        curve.record_stage(K - 1, acc=run["acc"], bwt=run["bwt"],
+                           zs_top1=z_h["top1"], zs_cov=z_h["coverage"],
+                           extra={"val_mse": val_mse,
+                                  "val_cos": val_cos})
+        curve.attach(run)
         (d / "results.json").write_text(
             json.dumps(to_jsonable(run), indent=1))
 

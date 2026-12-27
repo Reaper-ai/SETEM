@@ -67,7 +67,8 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
     from src.models.baselines import GRUBaseline, TransformerBaseline
     from src.models.tem_core import TEMCore
     from src.topology.small_world import SmallWorldTopology, erdos_renyi_mask
-    from src.utils.tracking import WandbTracker, load_config
+    from src.utils.tracking import (WandbTracker, TrainingCurveLogger,
+                                    load_config, top1_from_obs)
 
     exp = load_config(config_path)
     wandb_config = load_config("configs/wandb.yaml")
@@ -269,14 +270,16 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
         rho = active_wa / (n_g * n_g)
         return int(total - (n_g * n_g - active_wa)), rho
 
-    def train_stage(model, variant: dict, task: int, opt) -> float:
+    def train_stage(model, variant: dict, task: int, opt,
+                    epoch_cb=None) -> float:
         """Train one continual stage on task `task` (no replay)."""
         seqs = train_by_task[task]
         baseline = is_baseline(variant)
         last_loss = 0.0
-        for _ in range(tr_cfg["n_epochs"]):
+        for ep in range(tr_cfg["n_epochs"]):
             model.train()
             epoch_loss = 0.0
+            ep_preds, ep_tgts = [], []
             for seq in seqs:
                 opt.zero_grad()
                 if baseline:
@@ -285,7 +288,11 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                         loss = F.mse_loss(preds[:-1], seq[1:])
                     else:
                         out = model.forward(seq)
-                        loss = F.mse_loss(out.prediction[:-1], seq[1:])
+                        preds = out.prediction
+                        loss = F.mse_loss(preds[:-1], seq[1:])
+                    if epoch_cb is not None:
+                        ep_preds.append(preds[:-1].detach())
+                        ep_tgts.append(seq[1:].detach())
                 else:
                     model.reset_state()
                     total = torch.zeros(1, device=device)
@@ -293,6 +300,9 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                     for t in range(len(seq) - 1):
                         out = model.forward(seq[t], bind=True)
                         last = F.mse_loss(out.x_pred, seq[t + 1])
+                        if epoch_cb is not None:
+                            ep_preds.append(out.x_pred.detach())
+                            ep_tgts.append(seq[t + 1].detach())
                         total = total + last
                     loss = (last if not tem_cfg["full_sequence_loss"]
                             else total / (len(seq) - 1))
@@ -302,17 +312,26 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                 opt.step()
                 epoch_loss += loss.item()
             last_loss = epoch_loss / len(seqs)
+            if epoch_cb is not None:
+                tp = (top1_from_obs(torch.cat(ep_preds),
+                                    torch.cat(ep_tgts),
+                                    tasks[task].obs.to(device))
+                      if ep_preds else None)
+                epoch_cb(ep, last_loss, tp)
         return last_loss
 
     # ------------------------------------------------------------- evaluation
-    def evaluate_val(model, variant: dict) -> tuple[float, float]:
-        """Next-observation MSE/cos on validation walks (online binding)."""
+    def evaluate_val(model, variant: dict, max_trajectories=None,
+                     return_top1=False):
+        """Next-observation MSE/cos (and optional Top-1) on validation walks."""
         baseline = is_baseline(variant)
-        mse = cos = n = 0
+        mse = cos = top1 = n = 0
         model.eval()
         with torch.no_grad():
             for k in val_cfg["tasks"]:
-                for seq in val_by_task[k]:
+                seqs_k = (val_by_task[k][:max_trajectories]
+                          if max_trajectories else val_by_task[k])
+                for seq in seqs_k:
                     if baseline:
                         if variant["name"] == "gru":
                             preds, _ = model.forward_sequence(seq)
@@ -332,7 +351,12 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                     mse += F.mse_loss(preds, tgts).item()
                     cos += F.cosine_similarity(
                         preds, tgts, dim=-1).mean().item()
+                    if return_top1:
+                        top1 += top1_from_obs(preds, tgts,
+                                              tasks[k].obs.to(device))
                     n += 1
+        if return_top1:
+            return mse / n, cos / n, top1 / n
         return mse / n, cos / n
 
     # ---------------------------------------------------------- query engine
@@ -517,6 +541,10 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
         K = len(schedule)
         R = np.zeros((K, K))
         stage_losses: list[float] = []
+        curve = TrainingCurveLogger(
+            tracker, name, seed,
+            epochs_per_stage=int(tr_cfg["n_epochs"]),
+            start_stage=0)
         start_stage = 0
         ckpts = sorted(d.glob("ckpt_stage*.pt"))
         if ckpts:
@@ -533,12 +561,26 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
                      f"-> all {K} stages done, re-evaluating"))
 
         for k in range(start_stage, K):
-            stage_losses.append(train_stage(model, variant, schedule[k], opt))
+            def epoch_cb(ep, loss, train_top1, _k=k):
+                snap = snapshot_memory(model)
+                v = evaluate_val(model, variant, max_trajectories=2,
+                                 return_top1=True)
+                restore_memory(model, snap)
+                curve.record_val(_k, epoch=ep, val_mse=v[0], val_cos=v[1],
+                                 val_top1=v[2])
+                curve.record_epoch(_k, ep, train_loss=loss,
+                                   train_top1=train_top1)
+            stage_losses.append(train_stage(model, variant, schedule[k],
+                                            opt, epoch_cb=epoch_cb))
             model.eval()
             mem_before = snapshot_memory(model)
             for j, env_j in enumerate(schedule):
                 R[k, j] = evaluate_r(model, variant, env_j, seed)["top1"]
             restore_memory(model, mem_before)
+            curve.record_stage(k, r_row=list(R[k]),
+                               acc=float(np.mean(R[k])),
+                               bwt=(float(R[k, k - 1] - R[k - 1, k - 1])
+                                    if k > 0 else None))
             torch.save({"next_stage": k + 1, "variant": name, "seed": seed,
                         "model": model.state_dict(), "opt": opt.state_dict(),
                         "R": R, "stage_losses": stage_losses},
@@ -562,6 +604,12 @@ def main(config_path: str = CONFIG_PATH, demo: bool = False) -> None:
             run["gate_gamma"] = float(model.gate_gamma.item())
             run["gate_tau"] = float(model.gate_tau.item())
 
+        z_head_ = zs[headline_ctx]
+        curve.record_stage(K - 1, acc=run["acc"], bwt=run["bwt"],
+                           zs_top1=z_head_["top1"],
+                           zs_cov=z_head_["coverage"],
+                           extra={"val_mse": val_mse, "val_cos": val_cos})
+        curve.attach(run)
         (d / "results.json").write_text(
             json.dumps(to_jsonable(run), indent=1))
 

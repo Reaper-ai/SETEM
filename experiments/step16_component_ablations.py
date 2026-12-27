@@ -50,7 +50,8 @@ from src.data.wn18rr_continual import WN18RRContinual
 from src.models.tem_core import TEMCore
 from src.topology.small_world import SmallWorldTopology
 from src.utils.device import get_device, place
-from src.utils.tracking import load_config
+from src.utils.tracking import (WandbTracker, TrainingCurveLogger,
+                                load_config, top1_from_obs)
 
 CONFIG = ROOT / "configs" / "exp14_tem_variations.yaml"
 OUT_DEFAULT = ROOT / "results" / "stage16_component_ablations"
@@ -203,6 +204,11 @@ def run_one(arm: str, seed: int, out_root: Path, epochs: int | None = None):
     n_g, n_x = bcfg["n_g"], bcfg["n_x"]
     device = get_device()
     spec = arm_spec(arm)
+    wandb_cfg = load_config(ROOT / 'configs' / 'wandb.yaml')
+    tracker = WandbTracker(
+        wandb_cfg,
+        {'experiment_name': 'step16_component_ablations',
+         'arm': arm, 'seed': seed, 'spec': spec})
     t0 = time.time()
 
     dataset = WN18RRContinual(
@@ -270,12 +276,14 @@ def run_one(arm: str, seed: int, out_root: Path, epochs: int | None = None):
                 for tr, rl in zip(tasks[k].val_trajectories,
                                   tasks[k].val_traj_rels)]
 
-    def train_stage(k):
+    def train_stage(k, epoch_cb=None):
         last_loss = 0.0
         seqs = train_seqs(k)
-        for _ in range(n_epochs):
+        obs_bank = tasks[k].obs.to(device)
+        for ep in range(n_epochs):
             model.train()
             epoch_loss = 0.0
+            ep_preds, ep_tgts = [], []
             for obs, in_rels in seqs:
                 opt.zero_grad()
                 model.reset_state()
@@ -285,6 +293,9 @@ def run_one(arm: str, seed: int, out_root: Path, epochs: int | None = None):
                     out = model.forward(obs[t], bind=True,
                                         rel_id=int(in_rels[t]))
                     last_t = F.mse_loss(out.x_pred, obs[t + 1])
+                    if epoch_cb is not None:
+                        ep_preds.append(out.x_pred.detach())
+                        ep_tgts.append(obs[t + 1].detach())
                     total = total + last_t
                 loss = total / (len(obs) - 1)
                 loss.backward()
@@ -293,24 +304,43 @@ def run_one(arm: str, seed: int, out_root: Path, epochs: int | None = None):
                 opt.step()
                 epoch_loss += loss.item()
             last_loss = epoch_loss / len(seqs)
+            if epoch_cb is not None:
+                tp = (top1_from_obs(torch.cat(ep_preds),
+                                    torch.cat(ep_tgts), obs_bank)
+                      if ep_preds else None)
+                epoch_cb(ep, last_loss, tp)
         return last_loss
 
-    def evaluate_val():
-        mse = cos = n = 0
+    val_by_task_cached = [
+        [(tasks[k].obs[tr].to(device), incoming_rels(rl.tolist()))
+         for tr, rl in zip(tasks[k].val_trajectories,
+                           tasks[k].val_traj_rels)]
+        for k in bcfg['val']['tasks']]
+    def evaluate_val(max_trajectories=None, return_top1=False):
+        mse = cos = top1 = n = 0
         model.eval()
         with torch.no_grad():
-            for obs, in_rels in val_seqs():
-                model.reset_memory()
-                pp, tt = [], []
-                for t in range(len(obs) - 1):
-                    out = model.forward(obs[t], bind=True,
-                                        rel_id=int(in_rels[t]))
-                    pp.append(out.x_pred)
-                    tt.append(obs[t + 1])
-                preds, tgts = torch.stack(pp), torch.stack(tt)
-                mse += F.mse_loss(preds, tgts).item()
-                cos += F.cosine_similarity(preds, tgts, dim=-1).mean().item()
-                n += 1
+            for k, seqs_k in zip(bcfg['val']['tasks'], val_by_task_cached):
+                use = (seqs_k[:max_trajectories]
+                       if max_trajectories else seqs_k)
+                for obs, in_rels in use:
+                    model.reset_memory()
+                    pp, tt = [], []
+                    for t in range(len(obs) - 1):
+                        out = model.forward(obs[t], bind=True,
+                                            rel_id=int(in_rels[t]))
+                        pp.append(out.x_pred)
+                        tt.append(obs[t + 1])
+                    preds, tgts = torch.stack(pp), torch.stack(tt)
+                    mse += F.mse_loss(preds, tgts).item()
+                    cos += F.cosine_similarity(
+                        preds, tgts, dim=-1).mean().item()
+                    if return_top1:
+                        top1 += top1_from_obs(preds, tgts,
+                                              tasks[k].obs.to(device))
+                    n += 1
+        if return_top1:
+            return mse / n, cos / n, top1 / n
         return mse / n, cos / n
 
     def walk_seed(task, t_ctx, s):
@@ -428,8 +458,18 @@ def run_one(arm: str, seed: int, out_root: Path, epochs: int | None = None):
     stage_losses = []
     out_dir = out_root / "wn18rr" / f"{arm}_seed{seed}"
     out_dir.mkdir(parents=True, exist_ok=True)
+    curve = TrainingCurveLogger(
+        tracker, arm, seed, epochs_per_stage=int(n_epochs))
     for k, task_id in enumerate(schedule):
-        stage_losses.append(train_stage(task_id))
+        def epoch_cb(ep, loss, train_top1, _k=k):
+            snap = snapshot_memory(model)
+            v = evaluate_val(max_trajectories=2, return_top1=True)
+            restore_memory(model, snap)
+            curve.record_val(_k, epoch=ep, val_mse=v[0], val_cos=v[1],
+                             val_top1=v[2])
+            curve.record_epoch(_k, ep, train_loss=loss,
+                               train_top1=train_top1)
+        stage_losses.append(train_stage(task_id, epoch_cb=epoch_cb))
         model.eval()
         mem_before = snapshot_memory(model)
         for j, eval_task in enumerate(schedule):
@@ -438,6 +478,10 @@ def run_one(arm: str, seed: int, out_root: Path, epochs: int | None = None):
             R[k, j] = summarise(rows)["top1"]
         restore_memory(model, mem_before)
         model.reset_state()
+        curve.record_stage(k, r_row=list(R[k]),
+                           acc=float(np.mean(R[k])),
+                           bwt=(float(R[k, k - 1] - R[k - 1, k - 1])
+                                if k > 0 else None))
         print(f"  [{arm} seed{seed}] stage {k+1}/{K} "
               f"loss={stage_losses[-1]:.4f}")
 
@@ -481,8 +525,14 @@ def run_one(arm: str, seed: int, out_root: Path, epochs: int | None = None):
     if hasattr(model, "gate_gamma"):
         run["gate_gamma"] = float(model.gate_gamma.item())
         run["gate_tau"] = float(model.gate_tau.item())
+    z_h = zs[headline_key]
+    curve.record_stage(K - 1, acc=run['acc'], bwt=run['bwt'],
+                       zs_top1=z_h['top1'], zs_cov=z_h['coverage'],
+                       extra={'val_mse': val_mse, 'val_cos': val_cos})
+    curve.attach(run)
     (out_dir / "results.json").write_text(
         json.dumps(to_jsonable(run), indent=1))
+    tracker.finish()
     (out_dir / "rows_headline.json").write_text(
         json.dumps(to_jsonable(rows_headline)))
     z = zs[headline_key]
