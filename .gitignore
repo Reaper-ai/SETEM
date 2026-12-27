@@ -16,3 +16,6 @@ wandb/
 results/
 data/*.npz
 
+# Private agent instructions / review notes (local only, never tracked)
+agent/instructions/
+
