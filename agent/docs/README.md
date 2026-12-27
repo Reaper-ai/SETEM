@@ -9,6 +9,17 @@ SW-ETEM unifies three neurobiological mechanisms for zero-shot structural genera
 ## Aggregate Reports
 - [Full Project Report](full_report.md) — comprehensive co-author report (all stages, protocols, results, reproducibility)
 - [arXiv Paper](../../paper/paper.tex) · [PDF](../../paper/paper.pdf)
+- [Generated Result Tables](generated_tables.md) — regenerated from per-seed raw logs
+- [Auto-generated Paper Tables (TeX)](paper_tables.tex) — manuscript tables from raw aggregates
+- [Experiment Registry](experiment_registry.md) / [CSV manifest](experiment_registry.csv) — seed coverage and run status
+- [Experiment Changelog](experiment_changelog.md) — run batches, corrections, manuscript changes
+
+## Audits (REVISION_v2)
+- [Protocol Audit](protocol_audit.md) — data-flow, worked example, covered/uncovered counts
+- [Result Audit](result_audit.md) — WN18RR reconciliation, query/coverage/chance checks, traceability
+- [Controlled Comparisons](controlled_comparisons.md) — memory-policy and sparsity audits
+- [Efficiency Report](efficiency_report.md) — measured costs vs capacity metrics
+- [Related Work Draft](related_work_draft.md) — SE-TEM manuscript section
 
 ## Stage Documentation
 - [Stage 1: Grid World](stage1_grid_world.md)
