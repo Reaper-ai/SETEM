@@ -4,34 +4,33 @@
 \begin{table}[t]
 \centering
 \small
-\caption{Context-conditioned relational retrieval across benchmarks. Raw Top-1 and Top-1 on covered queries ($\tocr$), with query counts and seeds. Strict conditions have zero coverage.}
+\caption{Context-conditioned retrieval across benchmarks. Each row gives its source config; covered/uncovered counts are mean over seeds. Strict conditions have zero coverage.}
 \label{tab:auto_summary}
-\setlength{\tabcolsep}{2pt}
+\setlength{\tabcolsep}{0.5pt}
 \scriptsize
-\begin{tabular}{lcccccc}
+\begin{tabular}{lcccccccr}
 \toprule
-Benchmark & Seeds & Chance & Raw Top-1 & Coverage & Top-1\,$|\,$cov & $n$ queries \\
+Benchmark / source & Seeds & Chance & Raw Top-1 & Cov. & Cov.\,$n$ & Uncov.\,$n$ & $\tocr$ & $n$ queries \\
 \midrule
-WN18RR (relation-blind) & 5 & 0.0012 & 0.0597$\pm$0.0079 & 0.0624$\pm$0.0197 & 0.4444$\pm$0.0625 & 1,627 \\
-WN18RR (relation-aware) & 5 & 0.0012 & 0.0584$\pm$0.0094 & 0.0624$\pm$0.0197 & 0.4444$\pm$0.0625 & 1,627 \\
-WN18RR (relation-aware, dense) & 5 & 0.0012 & 0.0551$\pm$0.0125 & 0.0624$\pm$0.0197 & 0.4480$\pm$0.0786 & 1,627 \\
-FB15k-237 & 5 & 0.0013 & 0.0320$\pm$0.0055 & 0.0672$\pm$0.0045 & 0.0945$\pm$0.0250 & 2,322 \\
-Royal pedigrees & 5 & 0.0040 & 0.0447$\pm$0.0207 & 0.0759$\pm$0.0169 & 0.6003$\pm$0.2711 & 1,007 \\
-Grid $10{\times}10$ (revealed) & 5 & 0.0100 & 0.0889$\pm$0.0238 & 0.1944$\pm$0.0202 & 0.4414$\pm$0.0993 & 144 \\
-Grid $10{\times}10$ (strict) & 5 & 0.0100 & 0.0014$\pm$0.0031 & 0.0000 & --- & 144 \\
-Family trees & 5 & 0.0278 & 0.1597$\pm$0.0329 & 0.6333$\pm$0.0686 & 0.1976$\pm$0.0649 & 144 \\
-Complex grid doorway (revealed) & 5 & 0.0083 & 0.0406$\pm$0.0450 & 0.1437$\pm$0.0557 & 0.2352$\pm$0.1932 & 64 \\
-Complex grid doorway (strict) & 5 & 0.0083 & 0.0000 & 0.0000 & --- & 64 \\
+WN18RR (relation-blind; \texttt{exp10}) & 5 & 0.0012 & 0.0597$\pm$0.0079 & 0.0624$\pm$0.0197 & 101.6 & 1525.4 & 0.4444$\pm$0.0625 & 1,627 \\
+WN18RR (relation-aware dense; \texttt{exp14}) & 5 & 0.0012 & 0.0551$\pm$0.0125 & 0.0624$\pm$0.0197 & 101.6 & 1525.4 & 0.4480$\pm$0.0786 & 1,627 \\
+FB15k-237 (\texttt{exp12b}) & 5 & 0.0013 & 0.0320$\pm$0.0055 & 0.0672$\pm$0.0045 & 156.0 & 2166.0 & 0.0945$\pm$0.0250 & 2,322 \\
+Royal pedigrees (\texttt{exp12a}) & 5 & 0.0040 & 0.0447$\pm$0.0207 & 0.0759$\pm$0.0169 & 76.4 & 930.6 & 0.6003$\pm$0.2711 & 1,007 \\
+Grid $10{\times}10$ revealed (\texttt{exp13}) & 5 & 0.0100 & 0.0889$\pm$0.0238 & 0.1944$\pm$0.0202 & 28.0 & 116.0 & 0.4414$\pm$0.0993 & 144 \\
+Grid $10{\times}10$ strict (\texttt{exp13}) & 5 & 0.0100 & 0.0014$\pm$0.0031 & 0.0000 & 0.0 & 144.0 & --- & 144 \\
+Family trees (\texttt{exp14}) & 5 & 0.0278 & 0.1597$\pm$0.0329 & 0.6333$\pm$0.0686 & 91.2 & 52.8 & 0.1976$\pm$0.0649 & 144 \\
+Complex doorway revealed (\texttt{exp11}) & 5 & 0.0083 & 0.0406$\pm$0.0450 & 0.1437$\pm$0.0557 & 9.2 & 54.8 & 0.2352$\pm$0.1932 & 64 \\
+Complex doorway strict (\texttt{exp11}) & 5 & 0.0083 & 0.0000 & 0.0000 & 0.0 & 64.0 & --- & 64 \\
 \bottomrule
 \end{tabular}
 \\[2pt]
-{\footnotesize Representative sparse engram arm per protocol. Covered-query accuracy is direct associative lookup from context memory, not general zero-shot inference.}
+{\footnotesize Covered-query accuracy is direct associative lookup from context memory, not inference of a hidden edge. The fair-baseline \texttt{exp13} WN18RR condition is reported separately in Table~\ref{tab:auto_baselines_stage13_wn18rr}: it shares the same coverage and conditioned accuracy as \texttt{exp10} (0.4444$\pm$0.0625), with small raw-score differences in seeds 45--46 due to topology-mask provenance (Appendix~\ref{app:protocol}).}
 \end{table}
 
 \begin{table}[t]
 \centering
 \small
-\caption{Continual-learning baseline comparison: Grid $10{\times}10$ (revealed).}
+\caption{Continual-learning baseline comparison: Grid $10{\times}10$ revealed (\texttt{exp13}).}
 \label{tab:auto_baselines_stage13_grid_revealed}
 \setlength{\tabcolsep}{2pt}
 \scriptsize
@@ -49,13 +48,13 @@ Arm & Seeds & Act. params & Raw Top-1 & Coverage & $\tocr$ & ACC & BWT \\
 \bottomrule
 \end{tabular}
 \\[2pt]
-{\footnotesize 3 seeds (42--44); strict coverage = 0.}
+{\footnotesize 5 seeds (42, 43, 44, 45, 46); Strict coverage = 0.}
 \end{table}
 
 \begin{table}[t]
 \centering
 \small
-\caption{Continual-learning baseline comparison: WN18RR (relation-blind).}
+\caption{Continual-learning baseline comparison: WN18RR (\texttt{exp13}, relation-blind).}
 \label{tab:auto_baselines_stage13_wn18rr}
 \setlength{\tabcolsep}{2pt}
 \scriptsize
@@ -73,13 +72,13 @@ Arm & Seeds & Act. params & Raw Top-1 & Coverage & $\tocr$ & ACC & BWT \\
 \bottomrule
 \end{tabular}
 \\[2pt]
-{\footnotesize 3 seeds (42--44).}
+{\footnotesize 5 seeds (42, 43, 44, 45, 46); Shares coverage and conditioned Top-1 with \texttt{exp10}.}
 \end{table}
 
 \begin{table}[t]
 \centering
 \small
-\caption{Controlled memory-policy comparison on WN18RR (relation-aware, context $t=200$). FIFO may exceed competitive allocation.}
+\caption{Controlled memory-policy comparison on WN18RR (relation-aware dense pathway, context $t=200$; reference = \texttt{sw\_etem\_base} from \texttt{exp14}). FIFO exceeds competitive allocation.}
 \label{tab:auto_memory_policies}
 \setlength{\tabcolsep}{2pt}
 \scriptsize
@@ -98,13 +97,13 @@ Policy / arm & Seeds & Act. params & Raw Top-1 & Coverage & $\tocr$ & ACC & BWT 
 \bottomrule
 \end{tabular}
 \\[2pt]
-{\footnotesize One-seed capacity/rank/constant-blend sweep points are omitted here and labelled exploratory in 	exttt{generated\_tables.md}.}
+{\footnotesize 5 seeds (42, 43, 44, 45, 46). One-seed capacity/rank/constant-blend sweep points are labelled exploratory in \texttt{generated\_tables.md}.}
 \end{table}
 
 \begin{table}[t]
 \centering
 \small
-\caption{Sparsity and topology control: WN18RR (relation-blind).}
+\caption{Sparsity and topology control: WN18RR (relation-blind) (\texttt{configs/exp10\_wn18rr.yaml}).}
 \label{tab:auto_sparsity_stage10_wn18rr}
 \setlength{\tabcolsep}{2pt}
 \scriptsize
@@ -121,13 +120,13 @@ Arm & Seeds & Act. params & Rel. params & Raw Top-1 & $\tocr$ & ACC & BWT \\
 \bottomrule
 \end{tabular}
 \\[2pt]
-{\footnotesize WS vs density-matched random sparse isolates topology; sparsity reduces active parameters at matched retrieval.}
+{\footnotesize 5 seeds (42, 43, 44, 45, 46); WS vs density-matched random sparse isolates topology at fixed density.}
 \end{table}
 
 \begin{table}[t]
 \centering
 \small
-\caption{Sparsity and topology control: FB15k-237.}
+\caption{Sparsity and topology control: FB15k-237 (\texttt{configs/exp12b\_fb15k237.yaml}).}
 \label{tab:auto_sparsity_stage12b_fb15k237}
 \setlength{\tabcolsep}{2pt}
 \scriptsize
@@ -143,13 +142,13 @@ Arm & Seeds & Act. params & Rel. params & Raw Top-1 & $\tocr$ & ACC & BWT \\
 \bottomrule
 \end{tabular}
 \\[2pt]
-{\footnotesize WS vs density-matched random sparse isolates topology; sparsity reduces active parameters at matched retrieval.}
+{\footnotesize 5 seeds (42, 43, 44, 45, 46); WS vs density-matched random sparse isolates topology at fixed density.}
 \end{table}
 
 \begin{table}[t]
 \centering
 \small
-\caption{Confidence-gate calibration: coverage detection vs prediction correctness (WN18RR, pooled over seeds).}
+\caption{Confidence-gate calibration (WN18RR, pooled over available seeds). S10 rows are five-seed primary diagnostics; S13/S14 rows are three-seed diagnostic analyses from the earlier calibration run.}
 \label{tab:auto_calibration}
 \setlength{\tabcolsep}{1pt}
 \scriptsize
@@ -167,13 +166,13 @@ Arm & Seeds & AUC$_{cov}$ & AUC$_{hit}$ & ECE & Brier & Corr & AURC \\
 \bottomrule
 \end{tabular}
 \\[2pt]
-{\footnotesize The gate separates covered from uncovered queries far better than hit from miss; high ECE indicates miscalibration as a correctness probability.}
+{\footnotesize Seed counts are shown per row. The gate separates covered from uncovered queries far better than hit from miss; high ECE indicates miscalibration as a correctness probability.}
 \end{table}
 
 \begin{table}[t]
 \centering
 \small
-\caption{Standard KGE baselines, filtered protocol (single seed; separate from the continual retrieval evaluation).}
+\caption{Standard KGE baselines, filtered protocol (single seed 42; descriptive only, not a statistical comparison). Separate protocol from the continual retrieval evaluation.}
 \label{tab:auto_kge}
 \setlength{\tabcolsep}{2pt}
 \scriptsize
@@ -189,12 +188,14 @@ wn18rr & \texttt{rotate} & 8,189,700 & 31.24 & 0.392 & 0.328 & 0.428 & 0.508 \\
 wn18rr & \texttt{transe} & 4,095,400 & 15.62 & 0.171 & 0.036 & 0.255 & 0.416 \\
 \bottomrule
 \end{tabular}
+\\[2pt]
+{\footnotesize Reimplemented baselines; values describe one run, without CIs or significance tests.}
 \end{table}
 
 \begin{table}[t]
 \centering
 \small
-\caption{Measured efficiency (seed 42, RTX 4050 Laptop). Dense masked implementation: active counts are capacity metrics; stored MB.}
+\caption{Measured efficiency (seed 42 only, RTX 4050 Laptop; descriptive single-device measurements). Dense masked implementation: active counts are capacity metrics, not achieved FLOPs or latency savings.}
 \label{tab:auto_efficiency}
 \setlength{\tabcolsep}{2pt}
 \scriptsize
@@ -203,6 +204,7 @@ wn18rr & \texttt{transe} & 4,095,400 & 15.62 & 0.171 & 0.036 & 0.255 & 0.416 \\
 Model & Stored MB & Params & Active & Impl FLOPs/step & Query ms & Retrieval $\mu$s & Update $\mu$s \\
 \midrule
 \texttt{sw\_etem} & 0.940 & 98,306 & 40,962 & 264,967 & 0.418 & 57.4 & 295.6 \\
+\texttt{random\_sparse\_etem} & 0.940 & 98,306 & 41,018 & 264,967 & 0.416 & 57.3 & 296.3 \\
 \texttt{dense\_engram\_tem} & 0.940 & 98,306 & 98,306 & 264,967 & 0.415 & 73.7 & 302.1 \\
 \texttt{dense\_vanilla\_tem} & 0.688 & 98,306 & 98,306 & 295,879 & 0.295 & 70.7 & 51.5 \\
 \texttt{gru} & 0.127 & 33,280 & 33,280 & 16,384 & 0.074 & --- & --- \\
@@ -223,5 +225,5 @@ Model & Stored MB & Params & Active & Impl FLOPs/step & Query ms & Retrieval $\m
 \bottomrule
 \end{tabular}
 \\[2pt]
-{\footnotesize Impl FLOPs count observed matrix products and elementwise ops; factorized pathways materialise $W_r$ per step.}
+{\footnotesize Impl FLOPs count observed matrix products and elementwise ops; \texttt{cap\_slots\_*} varies episodic memory capacity; factorised pathways materialise $W_r$ per step.}
 \end{table}

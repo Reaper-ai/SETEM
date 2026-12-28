@@ -35,10 +35,15 @@ through a scale-matched confidence gate. Our central question is whether
 sparse recurrent relational representations combined with bounded episodic
 memory support retrieval of unseen relations under continual learning while
 reducing active parameter cost relative to dense TEM-style models. We evaluate
-under an explicitly defined \emph{context-conditioned retrieval} protocol:
-held-out relations are removed from training and context walks, and a query
-is \emph{covered} when its final-hop edge appears in the context walk, making
-its answer directly retrievable from episodic memory. We report raw Top-1,
+under an explicitly defined \emph{context-conditioned retrieval} protocol.
+Target shortcut relations are withheld from training; under the strict
+condition they are also excluded from test-time context walks (zero coverage,
+chance performance), while under the revealed/guided condition the query's
+final-hop edge may appear in the context walk, which is precisely what
+defines a \emph{covered} query. Covered queries therefore test episodic
+retrieval of an observation present in context, not inference of an unseen
+edge; uncovered queries test relation-conditioned generalisation. We report
+raw Top-1,
 coverage, and covered-query Top-1 alongside query counts and seed-level
 uncertainty, and compare against no-memory, budget-matched Hebbian, FIFO, and
 cosine-retrieval controls, EWC, budget-matched replay, and a memory-equipped
@@ -180,17 +185,36 @@ evaluation probes.
 \section{Evaluation protocol}
 \label{sec:protocol}
 
-\textbf{Context-conditioned retrieval, not general zero-shot reasoning.}
-For every benchmark, held-out relations/edges are removed from the training
-graph. A context walk traverses only training edges (strict) or,
-in the revealed grid control, may cross held-out edges. A guided query
-supplies a prefix of walkable edges and asks for the final hop; the answer
-is a set of entity observations. A query is \emph{covered} iff its final-hop
-edge appears in the context walk. Thus covered queries are answerable by
-direct associative lookup from episodic memory, while uncovered queries
-require learned relation-conditioned generalisation. We always report raw
-Top-1, coverage, covered-query Top-1 ($\tocr$), uncovered-query Top-1, and
-query counts. A worked example and per-benchmark data-flow audit are in
+\textbf{Two distinct evaluation settings.} We distinguish explicitly between:
+\begin{itemize}
+\item \textbf{Interpretation A --- episodic retrieval from context.} The
+target edge is withheld during training but may be observed in a test-time
+context walk. The model stores that observation in episodic memory and a
+later query retrieves it. This measures context-conditioned retrieval, not
+inference of a relation never observed in context.
+\item \textbf{Interpretation B --- relational generalisation without the
+target edge in context.} The target edge is withheld from both training and
+context walks; the model receives a walkable prefix composed of other edges
+and must predict the missing target. Under our strict protocol this has zero
+coverage and all models score at chance.
+\end{itemize}
+
+In the implemented guided-path benchmarks (WN18RR, FB15k-237, family trees,
+royal pedigrees), the held-out shortcut $(u,v)$ is removed from the training
+graph and is never walked; each query supplies a shortest alternate training
+prefix $u \to \dots \to p$, and the answer $v$ is the endpoint of a
+\emph{training} final hop $(p,v)$. A query is \emph{covered} iff this final
+hop $(p,v)$ appears in the test-time context walk. Covered queries therefore
+correspond to Interpretation A (the answer is directly retrievable from
+episodic memory); uncovered queries correspond to Interpretation B
+(relation-conditioned generalisation). In the grid and doorway benchmarks
+the target held-out edge itself may be traversed in the revealed context
+walk (coverage $\approx$14--19\%, Interpretation A / recency memorisation),
+whereas strict walks close the doorways (coverage zero, Interpretation B at
+chance). We never claim that covered-query accuracy demonstrates inference
+of a hidden edge. We report raw Top-1, coverage, covered-query Top-1
+($\tocr$), uncovered-query Top-1, and covered/uncovered query counts.
+A worked example and per-benchmark data-flow audit are in
 \texttt{agent/docs/protocol\_audit.md}.
 
 \textbf{Continual evaluation.} Stages $E_0..E_{K-1}$ are trained
@@ -242,22 +266,27 @@ pooled over seeds). Guided retrieval remains strong across depths;
 autonomous chaining stays near chance beyond hop 1.}
 \label{fig:pathlength}
 \end{figure}
-\paragraph{Parameter efficiency from sparse connectivity.}
+\paragraph{Active parameter cost from sparse connectivity.}
 Matched dense, Watts--Strogatz, and random-sparse comparisons (Table
 \ref{tab:auto_sparsity_stage10_wn18rr}) show that sparse connectivity
-reduces active parameter cost while retaining covered-query retrieval.
-Watts--Strogatz shows no consistent advantage over density-matched random
-sparsity: sparsity, not small-world topology, is the effective design choice.
+reduces \emph{active parameter cost} (approximately 41k vs 98k on WN18RR)
+while retaining covered-query retrieval. Watts--Strogatz shows no consistent
+advantage over density-matched random sparsity: sparsity, not small-world
+topology, is the effective design choice. This is a parameter-count
+advantage, not a demonstrated runtime or FLOP advantage: Table
+\ref{tab:auto_efficiency} shows the current dense masked implementation
+still performs dense operations.
 
-\paragraph{Bounded episodic memory drives covered-query retrieval.}
+\paragraph{Bounded episodic memory drives retrieval of observed context.}
 The controlled memory-policy comparison (Table
 \ref{tab:auto_memory_policies}) shows that no-memory and budget-matched
 Hebbian controls sit near chance on covered queries, whereas episodic
-policies retrieve the answer from context. Crucially, FIFO episodic memory
-matches or exceeds competitive allocation on WN18RR; we therefore do not
-claim competitive allocation is superior. Scale matching and the confidence
-gate are necessary: removing scale matching collapses covered-query
-retrieval.
+policies retrieve answers from the context walk. The allocation policy is
+configurable, and FIFO episodic memory exceeds competitive allocation on
+WN18RR in both covered-query Top-1 and continual ACC/BWT; we therefore treat
+competitive allocation as one option rather than a defining innovation.
+Scale matching and the confidence gate are necessary: removing either
+collapses covered-query retrieval.
 
 \paragraph{Continual baselines and boundary conditions.}
 Fair continual-learning comparisons (Tables
@@ -270,8 +299,9 @@ while degrading covered-query retrieval.
 \paragraph{Gate detects coverage, not correctness.}
 Calibration (Table \ref{tab:auto_calibration}) shows high AUROC for covered
 vs uncovered queries but much lower AUROC for hit vs miss and high ECE when
-$\alpha_t$ is treated as a correctness probability. The gate is a retrieval-
-availability signal, not a calibrated confidence estimator.
+$\alpha_t$ is treated as a correctness probability. The gate controls
+memory usage based on retrieval availability (memory coverage), not
+calibrated prediction confidence.
 
 \paragraph{Absolute link-prediction anchor and measured efficiency.}
 Standard filtered KGE baselines (Table \ref{tab:auto_kge}) are reported
@@ -287,7 +317,10 @@ materialise $W_r$ per step.
 The evidence supports a narrower claim than the original SW-ETEM framing:
 bounded episodic memory integrated with a sparse recurrent relational state
 improves retrieval of relations represented in the available context, at
-lower active parameter cost than dense TEM. What remains unresolved:
+lower \emph{active parameter cost} than dense TEM. It does not establish
+general zero-shot inference, autonomous multi-hop reasoning, competitive-
+allocation superiority, small-world topological advantage, or a runtime
+speedup from the dense masked implementation. What remains unresolved:
 \begin{itemize}
 \item \textbf{Incomplete coverage.} Coverage is 5--7\% on WN18RR and
 FB15k-237; raw Top-1 is correspondingly bounded, and conditioned Top-1
@@ -364,10 +397,21 @@ temperature $\beta=10$; 30 epochs/stage (grids, trees), 20 (KGs). Memory
 budgets: 20,480 floats (grids/trees), 81,920 (WN18RR/FB15k-237), asserted
 identical across memory-equipped arms.
 
-\textbf{Seeds and statistics.} Primary experiments use five seeds
-42--46; one-seed capacity, rank, and constant-blend sweep points are
-labelled exploratory; seed-42 interpretability is analysis-only;
-calibration, KGE, and efficiency are pooled or single-seed analyses. Mean, sample SD, t-based 95\% CI, and
+\textbf{Seeds, mask provenance, and statistics.} Primary experiments use
+five seeds 42--46; one-seed capacity, rank, and constant-blend sweep points
+are labelled exploratory; seed-42 interpretability is analysis-only;
+calibration (S10 five-seed primary; S13/S14 three-seed diagnostic), KGE,
+and efficiency are pooled or single-seed analyses. During five-seed
+completion, seeds 45--46 of the multi-seed runners were trained with a
+config listing only those seeds; because the runners derive the topology
+mask from the first list element, those two seeds used topology-mask seed 45
+(degree $k=32$, density $\rho=0.125$, $\sigma_{SW}=3.703$) while seeds
+42--44 used mask seed 42 ($\sigma_{SW}=3.648$). Consequently small raw-score
+differences appear between otherwise identical conditions (e.g.\
+\texttt{exp10} vs \texttt{exp13} WN18RR raw Top-1), while coverage and
+conditioned Top-1 remain bit-identical across all five seeds. This
+provenance is recorded here rather than silently pooling mismatched
+configurations. Mean, sample SD, t-based 95\% CI, and
 two-sided exact paired permutation tests (all $2^n$ sign flips over shared
 seeds) are computed by the aggregation script. With
 $n=5$, the minimum two-sided exact permutation $p$ is 0.0625; no

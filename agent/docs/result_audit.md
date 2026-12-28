@@ -22,6 +22,16 @@ Per-seed trace (identical dataset, identical walk seeds):
 | 45 | 0.09711 | 0.40506 | 0.40506 | 0.43038 |
 | 46 | 0.05532 | 0.41111 | 0.41111 | 0.38889 |
 
+**Mask-seed provenance (2026-12-28 audit).** Seeds 45 and 46 of the
+multi-seed completion runs were trained with a config listing only
+`[45, 46]`; runners derive the topology mask from `seeds[0]`, so those two
+seeds used topology-mask seed 45 (`sigma_SW = 3.703`) while seeds 42--44
+used mask seed 42 (`sigma_SW = 3.648`), at identical degree (`k = 32`) and
+density (`rho = 0.125`). This explains small raw-Top-1 differences between
+otherwise identical configurations (`exp10` 0.0597 vs `exp13` 0.0584) while
+coverage and conditioned Top-1 remain bit-identical across all five seeds.
+Disclosed in the manuscript appendix; no experiments were rerun.
+
 **Finding.** Stage 10 and Stage 13 give *bit-identical* per-seed coverage and conditioned Top-1 for shared seeds 42--44 ([0.5308641975308642, 0.4895833333333333, 0.3855421686746988]); Stage 10's 0.4444 differs only because it also includes seeds 45 and 46. Stage 14's 0.4735 uses an active dense per-relation pathway, altering the learned recurrent state while keeping the same coverage and queries. All three values are now reported with explicit configuration and seed labels.
 
 ## 2. Query counts, coverage and chance levels

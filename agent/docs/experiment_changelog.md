@@ -70,3 +70,21 @@ Raw metrics always live under `results/stage*/**/*_seed*/results.json`;
   via `\input`, figures, dedicated Discussion and Limitations, 9pt
   captions). Compiled `paper/paper.pdf`: 13 pages, zero undefined refs,
   zero overfull/underfull boxes.
+
+## 2026-12-28 — Manuscript-only fixes (second protocol/number review)
+- No new experiments. Fixed protocol contradiction in abstract, evaluation
+  protocol section, and appendix: explicitly distinguishes Interpretation A
+  (episodic retrieval of an observed context edge) from Interpretation B
+  (generalisation with target edge absent); clarifies held-out shortcut vs
+  final-hop training edge that defines coverage.
+- Traced Table 1/3/4/5 WN18RR rows to exact source configs (`exp10`,
+  `exp13`, `exp14`); Table 1 now labels each row's source config and gives
+  covered/uncovered query counts.
+- Derived all footnote seed counts from aggregation metadata (Tables 2--6:
+  5 seeds 42--46), fixing the stale "3 seeds (42--44)" footnotes.
+- Labelled Table 7 calibration seed sets explicitly (S10 five-seed primary
+  vs S13/S14 three-seed diagnostic); retained single-seed qualifications on
+  Tables 8 (KGE) and 9 (efficiency).
+- Documented topology-mask provenance for seeds 45--46 (mask seed 45 vs
+  42 at identical degree/density) in `result_audit.md` and paper appendix.
+- Recompiled `paper/paper.pdf`: 14 pages, zero warnings/errors.
