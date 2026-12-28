@@ -61,40 +61,40 @@ Headline key `100|object|revealed`; n_queries = 20
 
 | Arm | Seeds | Act. params | Mem floats | Raw Top-1 | Coverage | Top-1\|cov | Chained | ACC | BWT | Spec / note |
 |---|---|---|---|---|---|---|---|---|---|---|
-| engram_tem | 3 | 28674 | 22528 | 0.1785 ± 0.0687 | 0.2409 ± 0.0372 | 0.2778 ± 0.1925 | — | 0.1066 ± 0.0180 | 0.0022 ± 0.0134 | reference (Stage 14 full model) |
-| gru_ewc | 3 | 31216 | 0 | 0.1495 ± 0.0435 | 0.2409 ± 0.0372 | 0.1667 ± 0.2887 | — | 0.0402 ± 0.0022 | -0.0062 ± 0.0054 | reference (Stage 14 full model) |
-| hopfield_transformer | 3 | 342962 | 22528 | 0.1689 ± 0.0391 | 0.2409 ± 0.0372 | 0.5556 ± 0.3849 | — | 0.0798 ± 0.0172 | -0.0326 ± 0.0172 | reference (Stage 14 full model) |
-| random_sparse_etem | 3 | 14410 | 22528 | 0.1980 ± 0.0304 | 0.2409 ± 0.0372 | 0.3889 ± 0.5358 | — | 0.0956 ± 0.0171 | -0.0080 ± 0.0118 | reference (Stage 14 full model) |
-| sw_etem | 3 | 14338 | 22528 | 0.1980 ± 0.0304 | 0.2409 ± 0.0372 | 0.3889 ± 0.5358 | — | 0.0961 ± 0.0105 | 0.0018 ± 0.0228 | reference (Stage 14 full model) |
-| transformer_replay | 3 | 105968 | 22528 | 0.1495 ± 0.0435 | 0.2409 ± 0.0372 | 0.1667 ± 0.2887 | — | 0.0429 ± 0.0041 | -0.0035 ± 0.0076 | reference (Stage 14 full model) |
-| vanilla_tem | 3 | 28674 | 6144 | 0.1495 ± 0.0435 | 0.2409 ± 0.0372 | 0.1667 ± 0.2887 | — | 0.0390 ± 0.0004 | -0.0015 ± 0.0026 | reference (Stage 14 full model) |
+| engram_tem | 5 | 28674 | 22528 | 0.1905 ± 0.0591 | 0.2112 ± 0.0763 | 0.4333 ± 0.3456 | — | 0.1009 ± 0.0150 | 0.0068 ± 0.0176 | reference (Stage 14 full model) |
+| gru_ewc | 5 | 31216 | 0 | 0.1564 ± 0.0322 | 0.2112 ± 0.0763 | 0.1667 ± 0.2357 | — | 0.0407 ± 0.0044 | -0.0028 ± 0.0063 | reference (Stage 14 full model) |
+| hopfield_transformer | 5 | 342962 | 22528 | 0.1930 ± 0.0455 | 0.2112 ± 0.0763 | 0.5667 ± 0.2789 | — | 0.0786 ± 0.0130 | -0.0263 ± 0.0157 | reference (Stage 14 full model) |
+| random_sparse_etem | 5 | 14410 | 22528 | 0.1855 ± 0.0275 | 0.2112 ± 0.0763 | 0.3000 ± 0.4150 | — | 0.0833 ± 0.0208 | -0.0114 ± 0.0108 | reference (Stage 14 full model) |
+| sw_etem | 5 | 14338 | 22528 | 0.1855 ± 0.0275 | 0.2112 ± 0.0763 | 0.3000 ± 0.4150 | — | 0.0843 ± 0.0178 | -0.0092 ± 0.0249 | reference (Stage 14 full model) |
+| transformer_replay | 5 | 105968 | 22528 | 0.1564 ± 0.0322 | 0.2112 ± 0.0763 | 0.1667 ± 0.2357 | — | 0.0422 ± 0.0051 | -0.0003 ± 0.0095 | reference (Stage 14 full model) |
+| vanilla_tem | 5 | 28674 | 6144 | 0.1564 ± 0.0322 | 0.2112 ± 0.0763 | 0.1667 ± 0.2357 | — | 0.0375 ± 0.0034 | -0.0028 ± 0.0026 | reference (Stage 14 full model) |
 
 Paired exact permutation tests (same seeds):
 
-- `engram_tem__vs__gru_ewc__raw_top1`: Δ=+0.0290 (95% CI ±0.0627), p_exact=0.5000 (n=3)
-- `engram_tem__vs__hopfield_transformer__raw_top1`: Δ=+0.0096 (95% CI ±0.2404), p_exact=1.0000 (n=3)
-- `engram_tem__vs__random_sparse_etem__raw_top1`: Δ=-0.0194 (95% CI ±0.1809), p_exact=1.0000 (n=3)
-- `engram_tem__vs__sw_etem__raw_top1`: Δ=-0.0194 (95% CI ±0.1809), p_exact=1.0000 (n=3)
-- `engram_tem__vs__transformer_replay__raw_top1`: Δ=+0.0290 (95% CI ±0.0627), p_exact=0.5000 (n=3)
-- `engram_tem__vs__vanilla_tem__raw_top1`: Δ=+0.0290 (95% CI ±0.0627), p_exact=0.5000 (n=3)
-- `engram_tem__vs__gru_ewc__covered_top1`: Δ=+0.1111 (95% CI ±0.2391), p_exact=0.5000 (n=3)
-- `engram_tem__vs__hopfield_transformer__covered_top1`: Δ=-0.2778 (95% CI ±0.4781), p_exact=0.2500 (n=3)
-- `engram_tem__vs__random_sparse_etem__covered_top1`: Δ=-0.1111 (95% CI ±0.8619), p_exact=1.0000 (n=3)
-- `engram_tem__vs__sw_etem__covered_top1`: Δ=-0.1111 (95% CI ±0.8619), p_exact=1.0000 (n=3)
-- `engram_tem__vs__transformer_replay__covered_top1`: Δ=+0.1111 (95% CI ±0.2391), p_exact=0.5000 (n=3)
-- `engram_tem__vs__vanilla_tem__covered_top1`: Δ=+0.1111 (95% CI ±0.2391), p_exact=0.5000 (n=3)
-- `engram_tem__vs__gru_ewc__acc`: Δ=+0.0664 (95% CI ±0.0495), p_exact=0.2500 (n=3)
-- `engram_tem__vs__hopfield_transformer__acc`: Δ=+0.0268 (95% CI ±0.0521), p_exact=0.2500 (n=3)
-- `engram_tem__vs__random_sparse_etem__acc`: Δ=+0.0110 (95% CI ±0.0389), p_exact=0.5000 (n=3)
-- `engram_tem__vs__sw_etem__acc`: Δ=+0.0105 (95% CI ±0.0306), p_exact=0.5000 (n=3)
-- `engram_tem__vs__transformer_replay__acc`: Δ=+0.0637 (95% CI ±0.0349), p_exact=0.2500 (n=3)
-- `engram_tem__vs__vanilla_tem__acc`: Δ=+0.0676 (95% CI ±0.0444), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru_ewc__bwt`: Δ=+0.0084 (95% CI ±0.0293), p_exact=0.5000 (n=3)
-- `engram_tem__vs__hopfield_transformer__bwt`: Δ=+0.0348 (95% CI ±0.0758), p_exact=0.5000 (n=3)
-- `engram_tem__vs__random_sparse_etem__bwt`: Δ=+0.0102 (95% CI ±0.0612), p_exact=0.5000 (n=3)
-- `engram_tem__vs__sw_etem__bwt`: Δ=+0.0003 (95% CI ±0.0896), p_exact=1.0000 (n=3)
-- `engram_tem__vs__transformer_replay__bwt`: Δ=+0.0056 (95% CI ±0.0227), p_exact=0.5000 (n=3)
-- `engram_tem__vs__vanilla_tem__bwt`: Δ=+0.0037 (95% CI ±0.0267), p_exact=0.5000 (n=3)
+- `engram_tem__vs__gru_ewc__raw_top1`: Δ=+0.0341 (95% CI ±0.0436), p_exact=0.2500 (n=5)
+- `engram_tem__vs__hopfield_transformer__raw_top1`: Δ=-0.0026 (95% CI ±0.0893), p_exact=1.0000 (n=5)
+- `engram_tem__vs__random_sparse_etem__raw_top1`: Δ=+0.0050 (95% CI ±0.0846), p_exact=1.0000 (n=5)
+- `engram_tem__vs__sw_etem__raw_top1`: Δ=+0.0050 (95% CI ±0.0846), p_exact=1.0000 (n=5)
+- `engram_tem__vs__transformer_replay__raw_top1`: Δ=+0.0341 (95% CI ±0.0436), p_exact=0.2500 (n=5)
+- `engram_tem__vs__vanilla_tem__raw_top1`: Δ=+0.0341 (95% CI ±0.0436), p_exact=0.2500 (n=5)
+- `engram_tem__vs__gru_ewc__covered_top1`: Δ=+0.2667 (95% CI ±0.5193), p_exact=0.2500 (n=5)
+- `engram_tem__vs__hopfield_transformer__covered_top1`: Δ=-0.1333 (95% CI ±0.4718), p_exact=0.5625 (n=5)
+- `engram_tem__vs__random_sparse_etem__covered_top1`: Δ=+0.1333 (95% CI ±0.6768), p_exact=0.7500 (n=5)
+- `engram_tem__vs__sw_etem__covered_top1`: Δ=+0.1333 (95% CI ±0.6768), p_exact=0.7500 (n=5)
+- `engram_tem__vs__transformer_replay__covered_top1`: Δ=+0.2667 (95% CI ±0.5193), p_exact=0.2500 (n=5)
+- `engram_tem__vs__vanilla_tem__covered_top1`: Δ=+0.2667 (95% CI ±0.5193), p_exact=0.2500 (n=5)
+- `engram_tem__vs__gru_ewc__acc`: Δ=+0.0602 (95% CI ±0.0215), p_exact=0.0625 (n=5)
+- `engram_tem__vs__hopfield_transformer__acc`: Δ=+0.0223 (95% CI ±0.0211), p_exact=0.0625 (n=5)
+- `engram_tem__vs__random_sparse_etem__acc`: Δ=+0.0176 (95% CI ±0.0178), p_exact=0.1250 (n=5)
+- `engram_tem__vs__sw_etem__acc`: Δ=+0.0166 (95% CI ±0.0152), p_exact=0.1250 (n=5)
+- `engram_tem__vs__transformer_replay__acc`: Δ=+0.0587 (95% CI ±0.0164), p_exact=0.0625 (n=5)
+- `engram_tem__vs__vanilla_tem__acc`: Δ=+0.0634 (95% CI ±0.0181), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru_ewc__bwt`: Δ=+0.0096 (95% CI ±0.0214), p_exact=0.3125 (n=5)
+- `engram_tem__vs__hopfield_transformer__bwt`: Δ=+0.0331 (95% CI ±0.0289), p_exact=0.1250 (n=5)
+- `engram_tem__vs__random_sparse_etem__bwt`: Δ=+0.0182 (95% CI ±0.0276), p_exact=0.1250 (n=5)
+- `engram_tem__vs__sw_etem__bwt`: Δ=+0.0160 (95% CI ±0.0414), p_exact=0.3125 (n=5)
+- `engram_tem__vs__transformer_replay__bwt`: Δ=+0.0071 (95% CI ±0.0261), p_exact=0.5625 (n=5)
+- `engram_tem__vs__vanilla_tem__bwt`: Δ=+0.0097 (95% CI ±0.0216), p_exact=0.2500 (n=5)
 
 ## Stage 11 complex grid — doorway revealed
 
@@ -102,40 +102,40 @@ Headline key `100|doorway|revealed`; n_queries = 64
 
 | Arm | Seeds | Act. params | Mem floats | Raw Top-1 | Coverage | Top-1\|cov | Chained | ACC | BWT | Spec / note |
 |---|---|---|---|---|---|---|---|---|---|---|
-| engram_tem | 3 | 28674 | 22528 | 0.0938 ± 0.0625 | 0.1615 ± 0.0705 | 0.5333 ± 0.1764 | — | 0.1066 ± 0.0180 | 0.0022 ± 0.0134 | reference (Stage 14 full model) |
-| gru_ewc | 3 | 31216 | 0 | 0.0156 ± 0.0000 | 0.1615 ± 0.0705 | 0.0556 ± 0.0962 | — | 0.0402 ± 0.0022 | -0.0062 ± 0.0054 | reference (Stage 14 full model) |
-| hopfield_transformer | 3 | 342962 | 22528 | 0.0573 ± 0.0239 | 0.1615 ± 0.0705 | 0.3556 ± 0.0385 | — | 0.0798 ± 0.0172 | -0.0326 ± 0.0172 | reference (Stage 14 full model) |
-| random_sparse_etem | 3 | 14410 | 22528 | 0.0573 ± 0.0361 | 0.1615 ± 0.0705 | 0.3333 ± 0.1667 | — | 0.0956 ± 0.0171 | -0.0080 ± 0.0118 | reference (Stage 14 full model) |
-| sw_etem | 3 | 14338 | 22528 | 0.0625 ± 0.0469 | 0.1615 ± 0.0705 | 0.3444 ± 0.1575 | — | 0.0961 ± 0.0105 | 0.0018 ± 0.0228 | reference (Stage 14 full model) |
-| transformer_replay | 3 | 105968 | 22528 | 0.0104 ± 0.0090 | 0.1615 ± 0.0705 | 0.0778 ± 0.0839 | — | 0.0429 ± 0.0041 | -0.0035 ± 0.0076 | reference (Stage 14 full model) |
-| vanilla_tem | 3 | 28674 | 6144 | 0.0000 ± 0.0000 | 0.1615 ± 0.0705 | 0.0000 ± 0.0000 | — | 0.0390 ± 0.0004 | -0.0015 ± 0.0026 | reference (Stage 14 full model) |
+| engram_tem | 5 | 28674 | 22528 | 0.0719 ± 0.0559 | 0.1437 ± 0.0557 | 0.4593 ± 0.2253 | — | 0.1009 ± 0.0150 | 0.0068 ± 0.0176 | reference (Stage 14 full model) |
+| gru_ewc | 5 | 31216 | 0 | 0.0094 ± 0.0086 | 0.1437 ± 0.0557 | 0.0333 ± 0.0745 | — | 0.0407 ± 0.0044 | -0.0028 ± 0.0063 | reference (Stage 14 full model) |
+| hopfield_transformer | 5 | 342962 | 22528 | 0.0500 ± 0.0204 | 0.1437 ± 0.0557 | 0.3205 ± 0.0566 | — | 0.0786 ± 0.0130 | -0.0263 ± 0.0157 | reference (Stage 14 full model) |
+| random_sparse_etem | 5 | 14410 | 22528 | 0.0437 ± 0.0356 | 0.1437 ± 0.0557 | 0.2857 ± 0.2027 | — | 0.0833 ± 0.0208 | -0.0114 ± 0.0108 | reference (Stage 14 full model) |
+| sw_etem | 5 | 14338 | 22528 | 0.0406 ± 0.0450 | 0.1437 ± 0.0557 | 0.2352 ± 0.1932 | — | 0.0843 ± 0.0178 | -0.0092 ± 0.0249 | reference (Stage 14 full model) |
+| transformer_replay | 5 | 105968 | 22528 | 0.0125 ± 0.0131 | 0.1437 ± 0.0557 | 0.0467 ± 0.0730 | — | 0.0422 ± 0.0051 | -0.0003 ± 0.0095 | reference (Stage 14 full model) |
+| vanilla_tem | 5 | 28674 | 6144 | 0.0000 ± 0.0000 | 0.1437 ± 0.0557 | 0.0000 ± 0.0000 | — | 0.0375 ± 0.0034 | -0.0028 ± 0.0026 | reference (Stage 14 full model) |
 
 Paired exact permutation tests (same seeds):
 
-- `engram_tem__vs__gru_ewc__raw_top1`: Δ=+0.0781 (95% CI ±0.1553), p_exact=0.2500 (n=3)
-- `engram_tem__vs__hopfield_transformer__raw_top1`: Δ=+0.0365 (95% CI ±0.0977), p_exact=0.5000 (n=3)
-- `engram_tem__vs__random_sparse_etem__raw_top1`: Δ=+0.0365 (95% CI ±0.0896), p_exact=0.2500 (n=3)
-- `engram_tem__vs__sw_etem__raw_top1`: Δ=+0.0312 (95% CI ±0.0388), p_exact=0.2500 (n=3)
-- `engram_tem__vs__transformer_replay__raw_top1`: Δ=+0.0833 (95% CI ±0.1569), p_exact=0.2500 (n=3)
-- `engram_tem__vs__vanilla_tem__raw_top1`: Δ=+0.0938 (95% CI ±0.1553), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru_ewc__covered_top1`: Δ=+0.4778 (95% CI ±0.6745), p_exact=0.2500 (n=3)
-- `engram_tem__vs__hopfield_transformer__covered_top1`: Δ=+0.1778 (95% CI ±0.4168), p_exact=0.5000 (n=3)
-- `engram_tem__vs__random_sparse_etem__covered_top1`: Δ=+0.2000 (95% CI ±0.2986), p_exact=0.2500 (n=3)
-- `engram_tem__vs__sw_etem__covered_top1`: Δ=+0.1889 (95% CI ±0.0478), p_exact=0.2500 (n=3)
-- `engram_tem__vs__transformer_replay__covered_top1`: Δ=+0.4556 (95% CI ±0.6215), p_exact=0.2500 (n=3)
-- `engram_tem__vs__vanilla_tem__covered_top1`: Δ=+0.5333 (95% CI ±0.4382), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru_ewc__acc`: Δ=+0.0664 (95% CI ±0.0495), p_exact=0.2500 (n=3)
-- `engram_tem__vs__hopfield_transformer__acc`: Δ=+0.0268 (95% CI ±0.0521), p_exact=0.2500 (n=3)
-- `engram_tem__vs__random_sparse_etem__acc`: Δ=+0.0110 (95% CI ±0.0389), p_exact=0.5000 (n=3)
-- `engram_tem__vs__sw_etem__acc`: Δ=+0.0105 (95% CI ±0.0306), p_exact=0.5000 (n=3)
-- `engram_tem__vs__transformer_replay__acc`: Δ=+0.0637 (95% CI ±0.0349), p_exact=0.2500 (n=3)
-- `engram_tem__vs__vanilla_tem__acc`: Δ=+0.0676 (95% CI ±0.0444), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru_ewc__bwt`: Δ=+0.0084 (95% CI ±0.0293), p_exact=0.5000 (n=3)
-- `engram_tem__vs__hopfield_transformer__bwt`: Δ=+0.0348 (95% CI ±0.0758), p_exact=0.5000 (n=3)
-- `engram_tem__vs__random_sparse_etem__bwt`: Δ=+0.0102 (95% CI ±0.0612), p_exact=0.5000 (n=3)
-- `engram_tem__vs__sw_etem__bwt`: Δ=+0.0003 (95% CI ±0.0896), p_exact=1.0000 (n=3)
-- `engram_tem__vs__transformer_replay__bwt`: Δ=+0.0056 (95% CI ±0.0227), p_exact=0.5000 (n=3)
-- `engram_tem__vs__vanilla_tem__bwt`: Δ=+0.0037 (95% CI ±0.0267), p_exact=0.5000 (n=3)
+- `engram_tem__vs__gru_ewc__raw_top1`: Δ=+0.0625 (95% CI ±0.0643), p_exact=0.0625 (n=5)
+- `engram_tem__vs__hopfield_transformer__raw_top1`: Δ=+0.0219 (95% CI ±0.0506), p_exact=0.5000 (n=5)
+- `engram_tem__vs__random_sparse_etem__raw_top1`: Δ=+0.0281 (95% CI ±0.0347), p_exact=0.0625 (n=5)
+- `engram_tem__vs__sw_etem__raw_top1`: Δ=+0.0312 (95% CI ±0.0194), p_exact=0.0625 (n=5)
+- `engram_tem__vs__transformer_replay__raw_top1`: Δ=+0.0594 (95% CI ±0.0691), p_exact=0.0625 (n=5)
+- `engram_tem__vs__vanilla_tem__raw_top1`: Δ=+0.0719 (95% CI ±0.0694), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru_ewc__covered_top1`: Δ=+0.4260 (95% CI ±0.3209), p_exact=0.0625 (n=5)
+- `engram_tem__vs__hopfield_transformer__covered_top1`: Δ=+0.1388 (95% CI ±0.2420), p_exact=0.2500 (n=5)
+- `engram_tem__vs__random_sparse_etem__covered_top1`: Δ=+0.1736 (95% CI ±0.1149), p_exact=0.0625 (n=5)
+- `engram_tem__vs__sw_etem__covered_top1`: Δ=+0.2240 (95% CI ±0.1470), p_exact=0.0625 (n=5)
+- `engram_tem__vs__transformer_replay__covered_top1`: Δ=+0.4126 (95% CI ±0.3032), p_exact=0.0625 (n=5)
+- `engram_tem__vs__vanilla_tem__covered_top1`: Δ=+0.4593 (95% CI ±0.2797), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru_ewc__acc`: Δ=+0.0602 (95% CI ±0.0215), p_exact=0.0625 (n=5)
+- `engram_tem__vs__hopfield_transformer__acc`: Δ=+0.0223 (95% CI ±0.0211), p_exact=0.0625 (n=5)
+- `engram_tem__vs__random_sparse_etem__acc`: Δ=+0.0176 (95% CI ±0.0178), p_exact=0.1250 (n=5)
+- `engram_tem__vs__sw_etem__acc`: Δ=+0.0166 (95% CI ±0.0152), p_exact=0.1250 (n=5)
+- `engram_tem__vs__transformer_replay__acc`: Δ=+0.0587 (95% CI ±0.0164), p_exact=0.0625 (n=5)
+- `engram_tem__vs__vanilla_tem__acc`: Δ=+0.0634 (95% CI ±0.0181), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru_ewc__bwt`: Δ=+0.0096 (95% CI ±0.0214), p_exact=0.3125 (n=5)
+- `engram_tem__vs__hopfield_transformer__bwt`: Δ=+0.0331 (95% CI ±0.0289), p_exact=0.1250 (n=5)
+- `engram_tem__vs__random_sparse_etem__bwt`: Δ=+0.0182 (95% CI ±0.0276), p_exact=0.1250 (n=5)
+- `engram_tem__vs__sw_etem__bwt`: Δ=+0.0160 (95% CI ±0.0414), p_exact=0.3125 (n=5)
+- `engram_tem__vs__transformer_replay__bwt`: Δ=+0.0071 (95% CI ±0.0261), p_exact=0.5625 (n=5)
+- `engram_tem__vs__vanilla_tem__bwt`: Δ=+0.0097 (95% CI ±0.0216), p_exact=0.2500 (n=5)
 
 ## Stage 11 complex grid — doorway strict
 
@@ -143,34 +143,34 @@ Headline key `100|doorway|strict`; n_queries = 64
 
 | Arm | Seeds | Act. params | Mem floats | Raw Top-1 | Coverage | Top-1\|cov | Chained | ACC | BWT | Spec / note |
 |---|---|---|---|---|---|---|---|---|---|---|
-| engram_tem | 3 | 28674 | 22528 | 0.0052 ± 0.0090 | 0.0000 ± 0.0000 | — | — | 0.1066 ± 0.0180 | 0.0022 ± 0.0134 | reference (Stage 14 full model) |
-| gru_ewc | 3 | 31216 | 0 | 0.0052 ± 0.0090 | 0.0000 ± 0.0000 | — | — | 0.0402 ± 0.0022 | -0.0062 ± 0.0054 | reference (Stage 14 full model) |
-| hopfield_transformer | 3 | 342962 | 22528 | 0.0104 ± 0.0090 | 0.0000 ± 0.0000 | — | — | 0.0798 ± 0.0172 | -0.0326 ± 0.0172 | reference (Stage 14 full model) |
-| random_sparse_etem | 3 | 14410 | 22528 | 0.0000 ± 0.0000 | 0.0000 ± 0.0000 | — | — | 0.0956 ± 0.0171 | -0.0080 ± 0.0118 | reference (Stage 14 full model) |
-| sw_etem | 3 | 14338 | 22528 | 0.0000 ± 0.0000 | 0.0000 ± 0.0000 | — | — | 0.0961 ± 0.0105 | 0.0018 ± 0.0228 | reference (Stage 14 full model) |
-| transformer_replay | 3 | 105968 | 22528 | 0.0000 ± 0.0000 | 0.0000 ± 0.0000 | — | — | 0.0429 ± 0.0041 | -0.0035 ± 0.0076 | reference (Stage 14 full model) |
-| vanilla_tem | 3 | 28674 | 6144 | 0.0000 ± 0.0000 | 0.0000 ± 0.0000 | — | — | 0.0390 ± 0.0004 | -0.0015 ± 0.0026 | reference (Stage 14 full model) |
+| engram_tem | 5 | 28674 | 22528 | 0.0031 ± 0.0070 | 0.0000 ± 0.0000 | — | — | 0.1009 ± 0.0150 | 0.0068 ± 0.0176 | reference (Stage 14 full model) |
+| gru_ewc | 5 | 31216 | 0 | 0.0031 ± 0.0070 | 0.0000 ± 0.0000 | — | — | 0.0407 ± 0.0044 | -0.0028 ± 0.0063 | reference (Stage 14 full model) |
+| hopfield_transformer | 5 | 342962 | 22528 | 0.0125 ± 0.0070 | 0.0000 ± 0.0000 | — | — | 0.0786 ± 0.0130 | -0.0263 ± 0.0157 | reference (Stage 14 full model) |
+| random_sparse_etem | 5 | 14410 | 22528 | 0.0000 ± 0.0000 | 0.0000 ± 0.0000 | — | — | 0.0833 ± 0.0208 | -0.0114 ± 0.0108 | reference (Stage 14 full model) |
+| sw_etem | 5 | 14338 | 22528 | 0.0000 ± 0.0000 | 0.0000 ± 0.0000 | — | — | 0.0843 ± 0.0178 | -0.0092 ± 0.0249 | reference (Stage 14 full model) |
+| transformer_replay | 5 | 105968 | 22528 | 0.0000 ± 0.0000 | 0.0000 ± 0.0000 | — | — | 0.0422 ± 0.0051 | -0.0003 ± 0.0095 | reference (Stage 14 full model) |
+| vanilla_tem | 5 | 28674 | 6144 | 0.0000 ± 0.0000 | 0.0000 ± 0.0000 | — | — | 0.0375 ± 0.0034 | -0.0028 ± 0.0026 | reference (Stage 14 full model) |
 
 Paired exact permutation tests (same seeds):
 
-- `engram_tem__vs__gru_ewc__raw_top1`: Δ=+0.0000 (95% CI ±0.0388), p_exact=1.0000 (n=3)
-- `engram_tem__vs__hopfield_transformer__raw_top1`: Δ=-0.0052 (95% CI ±0.0224), p_exact=1.0000 (n=3)
-- `engram_tem__vs__random_sparse_etem__raw_top1`: Δ=+0.0052 (95% CI ±0.0224), p_exact=1.0000 (n=3)
-- `engram_tem__vs__sw_etem__raw_top1`: Δ=+0.0052 (95% CI ±0.0224), p_exact=1.0000 (n=3)
-- `engram_tem__vs__transformer_replay__raw_top1`: Δ=+0.0052 (95% CI ±0.0224), p_exact=1.0000 (n=3)
-- `engram_tem__vs__vanilla_tem__raw_top1`: Δ=+0.0052 (95% CI ±0.0224), p_exact=1.0000 (n=3)
-- `engram_tem__vs__gru_ewc__acc`: Δ=+0.0664 (95% CI ±0.0495), p_exact=0.2500 (n=3)
-- `engram_tem__vs__hopfield_transformer__acc`: Δ=+0.0268 (95% CI ±0.0521), p_exact=0.2500 (n=3)
-- `engram_tem__vs__random_sparse_etem__acc`: Δ=+0.0110 (95% CI ±0.0389), p_exact=0.5000 (n=3)
-- `engram_tem__vs__sw_etem__acc`: Δ=+0.0105 (95% CI ±0.0306), p_exact=0.5000 (n=3)
-- `engram_tem__vs__transformer_replay__acc`: Δ=+0.0637 (95% CI ±0.0349), p_exact=0.2500 (n=3)
-- `engram_tem__vs__vanilla_tem__acc`: Δ=+0.0676 (95% CI ±0.0444), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru_ewc__bwt`: Δ=+0.0084 (95% CI ±0.0293), p_exact=0.5000 (n=3)
-- `engram_tem__vs__hopfield_transformer__bwt`: Δ=+0.0348 (95% CI ±0.0758), p_exact=0.5000 (n=3)
-- `engram_tem__vs__random_sparse_etem__bwt`: Δ=+0.0102 (95% CI ±0.0612), p_exact=0.5000 (n=3)
-- `engram_tem__vs__sw_etem__bwt`: Δ=+0.0003 (95% CI ±0.0896), p_exact=1.0000 (n=3)
-- `engram_tem__vs__transformer_replay__bwt`: Δ=+0.0056 (95% CI ±0.0227), p_exact=0.5000 (n=3)
-- `engram_tem__vs__vanilla_tem__bwt`: Δ=+0.0037 (95% CI ±0.0267), p_exact=0.5000 (n=3)
+- `engram_tem__vs__gru_ewc__raw_top1`: Δ=+0.0000 (95% CI ±0.0137), p_exact=1.0000 (n=5)
+- `engram_tem__vs__hopfield_transformer__raw_top1`: Δ=-0.0094 (95% CI ±0.0106), p_exact=0.2500 (n=5)
+- `engram_tem__vs__random_sparse_etem__raw_top1`: Δ=+0.0031 (95% CI ±0.0087), p_exact=1.0000 (n=5)
+- `engram_tem__vs__sw_etem__raw_top1`: Δ=+0.0031 (95% CI ±0.0087), p_exact=1.0000 (n=5)
+- `engram_tem__vs__transformer_replay__raw_top1`: Δ=+0.0031 (95% CI ±0.0087), p_exact=1.0000 (n=5)
+- `engram_tem__vs__vanilla_tem__raw_top1`: Δ=+0.0031 (95% CI ±0.0087), p_exact=1.0000 (n=5)
+- `engram_tem__vs__gru_ewc__acc`: Δ=+0.0602 (95% CI ±0.0215), p_exact=0.0625 (n=5)
+- `engram_tem__vs__hopfield_transformer__acc`: Δ=+0.0223 (95% CI ±0.0211), p_exact=0.0625 (n=5)
+- `engram_tem__vs__random_sparse_etem__acc`: Δ=+0.0176 (95% CI ±0.0178), p_exact=0.1250 (n=5)
+- `engram_tem__vs__sw_etem__acc`: Δ=+0.0166 (95% CI ±0.0152), p_exact=0.1250 (n=5)
+- `engram_tem__vs__transformer_replay__acc`: Δ=+0.0587 (95% CI ±0.0164), p_exact=0.0625 (n=5)
+- `engram_tem__vs__vanilla_tem__acc`: Δ=+0.0634 (95% CI ±0.0181), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru_ewc__bwt`: Δ=+0.0096 (95% CI ±0.0214), p_exact=0.3125 (n=5)
+- `engram_tem__vs__hopfield_transformer__bwt`: Δ=+0.0331 (95% CI ±0.0289), p_exact=0.1250 (n=5)
+- `engram_tem__vs__random_sparse_etem__bwt`: Δ=+0.0182 (95% CI ±0.0276), p_exact=0.1250 (n=5)
+- `engram_tem__vs__sw_etem__bwt`: Δ=+0.0160 (95% CI ±0.0414), p_exact=0.3125 (n=5)
+- `engram_tem__vs__transformer_replay__bwt`: Δ=+0.0071 (95% CI ±0.0261), p_exact=0.5625 (n=5)
+- `engram_tem__vs__vanilla_tem__bwt`: Δ=+0.0097 (95% CI ±0.0216), p_exact=0.2500 (n=5)
 
 ## Stage 12a royal pedigrees
 
@@ -178,40 +178,40 @@ Headline key `100`; n_queries = 1007
 
 | Arm | Seeds | Act. params | Mem floats | Raw Top-1 | Coverage | Top-1\|cov | Chained | ACC | BWT | Spec / note |
 |---|---|---|---|---|---|---|---|---|---|---|
-| engram_tem | 3 | 32770 | 24576 | 0.0341 ± 0.0099 | 0.0689 ± 0.0196 | 0.3418 ± 0.1517 | — | 0.0337 ± 0.0072 | -0.0284 ± 0.0164 | reference (Stage 14 full model) |
-| gru_ewc | 3 | 33280 | 0 | 0.0126 ± 0.0060 | 0.0689 ± 0.0196 | 0.0077 ± 0.0133 | — | 0.0218 ± 0.0067 | -0.0058 ± 0.0045 | reference (Stage 14 full model) |
-| hopfield_transformer | 3 | 347074 | 24576 | 0.0467 ± 0.0139 | 0.0689 ± 0.0196 | 0.5960 ± 0.0513 | — | 0.0525 ± 0.0112 | -0.0257 ± 0.0143 | reference (Stage 14 full model) |
-| random_sparse_etem | 3 | 18506 | 24576 | 0.0506 ± 0.0224 | 0.0689 ± 0.0196 | 0.6641 ± 0.2271 | — | 0.0525 ± 0.0066 | -0.0325 ± 0.0125 | reference (Stage 14 full model) |
-| sw_etem | 3 | 18434 | 24576 | 0.0533 ± 0.0197 | 0.0689 ± 0.0196 | 0.7564 ± 0.1579 | — | 0.0555 ± 0.0139 | -0.0220 ± 0.0070 | reference (Stage 14 full model) |
-| transformer_replay | 3 | 108032 | 24576 | 0.0225 ± 0.0216 | 0.0689 ± 0.0196 | 0.0584 ± 0.0508 | — | 0.0208 ± 0.0071 | -0.0294 ± 0.0070 | reference (Stage 14 full model) |
-| vanilla_tem | 3 | 32770 | 8192 | 0.0166 ± 0.0023 | 0.0689 ± 0.0196 | 0.0153 ± 0.0049 | — | 0.0131 ± 0.0035 | -0.0527 ± 0.0019 | reference (Stage 14 full model) |
+| engram_tem | 5 | 32770 | 24576 | 0.0330 ± 0.0076 | 0.0759 ± 0.0169 | 0.3135 ± 0.1168 | — | 0.0321 ± 0.0062 | -0.0327 ± 0.0134 | reference (Stage 14 full model) |
+| gru_ewc | 5 | 33280 | 0 | 0.0121 ± 0.0049 | 0.0759 ± 0.0169 | 0.0139 ± 0.0153 | — | 0.0200 ± 0.0062 | -0.0093 ± 0.0058 | reference (Stage 14 full model) |
+| hopfield_transformer | 5 | 347074 | 24576 | 0.0459 ± 0.0125 | 0.0759 ± 0.0169 | 0.5497 ± 0.1249 | — | 0.0535 ± 0.0132 | -0.0242 ± 0.0123 | reference (Stage 14 full model) |
+| random_sparse_etem | 5 | 18506 | 24576 | 0.0437 ± 0.0211 | 0.0759 ± 0.0169 | 0.5449 ± 0.2603 | — | 0.0560 ± 0.0084 | -0.0304 ± 0.0179 | reference (Stage 14 full model) |
+| sw_etem | 5 | 18434 | 24576 | 0.0447 ± 0.0207 | 0.0759 ± 0.0169 | 0.6003 ± 0.2711 | — | 0.0578 ± 0.0139 | -0.0261 ± 0.0151 | reference (Stage 14 full model) |
+| transformer_replay | 5 | 108032 | 24576 | 0.0183 ± 0.0163 | 0.0759 ± 0.0169 | 0.0351 ± 0.0481 | — | 0.0224 ± 0.0057 | -0.0250 ± 0.0086 | reference (Stage 14 full model) |
+| vanilla_tem | 5 | 32770 | 8192 | 0.0185 ± 0.0033 | 0.0759 ± 0.0169 | 0.0275 ± 0.0185 | — | 0.0135 ± 0.0033 | -0.0501 ± 0.0039 | reference (Stage 14 full model) |
 
 Paired exact permutation tests (same seeds):
 
-- `engram_tem__vs__gru_ewc__raw_top1`: Δ=+0.0215 (95% CI ±0.0396), p_exact=0.2500 (n=3)
-- `engram_tem__vs__hopfield_transformer__raw_top1`: Δ=-0.0126 (95% CI ±0.0294), p_exact=0.2500 (n=3)
-- `engram_tem__vs__random_sparse_etem__raw_top1`: Δ=-0.0166 (95% CI ±0.0353), p_exact=0.2500 (n=3)
-- `engram_tem__vs__sw_etem__raw_top1`: Δ=-0.0192 (95% CI ±0.0266), p_exact=0.2500 (n=3)
-- `engram_tem__vs__transformer_replay__raw_top1`: Δ=+0.0116 (95% CI ±0.0657), p_exact=0.7500 (n=3)
-- `engram_tem__vs__vanilla_tem__raw_top1`: Δ=+0.0175 (95% CI ±0.0296), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru_ewc__covered_top1`: Δ=+0.3342 (95% CI ±0.3842), p_exact=0.2500 (n=3)
-- `engram_tem__vs__hopfield_transformer__covered_top1`: Δ=-0.2542 (95% CI ±0.3406), p_exact=0.2500 (n=3)
-- `engram_tem__vs__random_sparse_etem__covered_top1`: Δ=-0.3223 (95% CI ±0.2517), p_exact=0.2500 (n=3)
-- `engram_tem__vs__sw_etem__covered_top1`: Δ=-0.4145 (95% CI ±0.0281), p_exact=0.2500 (n=3)
-- `engram_tem__vs__transformer_replay__covered_top1`: Δ=+0.2834 (95% CI ±0.4945), p_exact=0.2500 (n=3)
-- `engram_tem__vs__vanilla_tem__covered_top1`: Δ=+0.3265 (95% CI ±0.3843), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru_ewc__acc`: Δ=+0.0119 (95% CI ±0.0042), p_exact=0.2500 (n=3)
-- `engram_tem__vs__hopfield_transformer__acc`: Δ=-0.0188 (95% CI ±0.0458), p_exact=0.2500 (n=3)
-- `engram_tem__vs__random_sparse_etem__acc`: Δ=-0.0188 (95% CI ±0.0258), p_exact=0.2500 (n=3)
-- `engram_tem__vs__sw_etem__acc`: Δ=-0.0218 (95% CI ±0.0451), p_exact=0.2500 (n=3)
-- `engram_tem__vs__transformer_replay__acc`: Δ=+0.0129 (95% CI ±0.0349), p_exact=0.5000 (n=3)
-- `engram_tem__vs__vanilla_tem__acc`: Δ=+0.0206 (95% CI ±0.0098), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru_ewc__bwt`: Δ=-0.0226 (95% CI ±0.0482), p_exact=0.2500 (n=3)
-- `engram_tem__vs__hopfield_transformer__bwt`: Δ=-0.0027 (95% CI ±0.0384), p_exact=0.7500 (n=3)
-- `engram_tem__vs__random_sparse_etem__bwt`: Δ=+0.0041 (95% CI ±0.0682), p_exact=0.7500 (n=3)
-- `engram_tem__vs__sw_etem__bwt`: Δ=-0.0064 (95% CI ±0.0539), p_exact=0.7500 (n=3)
-- `engram_tem__vs__transformer_replay__bwt`: Δ=+0.0010 (95% CI ±0.0471), p_exact=1.0000 (n=3)
-- `engram_tem__vs__vanilla_tem__bwt`: Δ=+0.0243 (95% CI ±0.0361), p_exact=0.2500 (n=3)
+- `engram_tem__vs__gru_ewc__raw_top1`: Δ=+0.0209 (95% CI ±0.0140), p_exact=0.0625 (n=5)
+- `engram_tem__vs__hopfield_transformer__raw_top1`: Δ=-0.0129 (95% CI ±0.0123), p_exact=0.0625 (n=5)
+- `engram_tem__vs__random_sparse_etem__raw_top1`: Δ=-0.0107 (95% CI ±0.0186), p_exact=0.1875 (n=5)
+- `engram_tem__vs__sw_etem__raw_top1`: Δ=-0.0117 (95% CI ±0.0183), p_exact=0.1875 (n=5)
+- `engram_tem__vs__transformer_replay__raw_top1`: Δ=+0.0147 (95% CI ±0.0241), p_exact=0.1875 (n=5)
+- `engram_tem__vs__vanilla_tem__raw_top1`: Δ=+0.0145 (95% CI ±0.0125), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru_ewc__covered_top1`: Δ=+0.2996 (95% CI ±0.1493), p_exact=0.0625 (n=5)
+- `engram_tem__vs__hopfield_transformer__covered_top1`: Δ=-0.2363 (95% CI ±0.1563), p_exact=0.0625 (n=5)
+- `engram_tem__vs__random_sparse_etem__covered_top1`: Δ=-0.2314 (95% CI ±0.2165), p_exact=0.1250 (n=5)
+- `engram_tem__vs__sw_etem__covered_top1`: Δ=-0.2868 (95% CI ±0.2498), p_exact=0.1250 (n=5)
+- `engram_tem__vs__transformer_replay__covered_top1`: Δ=+0.2784 (95% CI ±0.1776), p_exact=0.0625 (n=5)
+- `engram_tem__vs__vanilla_tem__covered_top1`: Δ=+0.2860 (95% CI ±0.1574), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru_ewc__acc`: Δ=+0.0121 (95% CI ±0.0073), p_exact=0.0625 (n=5)
+- `engram_tem__vs__hopfield_transformer__acc`: Δ=-0.0214 (95% CI ±0.0194), p_exact=0.0625 (n=5)
+- `engram_tem__vs__random_sparse_etem__acc`: Δ=-0.0239 (95% CI ±0.0129), p_exact=0.0625 (n=5)
+- `engram_tem__vs__sw_etem__acc`: Δ=-0.0258 (95% CI ±0.0192), p_exact=0.0625 (n=5)
+- `engram_tem__vs__transformer_replay__acc`: Δ=+0.0097 (95% CI ±0.0145), p_exact=0.2500 (n=5)
+- `engram_tem__vs__vanilla_tem__acc`: Δ=+0.0185 (95% CI ±0.0050), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru_ewc__bwt`: Δ=-0.0234 (95% CI ±0.0173), p_exact=0.0625 (n=5)
+- `engram_tem__vs__hopfield_transformer__bwt`: Δ=-0.0085 (95% CI ±0.0173), p_exact=0.1875 (n=5)
+- `engram_tem__vs__random_sparse_etem__bwt`: Δ=-0.0023 (95% CI ±0.0305), p_exact=1.0000 (n=5)
+- `engram_tem__vs__sw_etem__bwt`: Δ=-0.0066 (95% CI ±0.0227), p_exact=0.5000 (n=5)
+- `engram_tem__vs__transformer_replay__bwt`: Δ=-0.0077 (95% CI ±0.0223), p_exact=0.4375 (n=5)
+- `engram_tem__vs__vanilla_tem__bwt`: Δ=+0.0174 (95% CI ±0.0180), p_exact=0.0625 (n=5)
 
 ## Stage 12b FB15k-237
 
@@ -638,20 +638,25 @@ Device: `NVIDIA GeForce RTX 4050 Laptop GPU`; seed 42; single-step query latency
 
 | Model | Kind | Stored MB | Mem MB | Params | Active params | Impl FLOPs/step | Active analytic FLOPs/step | Query ms | Steps/s | Retrieval us | Update us | Train s/epoch |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| sw_etem | TEMCore | 0.940 | 0.315 | 98,306 | 40,962 | 264,967 | 81,920 | 0.464 | 2156.4 | 63.7 | 358.4 | 0.358 |
-| random_sparse_etem | TEMCore | 0.940 | 0.315 | 98,306 | 41,018 | 264,967 | 82,032 | 0.475 | 2105.4 | 62.6 | 346.1 | 0.370 |
-| dense_engram_tem | TEMCore | 0.940 | 0.315 | 98,306 | 98,306 | 264,967 | 196,608 | 0.462 | 2163.1 | 59.9 | 334.4 | 0.331 |
-| dense_vanilla_tem | TEMCore | 0.688 | 0.062 | 98,306 | 98,306 | 295,879 | 196,608 | 0.303 | 3299.0 | 69.8 | 51.7 | 0.335 |
-| gru | GRUBaseline | 0.127 | 0.000 | 33,280 | 33,280 | 16,384 | — | 0.075 | 13264.9 | — | — | — |
-| transformer | TransformerBaseline | 0.412 | 0.000 | 108,032 | 108,032 | 16,384 | — | 0.012 | 86165.6 | — | — | — |
-| hopfield_transformer | HopfieldTransformer | 4.962 | 0.315 | 1,218,370 | 1,218,370 | 68,103 | 196,608 | 1.023 | 977.2 | — | — | 1.406 |
-| rel_full | TEMCore | 6.690 | 0.315 | 1,605,634 | 229,378 | 264,967 | 81,920 | 0.487 | 2054.0 | 60.7 | 327.0 | 0.358 |
-| rel_factorized_r8 | TEMCore | 0.956 | 0.315 | 102,586 | 45,242 | 1,315,591 | 81,920 | 0.477 | 2096.3 | 58.5 | 324.8 | 0.342 |
-| rel_factorized_r16 | TEMCore | 0.972 | 0.315 | 106,866 | 49,522 | 2,366,215 | 81,920 | 0.481 | 2080.6 | 58.7 | 330.4 | 0.348 |
-| rel_factorized_r32 | TEMCore | 1.005 | 0.315 | 115,426 | 58,082 | 4,467,463 | 81,920 | 0.495 | 2020.1 | 60.8 | 336.9 | 0.438 |
-| rel_factorized_r64 | TEMCore | 1.070 | 0.315 | 132,546 | 75,202 | 8,669,959 | 81,920 | 0.513 | 1947.7 | 60.2 | 333.3 | 0.350 |
-| rel_factorized_r128 | TEMCore | 1.201 | 0.315 | 166,786 | 109,442 | 17,074,951 | 81,920 | 0.500 | 2001.0 | 61.8 | 339.1 | 0.363 |
-| rel_factorized_r64_random | TEMCore | 1.070 | 0.315 | 132,546 | 75,258 | 8,669,959 | 82,032 | 0.501 | 1996.1 | 59.1 | 330.8 | 0.353 |
+| sw_etem | TEMCore | 0.940 | 0.315 | 98,306 | 40,962 | 264,967 | 81,920 | 0.418 | 2391.2 | 57.4 | 295.6 | 0.328 |
+| random_sparse_etem | TEMCore | 0.940 | 0.315 | 98,306 | 41,018 | 264,967 | 82,032 | 0.416 | 2402.0 | 57.3 | 296.3 | 0.321 |
+| dense_engram_tem | TEMCore | 0.940 | 0.315 | 98,306 | 98,306 | 264,967 | 196,608 | 0.415 | 2410.9 | 73.7 | 302.1 | 0.330 |
+| dense_vanilla_tem | TEMCore | 0.688 | 0.062 | 98,306 | 98,306 | 295,879 | 196,608 | 0.295 | 3388.6 | 70.7 | 51.5 | 0.340 |
+| gru | GRUBaseline | 0.127 | 0.000 | 33,280 | 33,280 | 16,384 | — | 0.074 | 13595.5 | — | — | — |
+| transformer | TransformerBaseline | 0.412 | 0.000 | 108,032 | 108,032 | 16,384 | — | 0.011 | 90050.0 | — | — | — |
+| hopfield_transformer | HopfieldTransformer | 4.962 | 0.315 | 1,218,370 | 1,218,370 | 68,103 | 196,608 | 0.970 | 1030.5 | — | — | 1.278 |
+| rel_full | TEMCore | 6.690 | 0.315 | 1,605,634 | 229,378 | 264,967 | 81,920 | 0.424 | 2358.8 | 57.4 | 297.4 | 0.336 |
+| rel_factorized_r8 | TEMCore | 0.956 | 0.315 | 102,586 | 45,242 | 1,315,591 | 81,920 | 0.432 | 2316.8 | 57.5 | 296.2 | 0.333 |
+| rel_factorized_r16 | TEMCore | 0.972 | 0.315 | 106,866 | 49,522 | 2,366,215 | 81,920 | 0.441 | 2265.7 | 57.8 | 296.2 | 0.330 |
+| rel_factorized_r32 | TEMCore | 1.005 | 0.315 | 115,426 | 58,082 | 4,467,463 | 81,920 | 0.436 | 2295.9 | 57.6 | 298.7 | 0.328 |
+| rel_factorized_r64 | TEMCore | 1.070 | 0.315 | 132,546 | 75,202 | 8,669,959 | 81,920 | 0.444 | 2254.0 | 58.1 | 297.6 | 0.332 |
+| rel_factorized_r128 | TEMCore | 1.201 | 0.315 | 166,786 | 109,442 | 17,074,951 | 81,920 | 0.441 | 2266.0 | 58.1 | 297.9 | 0.333 |
+| rel_factorized_r64_random | TEMCore | 1.070 | 0.315 | 132,546 | 75,258 | 8,669,959 | 82,032 | 0.445 | 2248.1 | 59.7 | 306.8 | 0.335 |
+| cap_slots_64 | TEMCore | 0.704 | 0.079 | 98,306 | 40,962 | 264,967 | 81,920 | 0.413 | 2421.1 | 57.3 | 296.7 | 0.326 |
+| cap_slots_128 | TEMCore | 0.782 | 0.157 | 98,306 | 40,962 | 264,967 | 81,920 | 0.422 | 2371.1 | 59.5 | 319.6 | 0.336 |
+| cap_slots_256 | TEMCore | 0.940 | 0.315 | 98,306 | 40,962 | 264,967 | 81,920 | 0.418 | 2393.3 | 57.5 | 297.3 | 0.326 |
+| cap_slots_512 | TEMCore | 1.254 | 0.629 | 98,306 | 40,962 | 264,967 | 81,920 | 0.413 | 2424.2 | 58.0 | 299.7 | 0.338 |
+| cap_slots_1024 | TEMCore | 1.884 | 1.259 | 98,306 | 40,962 | 264,967 | 81,920 | 0.411 | 2432.6 | 58.1 | 301.6 | 0.341 |
 
 Note: the current dense PyTorch implementation stores `W_a` as a dense masked tensor and materialises the factorized `W_r` per step, so active parameters and analytic active-arithmetic FLOPs are capacity/lower-bound metrics rather than achieved costs; stored MB and implemented FLOPs/latency are actual costs. `Impl FLOPs` counts matrix products and elementwise arithmetic observed on the forward pass (multiply-add = 2 FLOPs).
 
@@ -660,8 +665,8 @@ Note: the current dense PyTorch implementation stores `W_a` as a dense masked te
 | Stage | Seeds available |
 |---|---|
 | stage10_wn18rr | 42, 43, 44, 45, 46 |
-| stage11_complex_grid | 42, 43, 44, 45 |
-| stage12a_royal_pedigrees | 42, 43, 44 |
+| stage11_complex_grid | 42, 43, 44, 45, 46 |
+| stage12a_royal_pedigrees | 42, 43, 44, 45, 46 |
 | stage12b_fb15k237 | 42, 43, 44, 45, 46 |
 | stage13_continual_baselines | 42, 43, 44, 45, 46 |
 | stage14_tem_variations | 42, 43, 44, 45, 46 |

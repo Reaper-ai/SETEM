@@ -1,6 +1,15 @@
-# SW-ETEM: Full Project Report
+# SW-ETEM / SE-TEM: Full Project Report
 
-**Small-World Sparse Recurrent State + Hopfield Memory for Zero-Shot Relational Retrieval**
+**Sparse Episodic Tolman–Eichenbaum Machine for Continual Relational Retrieval**
+
+> **2026-12-28 revision:** Following `agent/instructions/REVISION_v2.md`,
+> the proposed model is renamed **SE-TEM** and the claim is narrowed to
+> context-conditioned relational retrieval under continual learning. All
+> primary arms now have five valid seeds (42--46); see the
+> [experiment registry](experiment_registry.md),
+> [protocol audit](protocol_audit.md), [result audit](result_audit.md),
+> and [manuscript](../../paper/paper.tex). The historical per-stage
+> narrative below is retained as the project record.
 
 Gaurav Upreti  
 Indian Institute of Information Technology Una

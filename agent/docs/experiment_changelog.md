@@ -58,3 +58,15 @@ Raw metrics always live under `results/stage*/**/*_seed*/results.json`;
   two-sided p of 0.0625; 95% CIs are reported without claiming p<0.05.
 - `rest` batch (Step 11 complex grid, Step 12a royal pedigrees, 28 runs)
   launched sequentially; completed seeds skipped.
+- **`rest` batch completed (28 new validated runs).** Canonical registry now
+  has 323 valid experiment-seed runs; all 63 primary multi-seed arms have
+  five valid seeds 42--46. Only 8 one-seed exploratory sweep arms remain
+  single-seed by design.
+- **Efficiency extension completed:** `step19_efficiency.py` rerun with
+  memory-capacity sweep (`cap_slots_64..1024`): stored MB 0.704→1.884 while
+  query latency stays 0.411--0.422 ms and retrieval 57--60 $\mu$s.
+- **Manuscript promoted:** `agent/docs/se_tem_draft.tex` → `paper/paper.tex`
+  (SE-TEM rename, Related Work, auto-generated main and appendix tables
+  via `\input`, figures, dedicated Discussion and Limitations, 9pt
+  captions). Compiled `paper/paper.pdf`: 13 pages, zero undefined refs,
+  zero overfull/underfull boxes.

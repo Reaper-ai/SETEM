@@ -1098,3 +1098,31 @@ Stage-15 section + module row + Phase/Active-Task refresh.
 - Untracked `agent/instructions/` from git index and remote (`CONVENTIONS.md`,
   `MEMORY.md`) and added `agent/instructions/` to `.gitignore`; local copies
   preserved.
+
+## [Unreleased] — 2026-12-28 — REVISION_v2 completion (SE-TEM pivot)
+
+### Experiments
+- Five-seed completion (42--46) for all 63 primary multi-seed arms: 94 new
+  validated runs via `agent/tools/run_missing_seeds.py` (priority batch 66,
+  rest batch 28). 323 valid experiment-seed runs total; only 8 one-seed
+  exploratory sweep arms remain single-seed by design.
+- Phase 3D efficiency extension: memory-capacity sweep `cap_slots_64..1024`;
+  stored MB 0.704→1.884 with near-flat query latency (0.411--0.422 ms).
+- Five-seed WN18RR component ablation: `hopfield_fifo` Top-1|cov
+  0.5614±0.0854 > competitive reference 0.4480±0.0786; no competitive-
+  allocation superiority claimed. Exact paired permutation tests at n=5
+  have minimum two-sided p=0.0625; 95% CIs reported without p<0.05 claims.
+
+### Manuscript & deliverables
+- Renamed proposed model **SW-ETEM → SE-TEM** (Sparse Episodic
+  Tolman--Eichenbaum Machine); topology-specific arm identifiers preserved.
+- `paper/paper.tex`: narrowed research question, Related Work, controlled
+  memory/sparsity comparisons, preserved negative results, dedicated
+  Discussion & Limitations, auto-generated main and appendix tables via
+  `\input` of `agent/docs/paper_tables.tex` and
+  `agent/docs/paper_appendix_tables.tex`, SE-TEM figures. Compiles cleanly
+  at 13 pages with no undefined refs or overfull/underfull boxes.
+- Deliverables: `experiment_registry.csv`/`.md`, `protocol_audit.md`/`.json`,
+  `result_audit.md`, `controlled_comparisons.md`, `efficiency_report.md`,
+  `experiment_changelog.md`, `reproducibility.md`; single reproducible
+  pipeline in `agent/tools/`.

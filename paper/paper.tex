@@ -1,9 +1,8 @@
-% paper.tex — SW-ETEM: fixed-budget sparse episodic memory integrated with
-% recurrent relational representations for zero-shot relational retrieval
-% under continual learning.
-%
-% Compile:  pdflatex paper && bibtex paper && pdflatex paper && pdflatex paper
-% Figures live in paper/figures/ (see make_figures.py for the data-driven ones).
+% paper.tex — SE-TEM: Sparse Episodic Tolman-Eichenbaum Machine
+% for Continual Relational Retrieval (REVISION_v2).
+% Compile: pdflatex paper && bibtex paper && pdflatex paper && pdflatex paper
+% Main and appendix tables are \input from auto-generated TeX files produced
+% by agent/tools/generate_paper_tables.py from raw per-seed results.json.
 \documentclass[11pt]{article}
 
 \usepackage[margin=1in]{geometry}
@@ -14,13 +13,12 @@
 \usepackage{microtype}
 \usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
 
-\newcommand{\swetem}{SW-ETEM}
-\newcommand{\topone}{Top-1}
+\newcommand{\setem}{SE-TEM}
 \newcommand{\tocr}{Top-1\,|\,cov}
 \newcommand{\chance}{\textit{chance}}
 
-\title{\swetem: Fixed-Budget Sparse Episodic Memory Integrated with\\
-Recurrent Relational Representations for Zero-Shot Relational Retrieval}
+\title{\setem: Sparse Episodic Tolman--Eichenbaum Machine\\
+for Continual Relational Retrieval}
 \author{Gaurav Upreti\\ \small Indian Institute of Information Technology Una}
 \date{}
 
@@ -28,993 +26,356 @@ Recurrent Relational Representations for Zero-Shot Relational Retrieval}
 \maketitle
 
 \begin{abstract}
-Biological brains infer relations they have never seen. The entorhinal--hippocampal
-loop maintains an abstract recurrent state and binds experiences into sparse,
-competitive engram ensembles. Inspired by---but not attempting to replicate---this
-division of labour, we study \swetem{}, a Tolman--Eichenbaum Machine whose dense
-recurrent matrix and unstructured Hebbian memory are replaced by a small-world
-sparse recurrent state, a fixed-budget $k$-WTA Modern-Hopfield engram memory, and
-a scale-matched confidence-gated readout. We address one central question:
-\emph{can a fixed-budget, sparse episodic memory integrated with recurrent
-relational representations improve retrieval of unseen relations under continual
-learning?} We evaluate on five benchmarks (synthetic grids, family trees,
-royal pedigrees, WN18RR, FB15k-237) under a strict zero-shot protocol in which
-held-out relations never appear in training or context walks. \swetem{} exceeds
-chance by $9$--$50\times$ on conditioned retrieval where memory coverage is
-nonzero, while raw Top-1 is bounded by coverage ($5$--$7\%$ on WN18RR and
-FB15k-237, $\sim$20\% on grids). It uses $35$--$58\%$ fewer active parameters
-than its dense counterpart. We report limitations transparently: budget-matched
-replay outperforms \swetem{} on FB15k-237, autonomous multi-hop chaining remains
-weak, and the confidence gate detects memory coverage more reliably than
-prediction correctness. Biology is a source of design inspiration, not a claim of
-replication; small-world wiring offers no demonstrated advantage over
-density-matched random sparse connectivity.
+We study \setem{}, a sparse recurrent Tolman--Eichenbaum Machine integrated
+with a bounded episodic memory for continual relational retrieval. The
+recurrent relational state uses a Watts--Strogatz sparse mask as one
+implementation of sparse connectivity; the episodic memory is a fixed-budget
+prototype bank with configurable allocation and retrieval policies, read out
+through a scale-matched confidence gate. Our central question is whether
+sparse recurrent relational representations combined with bounded episodic
+memory support retrieval of unseen relations under continual learning while
+reducing active parameter cost relative to dense TEM-style models. We evaluate
+under an explicitly defined \emph{context-conditioned retrieval} protocol:
+held-out relations are removed from training and context walks, and a query
+is \emph{covered} when its final-hop edge appears in the context walk, making
+its answer directly retrievable from episodic memory. We report raw Top-1,
+coverage, and covered-query Top-1 alongside query counts and seed-level
+uncertainty, and compare against no-memory, budget-matched Hebbian, FIFO, and
+cosine-retrieval controls, EWC, budget-matched replay, and a memory-equipped
+Transformer. We also report standard filtered KGE baselines (TransE, ComplEx,
+RotatE) under a separate protocol and measured storage, FLOPs, latency and
+throughput. The results support bounded episodic memory as the source of
+covered-query retrieval gains and sparse connectivity as a parameter-saving
+design choice, while showing that small-world topology has no demonstrated
+advantage over density-matched random sparsity, competitive allocation is not
+superior to FIFO on WN18RR, budget-matched replay wins on FB15k-237, and
+autonomous multi-hop chaining remains weak.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-Humans and animals answer relational questions they have never seen directed:
-given a pedigree or a knowledge graph traversed only by local steps, they infer
-a held-out multi-hop relation \cite{whittington2020tem,battaglia2018relational}.
-A natural account is an entorhinal--hippocampal loop: medial entorhinal cortex
-maintains an abstract recurrent state that integrates observations into a
-slowly varying relational map \cite{hafting2005grid,fyhn2004entorhinal}, while
-the hippocampus binds this state to specific observations via sparse,
-competitive engram ensembles \cite{whittington2020tem,josselyn2020engrams}.
-The Tolman--Eichenbaum Machine (TEM) \cite{whittington2020tem} formalises this
-as a recurrent state that integrates a walk plus a successor-style memory that
-predicts the next observation \cite{dayan1993successor}.
+Relational representations must remain useful under sequential learning:
+when an agent encounters new tasks or relations over time, dense recurrent
+models and unstructured memory can be costly or prone to interference. The
+Tolman--Eichenbaum Machine (TEM) \cite{whittington2020tem} provides a
+well-defined computational blueprint: a recurrent state integrates a walk
+through an environment, while a successor-style memory predicts the next
+observation so that compositional queries can be answered. TEM-t
+\cite{whittington2022temt} established the link between such models and
+attention-based memory. Our contribution is not the general idea of combining
+recurrent relational states with memory, nor a claim of biological replication.
 
-Two practical questions are open for such architectures. First, can the recipe
-work at \emph{sparse} connectivity, cutting the quadratic recurrent parameter
-cost of dense TEM-style models? Second, does a bounded episodic memory improve
-retrieval of \emph{unseen} relations under \emph{continual} learning, against
-strong, fairly-tuned baselines? We study these questions through one central
-research question:
-
+We ask one narrower question:
 \begin{quote}
-Can a fixed-budget, sparse episodic memory integrated with recurrent relational
-representations improve retrieval of unseen relations under continual learning?
+Can sparse recurrent relational representations combined with a bounded
+episodic memory support relational retrieval under continual learning, while
+reducing the active parameter cost of dense TEM-style models?
 \end{quote}
 
-We address this with \swetem{}, which makes three architectural changes to the
-TEM blueprint: (i) a Watts--Strogatz small-world sparse recurrent state
-$\rho=0.125$ (entorhinal analog), (ii) a fixed-budget $k$-WTA Modern-Hopfield
-engram memory with competitive prototype allocation (hippocampal analog), and
-(iii) a scale-matched confidence gate that mixes structural prediction with
-memory retrieval only when retrieval confidence warrants it. A low-rank
-relation pathway reduces per-relation parameters in multi-relational settings.
-
-Biology is an inspiration for computational design, not a claim of replication.
-\swetem{} does not reproduce entorhinal--hippocampal computations: diagnostic
-analyses show place-like rather than grid-cell spatial coding, and small-world
-wiring performs no better than density-matched random sparse connectivity.
-Tem-t \cite{whittington2022temt} already established the connection between
-recurrent relational representations and transformer-like memory; we do not
-claim novelty for the general idea of combining them. Our contribution is the
-specific integration of bounded competitive episodic memory, sparse recurrent
-relational state, and retrieval-aware gating, evaluated under a strict zero-shot
-continual protocol.
-
-Our contributions, stated narrowly:
+\setem{} instantiates this question with (i) a sparse relation-conditioned
+recurrent state (currently implemented with a Watts--Strogatz mask as an
+implementation choice, not a claimed contribution), (ii) a fixed-budget
+episodic prototype bank whose allocation and retrieval policies are
+swappable, and (iii) a scale-matched confidence gate that reads memory when
+retrieval confidence is high. Contributions:
 \begin{enumerate}
-\item \textbf{Architecture.} A fixed-budget sparse episodic memory
-($k$-WTA Modern-Hopfield engram bank) integrated with a small-world sparse
-recurrent relational state and a scale-matched confidence-gated readout, plus a
-low-rank relation pathway for multi-relational settings.
-\item \textbf{Strict zero-shot evaluation.} Held-out relations never appear in
-training or context walks, on five benchmarks; raw and conditioned accuracy are
-reported alongside query counts and memory coverage, with explicit per-seed
-uncertainty and paired significance tests.
-\item \textbf{Findings, including limitations.} \swetem{} exceeds chance by
-$9$--$50\times$ on conditioned retrieval where coverage is nonzero and uses
-$35$--$58\%$ fewer active parameters than its dense counterpart; the parameter
-savings come from sparsity itself, not small-world wiring; engram memory drives
-retention. Limitations: budget-matched replay achieves higher scores on
-FB15k-237; autonomous multi-hop chaining remains weak; coverage limits raw
-Top-1 on large graphs; the gate detects coverage more than correctness.
+\item A sparse recurrent TEM-style architecture integrated with bounded
+episodic memory and a gated readout.
+\item A controlled evaluation of context-conditioned retrieval and
+continual learning against memory-policy, sequence-learning, and
+continual-learning baselines, with raw and covered-query metrics, query
+counts, and seed-level uncertainty.
+\item An analysis of parameter efficiency, memory behaviour, and limitations
+across benchmarks, including negative results.
 \end{enumerate}
+
+\section{Related Work}
+\label{sec:related}
+
+\textbf{Successor representations and TEM.} Successor representations
+encode a state by discounted future state occupancy, allowing new goals to
+be composed without relearning transitions \cite{dayan1993successor}. TEM
+\cite{whittington2020tem} extends this to relational structure by coupling
+a recurrent walk integral to a successor-style memory; TEM-t
+\cite{whittington2022temt} links such models to Transformers via fast-weight
+associative memory. We build on this blueprint without claiming novelty
+for combining recurrent relational states with memory.
+
+\textbf{Episodic and associative memory.} Modern Hopfield networks
+\cite{hopfield1982,ramsauer2020hopfield} equate dense associative recall
+with attention over prototypes. Memory-augmented architectures such as the
+Differentiable Neural Computer \cite{graves2014dnc} learn read/write
+controllers. Here the episodic bank is fixed-budget and its allocation and
+retrieval policies are swapped in controlled ablations (competitive, FIFO,
+budget-matched Hebbian, cosine retrieval) to test whether the proposed
+policy actually helps.
+
+\textbf{Continual learning.} Forgetting \cite{mccloskey1989catastrophic}
+motivates regularisation \cite{kirkpatrick2017ewc} and replay
+\cite{mnih2015dqn,vitter1985reservoir}, surveyed in
+\cite{delange2021continual}. We compare at matched memory budgets and
+preserve cases where replay wins.
+
+\textbf{KG and inductive relational reasoning.} Embedding methods
+\cite{bordes2013transe,trouillon2016complex,sun2019rotate}, rule learners
+\cite{yang2017neural,sadeghian2019drum}, and inductive graph methods
+\cite{teru2020grail,zhu2021nbfnet,zhang2022red} address related problems
+under different protocols. Standard KGE evaluation is reported separately;
+GraIL/NBFNet-class inductive baselines under our continual split remain
+unevaluated and are identified as missing specialised baselines.
 
 \section{Method}
 \label{sec:method}
 
-\swetem{} keeps the TEM blueprint---integrate a walk into an abstract state and
-predict the next observation through memory---but replaces the dense recurrent
-matrix and unstructured Hebbian memory with sparse, competitive components.
-Figure~\ref{fig:arch} maps the biological motivation onto the architecture.
+\setem{} keeps the TEM state--memory split but replaces the dense recurrent
+operator and unstructured Hebbian memory with a sparse operator and a
+bounded episodic prototype bank.
+
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/sw_etem_architecture.png}
-\caption{(a)~Biological circuit mapping: medial entorhinal cortex (MEC)
-maintains sparse recurrent connections; the hippocampus (DG/CA3) binds
-experience into sparse engram ensembles via $k$-WTA pattern separation and
-Modern-Hopfield attractors. Biology is design inspiration, not a claim of
-replication. (b)~Core architecture: observation $x_t$ drives a Watts--Strogatz
-sparse recurrent state ($\rho=0.125$); a $k$-WTA Modern-Hopfield engram memory
-retrieves successor observations; a confidence-gated, scale-matched readout
-blends the structural projection with memory. (c)~Low-rank relation factorisation:
-$W_{r_t}=S\odot(U\operatorname{diag}(v_{r_t})V^\top)$ uses fewer relation
-parameters than a dense pathway. (d)~Zero-shot protocol: transitive/held-out
-relations are removed from all training walks, so queries test generalisation to
-relations never traversed.}
+\caption{(a)~Biological circuit mapping as design inspiration (not
+biological validation); (b)~core \setem{} architecture: sparse recurrent
+state, bounded episodic prototype memory, and scale-matched gated readout;
+(c)~low-rank multi-relational factorisation; (d)~context-conditioned
+held-out-relation query protocol.}
 \label{fig:arch}
 \end{figure}
-
-\subsection{Small-World Sparse Recurrent State}
-\label{sec:sw-state}
-
-At step $t$, the recurrent state integrates the incoming observation and the
-relation-conditioned recurrent operator:
+\subsection{Sparse recurrent relational state}
+At step $t$, with observation $x_t$ and incoming edge relation $r_t$,
 \begin{equation}
-\label{eq:state}
-g_t = \operatorname{norm}\!\big((W_{r_t} \odot S)\, g_{t-1} + W_{in}\, x_t\big).
+g_t = \operatorname{norm}\!\big((W_{r_t} \odot S)\, g_{t-1} + W_{in} x_t\big),
 \end{equation}
-Here $S\in\{0,1\}^{n_g\times n_g}$ is a Watts--Strogatz small-world mask
-\cite{watts1998smallworld}: a ring lattice of degree $k$ whose edges are
-rewired with probability $p_{WS}$, with density $\rho=k/n_g=0.125$.
-Masked-out entries are structurally dead and excluded from active-parameter
-counts. The mask is shared across all arms of an experiment so ablations isolate
-the ingredient under test. For multi-relational walks, relation $r_t$ selects a
-per-relation operator. A dense variant uses a full matrix $U_{r_t}$ masked by
-$S$; our factorised variant uses shared low-rank factors
-(Sec.~\ref{sec:relation}), needing $r_{rel}(2n_g+n_r)$ parameters rather than
-$n_r n_g^2$.
+where $S \in \{0,1\}^{n_g \times n_g}$ is the sparse connectivity mask
+(density $\rho=k/n_g=0.125$). The same mask is shared across topology
+controls; only the pattern varies between Watts--Strogatz and
+density-matched Erd\H{o}s--R\'{e}nyi. For multi-relational walks, a dense
+per-relation operator or a low-rank factorisation
+$W_{r_t}=S\odot(U\operatorname{diag}(v_{r_t})V^\top)$ can be used.
 
-\subsection{$k$-WTA Modern Hopfield Engram Memory}
-\label{sec:engram}
+\subsection{Bounded episodic memory}
+A fixed bank of $n_s$ slots stores successor patterns
+$p_i=[\operatorname{norm}(g_{t-1});\operatorname{norm}(x_t)]$. Allocation
+and retrieval are configurable: competitive $k$-WTA / FIFO / recency-window
+Hebbian allocation, and Modern-Hopfield top-$k$, all-slot, or cosine
+top-1 retrieval. All episodic policies tested use the same float budget
+($n_s(n_g+n_x)$; 81,920 floats on WN18RR/FB15k-237).
 
-The memory is a fixed-budget bank of $n_s$ prototype slots. Each binding stores
-the successor pattern $p_i=[\operatorname{norm}(g_{t-1});
-\operatorname{norm}(x_t)]$ in one slot. Allocation is sparse and competitive:
-a new binding updates the most similar active prototype if its cosine similarity
-exceeds a threshold, and otherwise recruits an unused or least-relevant slot.
-Dissimilar experiences therefore occupy near-orthogonal slots instead of
-overwriting one another (dentate-gyrus-like pattern separation).
-
-Retrieval implements Modern-Hopfield pattern completion
-\cite{hopfield1982,ramsauer2020hopfield}. With cue
-$q_t=[\operatorname{norm}(g_t);0]$ and active prototypes $p_i$, attention is
-restricted to the top-$k$ matching slots:
+\subsection{Scale-matched confidence-gated readout}
+The structural prediction $W_{out}g_t$ and retrieved memory $m_t$ differ
+$2$--$6\times$ in norm; without explicit scale matching the learned gate pins
+shut. With scale matching,
 \begin{equation}
-\label{eq:hopfield}
-a_{t,i} = \frac{\exp(\beta\,\cos(q_t, p_i))}
-{\sum_{j \in \mathcal{K}_t} \exp(\beta\,\cos(q_t, p_j))},
-\qquad
-m_t = \sum_{i \in \mathcal{K}_t} a_{t,i}\,\operatorname{val}(p_i),
-\qquad
-c_t = \max_i a_{t,i},
+\hat{x}_{t+1}=(1-\alpha_t)W_{out}g_t+\alpha_t\,m_t
+\frac{\|W_{out}g_t\|_2}{\|m_t\|_2},\qquad
+\alpha_t=\sigma\!\big(\gamma_{gate}(c_t-\tau)\big),
 \end{equation}
-where $\mathcal{K}_t$ is the top-$k$ set, $\beta=10$, $m_t$ is the retrieved
-successor observation, and $c_t\in[0,1]$ is the retrieval confidence. A Hebbian
-decay memory \cite{dayan1993successor} serves as the unstructured control.
+where $c_t$ is retrieval confidence (peak Hopfield attention). Training
+uses teacher-forced next-observation MSE with no replay across continual
+stages; memory writes are detached and memory is snapshotted/restored around
+evaluation probes.
 
-\subsection{Scale-Matched, Confidence-Gated Readout}
-\label{sec:readout}
+\section{Evaluation protocol}
+\label{sec:protocol}
 
-The structural branch decodes state through $W_{out}g_t$; the memory branch
-returns $m_t$. A confidence gate mixes the two:
-\begin{equation}
-\label{eq:readout}
-\hat{x}_{t+1} = (1-\alpha_t)\, W_{out} g_t + \alpha_t\, \tilde{m}_t,
-\qquad
-\alpha_t = \sigma\!\big(\gamma_{gate}(c_t-\tau)\big),
-\end{equation}
-with learnable gate sharpness $\gamma_{gate}$ (initialised at $4.0$) and
-threshold $\tau$ (initialised at $0.5$), and explicit scale matching
-\begin{equation}
-\label{eq:scale}
-\tilde{m}_t = m_t \cdot
-\frac{\|W_{out} g_t\|_2}{\|m_t\|_2}
-\end{equation}
-(denominator clamped at $10^{-8}$). Scale matching is essential: without it the
-structural and memory channels differ $2$--$6\times$ in norm, which pins the
-naive gate $\alpha_t$ near zero; with it $\alpha_t$ becomes a true mixing weight
-learned from retrieval confidence.
+\textbf{Context-conditioned retrieval, not general zero-shot reasoning.}
+For every benchmark, held-out relations/edges are removed from the training
+graph. A context walk traverses only training edges (strict) or,
+in the revealed grid control, may cross held-out edges. A guided query
+supplies a prefix of walkable edges and asks for the final hop; the answer
+is a set of entity observations. A query is \emph{covered} iff its final-hop
+edge appears in the context walk. Thus covered queries are answerable by
+direct associative lookup from episodic memory, while uncovered queries
+require learned relation-conditioned generalisation. We always report raw
+Top-1, coverage, covered-query Top-1 ($\tocr$), uncovered-query Top-1, and
+query counts. A worked example and per-benchmark data-flow audit are in
+\texttt{agent/docs/protocol\_audit.md}.
 
-\subsection{Low-Rank Relation Pathway}
-\label{sec:relation}
+\textbf{Continual evaluation.} Stages $E_0..E_{K-1}$ are trained
+sequentially with no replay. $R_{k,j}$ is Top-1 of task $j$ probed after
+stage $k$ (fresh 200-step walk); $\mathrm{ACC}=\mathrm{mean}_j R_{K-1,j}$
+and $\mathrm{BWT}=\mathrm{mean}_{j<K-1}(R_{K-1,j}-R_{j,j})$.
 
-For multi-relational walks, the relation-conditioned operator is
-\begin{equation}
-\label{eq:relation}
-W_{r_t} = S \odot \big(U \operatorname{diag}(v_{r_t})\, V^\top\big),
-\end{equation}
-with rank $r_{rel}$ and relation embeddings $v_{r_t}$. This needs
-$r_{rel}(2n_g+n_r)$ relation parameters rather than $n_r n_g^2$---for example,
-$63{,}168$ vs $31{,}129{,}600$ ($493\times$ fewer) on FB15k-237 at $r_{rel}=64$.
-Walk-entry and teleport steps use a dedicated jump relation id.
+\textbf{Grid caveat.} Grid observations are reshuffled per environment;
+strict grid walks have zero coverage and all models score at chance. Above-
+chance revealed-grid scores are attributable to recency memorisation.
 
-\subsection{Training}
-\label{sec:training}
-
-We minimise teacher-forced next-observation MSE over the full sequence with
-Adam \cite{kingma2015adam}, across continual stages with no replay. Memory
-writes are detached from the gradient, and memory is snapshotted/restored around
-evaluation so probes cannot perturb training. Checkpoints after every stage make
-all runs resumable.
-
-\section{Experimental setup}
-\label{sec:setup}
-
-Five benchmarks share one protocol: sequential stages $E_0..E_{K-1}$ (no
-replay), then zero-shot (ZS) queries whose answer edge/relation was never
-walked at training time, on held-out entities or held-out relations; plus an
-$R_{k,j}$ probe matrix after each stage for continual accuracy
-$\mathrm{ACC}=\mathrm{mean}_j R_{K-1,j}$ and backward transfer
-$\mathrm{BWT}=\mathrm{mean}_{j<K-1}(R_{K-1,j}-R_{j,j})$.
-
-\subsection{Benchmarks and zero-shot queries}
-
-\textbf{Grid $10{\times}10$.} $n_g=128$ state units. Held-out directed edges
-are removed from the walk graph; a query asks where a held-out edge leads given
-a context walk ending at its source. Per-environment reshuffled observation
-labels mean strict scores are at chance for every model (a provenance analysis
-attributes all above-chance strict hits to recency memorisation;
-Sec.~\ref{sec:grid-caveat}). $144$ queries, chance $0.010$.
-
-\textbf{Family trees.} Synthetic pedigrees: 36 individuals/family, 8 families,
-6 stages, 4 walk relations + entry id. $n_g=128$. $144$ queries per
-relation-aware probe, chance $0.0278$. Transitive queries are stated as a
-walkable prefix and ask for the final held-out hop.
-
-\textbf{Royal pedigrees (Wikidata).} 6 dynasties $\times$ 250 entities,
-$n_g=128$. Relations: \texttt{grandparent}, \texttt{uncle/aunt},
-\texttt{cousin}. $1{,}007$ queries (\texttt{great\_grandparent} 556,
-\texttt{uncle\_aunt} 211, \texttt{cousin} 240), chance $0.004$.
-
-\textbf{WN18RR.} 5 disjoint 1{,}000-entity tasks derived from the WN18RR
-knowledge graph, 13.5\% bridge-constrained holdout, $n_g=256$. Relations are
-wordnet lexical relations; the answer relation never appears in any training
-walk. $1{,}627$ queries, chance $0.0012$.
-
-\textbf{FB15k-237.} 5 BFS tasks, 15\% holdout, $n_g=256$. $2{,}322$ queries,
-chance $0.0013$.
-
-For every held-out query we record whether it is \emph{covered}: the final-hop
-edge appears in the context walk (so the answer is, in principle, retrievable
-from context), or \emph{uncovered} (not retrievable from context). We report
-four quantities per benchmark: total query count, coverage percentage, accuracy
-on covered queries, and accuracy on all queries. Conditioned Top-1
-($\tocr$) is reported only on covered queries and is never used as the primary
-evidence of general zero-shot reasoning without stating its limitations.
-
-\subsection{Baselines}
-
-We compare against GRU \cite{cho2014gru} and Transformer \cite{vaswani2017attention}
-sequence baselines, each upgraded for continual learning: EWC
-\cite{kirkpatrick2017ewc} ($\lambda{=}5000$), budget-matched experience replay
-(capped at exactly the engram's float budget, $20{,}480$ floats on grids/trees
-and $81{,}920$ on WN18RR/FB15k-237), a memory-equipped Transformer with TEM's
-readout (\texttt{hopfield\_transformer}), and an unstructured Hebbian TEM
-control (\texttt{vanilla\_tem}, \texttt{sw\_tem}, \texttt{random\_sparse\_tem}).
-Memory floats are asserted identical across memory-equipped arms at run time.
-
-\subsection{Metrics and statistical reporting}
-
-For every benchmark we report raw Top-1, coverage, conditioned Top-1 on covered
-queries, chained (autonomous multi-hop) Top-1, continual ACC and BWT, and
-validation MSE. Uncertainty is mean $\pm$ sample SD over seeds, with 95\% CI
-(t-based) in the appendix. Seeds are never pooled silently: Stage 10/12b use 5
-seeds (42--46); Stage 11/12a/13/14/16 use 3 seeds (42--44); Stage 15 uses 1
-seed (42, analysis-only). Paired exact permutation tests are run only over
-shared seeds. One-seed sweep points (capacity and relation-rank sweeps) are
-labelled as such and carry no error bars.
-
-\subsection{Grid recency-memorisation caveat}
-\label{sec:grid-caveat}
-
-On the $10{\times}10$ grid, observation labels are reshuffled per environment,
-so no model can transfer identity knowledge across environments. The
-\emph{strict} evaluation walk closes doorways and has zero coverage: every
-model scores at chance (raw $\le$0.028, near chance). The \emph{revealed}
-evaluation permits doorway-crossing walks ($144$ directed held-out-edge queries,
-coverage $\sim$20\%), where above-chance scores are possible. A provenance
-analysis attributes revealed-grid hits above chance to recency memorisation of
-recently visited cells rather than relational generalisation. We report both
-conditions separately and never claim above-chance strict-grid performance.
+\textbf{Statistical reporting.} Primary experiments use five seeds
+(42--46); one-seed sweep points are labelled exploratory. Uncertainty is
+mean $\pm$ sample SD, with t-based 95\% CI and paired exact permutation
+tests in the reproducibility package. Every table is regenerated from raw
+per-seed \texttt{results.json} by \texttt{agent/tools/aggregate\_results.py} and
+\texttt{agent/tools/generate\_paper\_tables.py}.
 
 \section{Results}
 \label{sec:results}
 
-\subsection{Zero-shot retrieval margins}
-\label{sec:zs}
+\input{../agent/docs/paper_tables.tex}
 
-Table~\ref{tab:summary} reports raw Top-1, coverage, conditioned Top-1, query
-counts and coverage across benchmarks. \swetem{} exceeds chance by $9$--$50\times$
-on conditioned retrieval where coverage is nonzero. Raw Top-1 is bounded by
-coverage: on WN18RR and FB15k-237 only $5$--$7\%$ of queries are covered, so
-raw Top-1 stays near chance even though conditioned accuracy reaches
-$0.44$--$0.47$. On grids, coverage is $\sim$20\% (revealed) and raw Top-1
-reaches $0.10$. On royal pedigrees, coverage is $\sim$7\% and conditioned
-accuracy reaches $0.76$.
-
-\swetem{} achieves the highest conditioned score on four of five benchmarks
-(the exception is FB15k-237, where budget-matched replay is higher, as
-reported honestly below). It is not universally dominant: on FB15k-237 its
-conditioned score ($0.095$) trails replay ($0.132$), and on family trees
-engram TEM slightly edges it on ACC while \swetem{} leads on conditioned
-retrieval.
-
-\begin{table}[t]
-\centering
-\small
-\caption{Zero-shot retrieval across benchmarks. Raw Top-1 and conditioned
-Top-1 on covered queries ($\tocr$), with query counts, coverage, and seeds.
-\swetem{} = small-world + engram + gated readout. Best baseline = best
-GRU/Transformer-style arm (budget-matched replay where noted). ``$\times$chance''
-compares conditioned Top-1 to chance. Full per-arm tables in
-Appendix~\ref{app:full}.}
-\label{tab:summary}
-\setlength{\tabcolsep}{2.5pt}
-\footnotesize
-\begin{tabular}{lccccccc}
-\toprule
-Benchmark & Seeds & Chance & Raw Top-1 & Coverage & $\tocr$ & $n$ queries & $\times$chance \\
-\midrule
-Grid $10{\times}10$ (revealed) & 3 & 0.010 & $0.102\pm0.018$ & $0.197\pm0.028$ & $\mathbf{0.492}\pm0.061$ & 144 & $49\times$ \\
-Grid $10{\times}10$ (strict) & 3 & 0.010 & $\approx0.002$ & $0.000$ & --- & 144 & --- \\
-Family trees (transitive) & 3 & 0.028 & $0.171\pm0.015$ & $0.618\pm0.032$ & $0.224\pm0.019$ & 144 & $8\times$ \\
-Royal pedigrees (transitive) & 3 & 0.004 & $0.053\pm0.020$ & $0.069\pm0.020$ & $\mathbf{0.756}\pm0.158$ & 1{,}007 & $189\times$ \\
-WN18RR (relation-blind) & 5 & 0.0012 & $0.060\pm0.008$ & $0.062\pm0.020$ & $\mathbf{0.444}\pm0.063$ & 1{,}627 & $370\times$ \\
-WN18RR (relation-aware) & 3 & 0.0012 & $0.061\pm0.011$ & $0.053\pm0.005$ & $\mathbf{0.469}\pm0.075$ & 1{,}627 & $391\times$ \\
-FB15k-237 (link prediction) & 5 & 0.0013 & $0.032\pm0.006$ & $0.067\pm0.005$ & $0.095\pm0.025$ & 2{,}322 & $73\times$ \\
-Complex grid doorway (revealed) & 3 & 0.008 & $0.063\pm0.047$ & $0.162\pm0.071$ & $0.344\pm0.158$ & 64 & $41\times$ \\
-Complex grid doorway (strict) & 3 & 0.008 & $0.000$ & $0.000$ & --- & 64 & --- \\
-\bottomrule
-\end{tabular}
-\\[2pt]
-{\footnotesize Grid strict scores are at chance for all models (Sec.~\ref{sec:grid-caveat}).
-Royal-pedigrees conditioned Top-1 has high SD because only $\sim$7 queries per
-seed are covered; the estimate is unstable and not generalised. FB15k-237:
-budget-matched replay reaches $\tocr=0.132\pm0.048$ (single best baseline),
-above \swetem{}; reported in Table~\ref{tab:fair}.}
-\end{table}
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_headline.png}
-\caption{\textbf{Zero-shot retrieval and continual retention.}
-(a)~Zero-shot Top-1 on five benchmarks (log scale); circle = \swetem{},
-square = best baseline, diamond = chance. \swetem{} leads on conditioned
-retrieval except FB15k-237 (replay higher). (b)~Retention of the first WN18RR
-task E0 across continual stages (5 seeds, mean $\pm$ s.d.): engram-based arms
-remain stable while Hebbian TEM and the Transformer decline.}
+\caption{\textbf{Context-conditioned retrieval and continual retention.}
+(a)~Raw and covered-query Top-1 across benchmarks (SE-TEM vs controls);
+(b)~retention of the first WN18RR task across continual stages (5 seeds,
+mean $\pm$ s.d.).}
 \label{fig:headline}
 \end{figure}
-
-\subsection{Comparison with continual-learning baselines}
-\label{sec:fair}
-
-Table~\ref{tab:fair} compares \swetem{} against upgraded baselines at exact
-memory-budget parity. No upgraded arm comes within $1.8\times$--$9.8\times$ of
-\swetem{}'s conditioned ZS on either benchmark. Replay reaches ACC parity on
-WN18RR (0.0593 vs 0.0535) but stays $11\times$ behind on the grid; EWC improves
-fit and BWT while degrading covered-query retrieval (grid $\tocr\to$0.0000).
-The memory-equipped Transformer isolates the remaining effect: memory plus
-TEM's readout increases ZS $22\times$ over the raw Transformer on the grid
-(0.0128 $\to$ 0.2786) yet still trails \swetem{} by $1.8\times$/$9.8\times$
-and exhibits the largest forgetting. The remaining advantage lies in the sparse
-recurrent state combined with the engram memory, not in memory or readout alone.
-
-\begin{table}[t]
-\centering
-\small
-\caption{Fair-baseline comparison (mean over seeds; exact budget parity:
-memory floats 20{,}480 grid / 81{,}920 WN18RR). ZS = conditioned $\tocr$.}
-\label{tab:fair}
-\setlength{\tabcolsep}{2.5pt}
-\footnotesize
-\begin{tabular}{lcc@{\qquad}lcc}
-\toprule
-Grid $10{\times}10$ & ZS $\tocr$ & ACC & WN18RR & ZS $\tocr$ & ACC \\
-\midrule
-sw\_etem & $\mathbf{0.492}\pm0.061$ & $\mathbf{0.140}\pm0.016$ & sw\_etem & $\mathbf{0.469}\pm0.075$ & $0.054\pm0.010$ \\
-engram\_tem & $0.518\pm0.019$ & $0.132\pm0.016$ & engram\_tem & $0.412\pm0.117$ & $0.046\pm0.010$ \\
-gru & $0.013\pm0.022$ & $0.010\pm0.006$ & gru & $0.031\pm0.016$ & $0.030\pm0.004$ \\
-gru\_ewc & $0.000$ & $0.012\pm0.005$ & gru\_ewc & $0.016\pm0.014$ & $0.019\pm0.004$ \\
-transformer & $0.013\pm0.022$ & $0.011\pm0.007$ & transformer & $0.012\pm0.012$ & $0.040\pm0.013$ \\
-transformer\_replay & $0.036\pm0.039$ & $0.012\pm0.004$ & transformer\_replay & $0.030\pm0.016$ & $\mathbf{0.059}\pm0.016$ \\
-hopfield\_transformer & $0.279\pm0.128$ & $0.080\pm0.021$ & hopfield\_transformer & $0.048\pm0.027$ & $0.019\pm0.001$ \\
-\bottomrule
-\end{tabular}
-\\[2pt]
-{\footnotesize Grid: 3 seeds (42--44). WN18RR: 3 seeds (42--44). Budget-matched
-replay is the only baseline that outperforms \swetem{} (FB15k-237,
-$\tocr=0.132\pm0.048$ vs \swetem{} $0.095\pm0.025$, 5 seeds).}
-\end{table}
-
-\subsection{Fit versus retrieval}
-\label{sec:fit}
-
-Figure~\ref{fig:fitretrieve} shows the dissociation repeats on every benchmark:
-on family trees the Transformer attains far lower Val MSE yet ZS 0.109 and the
-lowest BWT; on FB15k-237 and the complex grid the best-fitting arm (replay) is
-an average retriever; EWC trades retrieval for fit. Validation loss and held-out
-relational retrieval measure different capabilities of these architectures.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\textwidth]{figures/fig_fit_retrieve.png}
-\caption{\textbf{Validation fit versus zero-shot retrieval.} Validation
-MSE ($x$; lower = better fit) versus zero-shot retrieval ($y$) across four
-benchmarks; Spearman $\rho$ shown per panel, chance dotted. \swetem{} and
-engram TEM achieve the strongest retrieval despite not being the best-fitting
-models; the best-fitting sequence baselines are not the strongest retrievers.}
-\label{fig:fitretrieve}
-\end{figure}
-
-\subsection{Sparsity versus wiring pattern}
-\label{sec:sparsity}
-
-At fixed memory, the small-world mask matches or exceeds its density-matched
-Erd\H{o}s--R\'enyi control within seed variability on pooled metrics across
-benchmarks, while both outperform dense models---sparsity itself drives the
-effect, not small-world topology. Retention is carried by $k$-WTA engram memory
-rather than Hebbian decay (Figure~\ref{fig:headline}b): BWT is $-0.01$ to
-$-0.06$ (engram) versus $-0.12$ to $-0.13$ (Hebbian) and $-0.17$ (Transformer).
-The low-rank relation pathway matches the dense pathway on pooled metrics with
-$63{,}168$ vs $31{,}129{,}600$ relation parameters ($493\times$) on FB15k-237.
-
-\subsection{Component ablations}
-\label{sec:ablation}
-
-Table~\ref{tab:ablation} isolates each architectural lever on WN18RR
-(relation-aware protocol, 3 seeds 42--44) against the full reference model.
-No single lever is required for the main result: every arm remains well above
-chance under guided retrieval. The confidence gate and the engram memory are
-the largest contributors: removing the gate drops conditioned Top-1 from
-$0.47$ to $\sim$0.02--0.16; removing memory drops it to $\sim$0.01.
-Scale matching is necessary for the gate to function (without it conditioned
-Top-1 collapses to $\sim$0.03). Fixed-budget Hebbian memory (same float budget,
-no competition) performs at chance on covered queries, showing that competitive
-allocation---not merely the memory budget---matters. The relation-rank sweep
-shows the efficiency/performance trade-off: rank 8 uses 45k active parameters
-but conditioned Top-1 falls to $0.33$; rank 128 uses 109k active parameters
-and conditioned Top-1 reaches $0.26$ (rank 64, the default, reaches $0.24$ at
-75k active parameters). Rank must scale with vocabulary $\times$ state size.
-
-\begin{table}[t]
-\centering
-\small
-\caption{Component ablations on WN18RR (relation-aware protocol, 3 seeds
-42--44). Reference: full \swetem{} (Stage 14). One-seed sweep points
-(slots, rank) carry no error bars. $\tocr$ = conditioned Top-1 on covered
-queries.}
-\label{tab:ablation}
-\setlength{\tabcolsep}{2.5pt}
-\scriptsize
-\begin{tabular}{lccccccc}
-\toprule
-Arm & Seeds & Act.\ params & Raw Top-1 & Coverage & $\tocr$ & ACC & BWT \\
-\midrule
-reference (full) & 3 & 229{,}378 & $0.051\pm0.015$ & $0.053\pm0.005$ & $\mathbf{0.474}\pm0.097$ & $0.045\pm0.012$ & $-0.011\pm0.006$ \\
-no\_memory & 3 & 229{,}378 & $0.031\pm0.005$ & $0.053\pm0.005$ & $0.016\pm0.007$ & $0.025\pm0.003$ & $-0.039\pm0.006$ \\
-hopfield\_fifo & 3 & 229{,}378 & $0.086\pm0.014$ & $0.053\pm0.005$ & $\mathbf{0.520}\pm0.044$ & $\mathbf{0.084}\pm0.018$ & $-0.000\pm0.010$ \\
-budget\_hebbian & 3 & 229{,}378 & $0.031\pm0.005$ & $0.053\pm0.005$ & $0.015\pm0.007$ & $0.025\pm0.003$ & $-0.039\pm0.006$ \\
-no\_gate\_additive & 3 & 229{,}378 & $0.035\pm0.009$ & $0.053\pm0.005$ & $0.094\pm0.055$ & $0.027\pm0.007$ & $-0.035\pm0.006$ \\
-no\_scale\_match & 3 & 229{,}378 & $0.044\pm0.003$ & $0.053\pm0.005$ & $0.031\pm0.010$ & $0.034\pm0.005$ & $-0.053\pm0.005$ \\
-fixed\_blend\_0.5 & 1 & 229{,}378 & $0.038$ & $0.050$ & $0.568$ & $0.035$ & $-0.012$ \\
-slots\_64 & 1 & 229{,}378 & $0.046$ & $0.050$ & $0.395$ & $0.040$ & $-0.034$ \\
-slots\_128 & 1 & 229{,}378 & $0.055$ & $0.050$ & $0.543$ & $0.048$ & $-0.034$ \\
-slots\_512 & 1 & 229{,}378 & $0.036$ & $0.050$ & $0.580$ & $0.036$ & $+0.004$ \\
-rank\_8 & 1 & 45{,}242 & $0.033$ & $0.050$ & $0.333$ & $0.028$ & $-0.010$ \\
-rank\_16 & 1 & 49{,}522 & $0.041$ & $0.050$ & $0.247$ & $0.034$ & $-0.004$ \\
-rank\_32 & 1 & 58{,}082 & $0.058$ & $0.050$ & $0.284$ & $0.054$ & $+0.011$ \\
-rank\_128 & 1 & 109{,}442 & $0.065$ & $0.050$ & $0.259$ & $0.059$ & $+0.006$ \\
-\bottomrule
-\end{tabular}
-\\[2pt]
-{\footnotesize One-seed points (fixed\_blend\_0.5, slots\_, rank\_) are labelled
-as such and carry no error bars. hopfield\_fifo uses FIFO overwrite instead of
-similarity-gated competitive allocation; budget\_hebbian is a fixed-budget
-recency-window Hebbian superposition at the same float budget.}
-\end{table}
-
-\subsection{Mechanistic interpretability}
-\label{sec:interp}
-
-Four checkpoint-only diagnostics characterise the trained models;
-Figure~\ref{fig:interp} shows the signatures and Table~\ref{tab:interp}
-summarises them (full tables in Appendix~\ref{app:interp}).
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\textwidth]{figures/fig_interpretability.png}
-\caption{\textbf{Mechanistic interpretability of trained SW-ETEM.}
-(a)~Confidence-gate AUROC for covered versus uncovered queries: engram arms are
-calibrated ($0.75$--$0.87$), Hebbian controls remain near chance ($0.53$--$0.57$).
-(b)~Engram slot-key cosine across WN18RR tasks E0--E4: slot keys remain
-near-orthogonal while later tasks reuse the shared slot bank. (c)~Multi-hop
-rollout drift on WN18RR: attractor cleanup triples the first chained hop
-($0.028\to0.086$) but hops 2--4 stay near $0.014$. (d)~Top recurrent units carry
-$1.39$--$1.42$ bits/spike of spatial information with gridness near zero:
-place-like rather than grid-cell representation.}
-\label{fig:interp}
-\end{figure}
-
-\begin{table}[t]
-\centering
-\small
-\caption{Diagnostic summary of the trained models (checkpoint-only analyses).
-Full per-arm tables in Appendix~\ref{app:interp}.}
-\label{tab:interp}
-\setlength{\tabcolsep}{4pt}
-\footnotesize
-\begin{tabular}{llc}
-\toprule
-Diagnostic & Model / benchmark & Result \\
-\midrule
-Spatial info (bits/spike) & SW-ETEM, grid / multi-room & 1.387 / 1.421 \\
-Gridness (rotation score) & SW-ETEM, grid / multi-room & $+0.021$ / $-0.040$ \\
-Engram geometry (cosine) & SW-ETEM, within / cross task & 0.004 / 0.008 \\
-Engram slot overlap & SW-ETEM, Jaccard off-diag & 0.097 \\
-Gate AUROC (covered vs miss) & SW-ETEM, grid / WN18RR & 0.767 / 0.808 \\
-Gate AUROC & SW-TEM / vanilla (Hebbian), WN18RR & 0.568 / 0.530 \\
-First-hop chained cosine & attractor 0 / 2 / 3 steps & 0.028 / 0.086 / 0.084 \\
-Chained hops 2--4 & attractor 2 / 3 steps & $\approx$0.014 / $\approx$0.016 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\paragraph{Spatial coding.} The top recurrent units tile both grids with
-$1.39$--$1.42$ bits/spike of spatial information yet show no hexagonal gridness
-(rotation score $-0.05$--$+0.02$): the representation is place-like rather than
-grid-cell-like.
-
-\paragraph{Engram geometry and gate calibration.} Engram/Hopfield slot keys stay
-near-orthogonal across the five WN18RR tasks (within-task 0.004 vs cross-task
-0.008 cosine, Jaccard overlap 0.097) while later tasks reuse the hot slots
-filled during E0/E1---retention as new near-orthogonal keys in shared slots,
-not a slot-per-task partition. The confidence gate ranks covered vs uncovered
-queries at AUROC 0.81 (engram) but 0.53--0.57, i.e.\ chance, for the Hebbian
-controls: $\alpha_t$ is calibrated only when a structured memory exists.
-
-\paragraph{Rollout drift.} Attractor cleanup triples the first chained hop
-($0.028\to0.086$) yet hops 2--4 stay $\approx0.014$---the gain is real and
-front-loaded.
-
-\subsection{Calibration: the gate detects coverage more than correctness}
-\label{sec:calibration}
-
-Table~\ref{tab:calibration} and Figure~\ref{fig:calibration} report calibration
-beyond AUROC: expected calibration error (ECE), Brier score, reliability
-diagrams, accuracy vs confidence, and risk-coverage curves. The gate is better
-at distinguishing covered from uncovered queries (AUROC 0.80--0.85) than at
-estimating whether its prediction is correct (AUROC for hit vs miss 0.51--0.69;
-$\alpha$--accuracy correlation 0.00--0.14). This is the central calibration
-finding: the gate detects \emph{coverage}, not \emph{correctness}.
-
-\begin{table}[t]
-\centering
-\small
-\caption{Calibration metrics (WN18RR, pooled over seeds; mean $\pm$ SD).
-AUROC$_{cov}$ = covered vs uncovered; AUROC$_{hit}$ = hit vs miss;
-ECE/Brier computed on $\alpha_t$ as predicted hit probability.}
-\label{tab:calibration}
-\setlength{\tabcolsep}{2.5pt}
-\scriptsize
-\begin{tabular}{lccccccc}
-\toprule
-Arm & Seeds & AUROC$_{cov}$ & AUROC$_{hit}$ & ECE ($\alpha$) & Brier & Corr($\alpha$,hit) & AURC \\
-\midrule
-sw\_etem (S10, 5-seed) & 5 & $0.775\pm0.119$ & $0.628\pm0.057$ & $0.277\pm0.023$ & $0.194\pm0.015$ & $0.092\pm0.028$ & $0.901\pm0.006$ \\
-sw\_etem (S13, 3-seed) & 3 & $0.825\pm0.015$ & $0.625\pm0.078$ & $0.273\pm0.029$ & $0.190\pm0.020$ & $0.098\pm0.032$ & $0.900\pm0.007$ \\
-engram\_tem (S13) & 3 & $0.806\pm0.023$ & $0.644\pm0.043$ & $0.295\pm0.013$ & $0.168\pm0.015$ & $0.130\pm0.025$ & $0.901\pm0.011$ \\
-hopfield\_transformer (S13) & 3 & $0.794\pm0.005$ & $0.693\pm0.043$ & $0.069\pm0.009$ & $0.030\pm0.002$ & $0.090\pm0.063$ & $0.943\pm0.004$ \\
-sw\_etem\_base (S14) & 3 & $0.826\pm0.016$ & $0.668\pm0.094$ & $0.291\pm0.046$ & $0.190\pm0.025$ & $0.141\pm0.069$ & $0.907\pm0.018$ \\
-sw\_tem (Hebbian, S10) & 5 & $0.574\pm0.059$ & $0.497\pm0.089$ & $0.203\pm0.010$ & $0.079\pm0.007$ & $0.002\pm0.053$ & $0.949\pm0.010$ \\
-vanilla\_tem (Hebbian, S10) & 5 & $0.545\pm0.040$ & $0.499\pm0.152$ & $0.189\pm0.013$ & $0.072\pm0.004$ & $0.000\pm0.087$ & $0.949\pm0.013$ \\
-\bottomrule
-\end{tabular}
-\\[2pt]
-{\footnotesize S10 = Stage 10 (relation-blind, 5 seeds 42--46); S13 = Stage 13
-(3 seeds 42--44); S14 = Stage 14 (3 seeds 42--44). Hebbian arms have no
-structured memory, so AUROC$_{hit}$ and ECE are near chance/no-op. ECE and
-Brier are computed on $\alpha_t$ treated as a predicted hit probability; high
-values indicate miscalibration.}
-\end{table}
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_calibration.png}
-\caption{\textbf{Confidence-gate calibration.} (a)~Reliability diagram:
-predicted confidence ($\alpha_t$) vs empirical hit rate; SW-ETEM is
-miscalibrated (ECE $\approx$0.27--0.29). (b)~Accuracy vs confidence quartile:
-hit rate does not rise monotonically with confidence. (c)~Risk-coverage curve:
-risk falls only slowly as coverage decreases, confirming the gate detects
-coverage more than correctness.}
+\caption{\textbf{Confidence-gate calibration.} (a)~Reliability diagram;
+(b)~hit rate vs confidence quartile; (c)~risk-coverage curve. The gate
+detects memory coverage far better than prediction correctness.}
 \label{fig:calibration}
 \end{figure}
-
-\subsection{Multi-hop retrieval: guided-prefix vs autonomous chaining}
-\label{sec:chaining}
-
-Figure~\ref{fig:pathlength} separates guided-prefix retrieval from autonomous
-multi-hop chaining. Guided retrieval (a ground-truth prefix is supplied) is
-substantially solved: conditioned Top-1 reaches $0.42$--$0.54$ at depth 2 and
-remains $0.36$--$0.46$ at depth 5+. Autonomous chaining (the model's own
-argmax choices feed the next hop) remains weak: attractor cleanup triples the
-first hop ($0.028\to0.086$) but hops 2--4 stay near $0.014$---compounding
-error comes from the model's own choices, not depth alone. We do not claim
-general autonomous multi-hop reasoning based on these results.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_path_length.png}
 \caption{\textbf{Guided-prefix retrieval vs autonomous chaining} (WN18RR,
-pooled over seeds). (a)~Guided Top-1 on covered queries by prefix-depth bucket;
-guided retrieval remains $0.36$--$0.54$ across depths. (b)~Autonomous chained
-Top-1 by depth bucket; chaining stays near chance ($0.001$) beyond the first
-hop even with attractor cleanup.}
+pooled over seeds). Guided retrieval remains strong across depths;
+autonomous chaining stays near chance beyond hop 1.}
 \label{fig:pathlength}
 \end{figure}
+\paragraph{Parameter efficiency from sparse connectivity.}
+Matched dense, Watts--Strogatz, and random-sparse comparisons (Table
+\ref{tab:auto_sparsity_stage10_wn18rr}) show that sparse connectivity
+reduces active parameter cost while retaining covered-query retrieval.
+Watts--Strogatz shows no consistent advantage over density-matched random
+sparsity: sparsity, not small-world topology, is the effective design choice.
 
-\section{Standard knowledge-graph baselines}
-\label{sec:kge}
+\paragraph{Bounded episodic memory drives covered-query retrieval.}
+The controlled memory-policy comparison (Table
+\ref{tab:auto_memory_policies}) shows that no-memory and budget-matched
+Hebbian controls sit near chance on covered queries, whereas episodic
+policies retrieve the answer from context. Crucially, FIFO episodic memory
+matches or exceeds competitive allocation on WN18RR; we therefore do not
+claim competitive allocation is superior. Scale matching and the confidence
+gate are necessary: removing scale matching collapses covered-query
+retrieval.
 
-To anchor absolute link-prediction quality, we implement and evaluate standard
-knowledge-graph embedding baselines---TransE \cite{bordes2013transe},
-ComplEx \cite{trouillon2016complex}, and RotatE
-\cite{sun2019rotate}---on the standard WN18RR and FB15k-237 splits with the
-standard filtered protocol (filtered MRR, Hits@1/3/10; head and tail averaged).
-This is a \emph{different protocol} from the continual episodic retrieval
-evaluation: KGEs are trained once on the full KG train split and evaluated on
-held-out triples, not queried under continual zero-shot conditions. Their
-numbers are not directly comparable to conditioned Top-1 and are reported
-separately. We do not claim SOTA KGE performance.
+\paragraph{Continual baselines and boundary conditions.}
+Fair continual-learning comparisons (Tables
+\ref{tab:auto_baselines_stage13_grid_revealed} and
+\ref{tab:auto_baselines_stage13_wn18rr}) preserve negative results:
+budget-matched replay outperforms the proposed model on FB15k-237 (Table
+\ref{tab:auto_summary} and \texttt{generated\_tables.md}), and EWC improves fit
+while degrading covered-query retrieval.
 
-\begin{table}[t]
-\centering
-\small
-\caption{Standard KGE baselines (single seed, filtered protocol). TransE uses
-normalised entities with pairwise ranking; ComplEx uses a bilinear sigmoid
-loss; RotatE uses complex L2 distance with unit-normalised entity embeddings
-and a scale-free pairwise ranking loss.}
-\label{tab:kge}
-\setlength{\tabcolsep}{2.5pt}
-\scriptsize
-\begin{tabular}{lccccccc}
-\toprule
-Dataset & Model & Params & Emb MB & MRR & Hits@1 & Hits@3 & Hits@10 \\
-\midrule
-WN18RR & TransE & 40{,}962 & 0.31 & $0.171$ & $0.036$ & $0.255$ & $0.416$ \\
-WN18RR & ComplEx & 40{,}962 & 0.31 & $\mathbf{0.389}$ & $\mathbf{0.375}$ & $0.394$ & $0.416$ \\
-WN18RR & RotatE & 40{,}962 & 0.31 & $\mathbf{0.392}$ & $0.328$ & $\mathbf{0.428}$ & $\mathbf{0.508}$ \\
-FB15k-237 & TransE & 104{,}130 & 0.63 & $0.161$ & $0.100$ & $0.171$ & $0.278$ \\
-FB15k-237 & ComplEx & 104{,}130 & 0.63 & $\mathbf{0.196}$ & $\mathbf{0.107}$ & $\mathbf{0.220}$ & $\mathbf{0.383}$ \\
-FB15k-237 & RotatE & 104{,}130 & 0.63 & $0.162$ & $0.098$ & $0.171$ & $0.288$ \\
-\bottomrule
-\end{tabular}
-\\[2pt]
-{\footnotesize Train/eval: 68s/76s (WN18RR), 68s/76s (FB15k-237) on RTX 4050
-Laptop. Query counts: 6{,}268 (WN18RR), 40{,}932 (FB15k-237).}
-\end{table}
+\paragraph{Gate detects coverage, not correctness.}
+Calibration (Table \ref{tab:auto_calibration}) shows high AUROC for covered
+vs uncovered queries but much lower AUROC for hit vs miss and high ECE when
+$\alpha_t$ is treated as a correctness probability. The gate is a retrieval-
+availability signal, not a calibrated confidence estimator.
 
-\section{Measured efficiency}
-\label{sec:efficiency}
+\paragraph{Absolute link-prediction anchor and measured efficiency.}
+Standard filtered KGE baselines (Table \ref{tab:auto_kge}) are reported
+under a separate protocol and are not numerically comparable to conditioned
+retrieval. Measured efficiency (Table \ref{tab:auto_efficiency}) distinguishes
+theoretical active counts from the dense masked implementation's actual
+stored MB and FLOPs; factorised pathways reduce stored parameters but
+materialise $W_r$ per step.
 
-Fewer active parameters do not automatically imply lower actual cost. Table
-\ref{tab:efficiency} reports measured storage, FLOPs, latency, throughput, and
-update cost on a single RTX 4050 Laptop GPU (seed 42). The dense PyTorch
-implementation stores $W_a$ as a dense masked tensor and materialises the
-factorized $W_r$ per step, so active parameters and analytic active-arithmetic
-FLOPs are capacity/lower-bound metrics rather than achieved costs; stored MB and
-measured FLOPs/latency are actual implementation costs.
-
-\begin{table}[t]
-\centering
-\small
-\caption{Measured efficiency (seed 42, RTX 4050 Laptop GPU, one forward step,
-$n_g=256$, $n_x=64$). Impl FLOPs count matrix products and elementwise
-arithmetic observed on the forward pass (multiply-add $=2$ FLOPs). Analytic
-FLOPs are capacity metrics (active masked arithmetic only).}
-\label{tab:efficiency}
-\setlength{\tabcolsep}{2pt}
-\scriptsize
-\begin{tabular}{lccccccc}
-\toprule
-Model & Stored MB & Params & Active & Impl FLOPs/step & Query ms & Retrieval us & Update us \\
-\midrule
-sw\_etem & 0.940 & 98{,}306 & 40{,}962 & 264{,}967 & 0.464 & 63.7 & 358.4 \\
-dense\_engram\_tem & 0.940 & 98{,}306 & 98{,}306 & 264{,}967 & 0.462 & 59.9 & 334.4 \\
-dense\_vanilla\_tem & 0.688 & 98{,}306 & 98{,}306 & 295{,}879 & 0.303 & 69.8 & 51.7 \\
-GRU & 0.127 & 33{,}280 & 33{,}280 & 16{,}384 & 0.075 & --- & --- \\
-Transformer & 0.412 & 108{,}032 & 108{,}032 & --- & --- & --- & --- \\
-HopfieldTransformer & 4.962 & 1{,}218{,}370 & 1{,}218{,}370 & 68{,}103 & 1.023 & --- & --- \\
-rel\_full & 6.690 & 1{,}605{,}634 & 229{,}378 & 264{,}967 & 0.487 & 60.7 & 327.0 \\
-rel\_factorized\_r8 & 0.956 & 102{,}586 & 45{,}242 & 1{,}315{,}591 & 0.477 & 58.5 & 324.8 \\
-rel\_factorized\_r16 & 0.972 & 106{,}866 & 49{,}522 & 2{,}366{,}215 & 0.481 & 58.7 & 330.4 \\
-rel\_factorized\_r32 & 1.005 & 115{,}426 & 58{,}082 & 4{,}467{,}463 & 0.495 & 60.8 & 336.9 \\
-rel\_factorized\_r64 & 1.070 & 132{,}546 & 75{,}202 & 8{,}669{,}959 & 0.513 & 60.2 & 333.3 \\
-rel\_factorized\_r128 & 1.201 & 166{,}786 & 109{,}442 & 17{,}074{,}951 & 0.500 & 61.8 & 339.1 \\
-\bottomrule
-\end{tabular}
-\\[2pt]
-{\footnotesize Transformer latency is reported per token (0.012 ms) rather than
-per step; its throughput is 86{,}166 steps/s. Train seconds per epoch:
-sw\_etem 0.358, dense\_engram\_tem 0.331, dense\_vanilla\_tem 0.335,
-HopfieldTransformer 1.406, rel\_factorized\_r64 0.350. Factorized pathways
-reduce stored params/MB but materialise $W_r$ per step, so measured impl FLOPs
-rise with rank while stored MB falls.}
-\end{table}
-
-\section{Discussion}
+\section{Discussion and limitations}
 \label{sec:discussion}
 
-\swetem{}'s retrieval advantage is consistent across four of the five benchmarks
-but not universal. On FB15k-237, budget-matched replay achieves higher conditioned
-ZS (0.132 vs 0.095)---the one benchmark where raw relational supervision is dense
-enough that replaying sequences outperforms reading a successor memory. Second,
-model-chained (autonomous) composition remains weak: without the ground-truth
-prefix, per-hop argmax chaining sits near chance on family trees and only
-$12$--$19\times$ chance on WN18RR---guided-prefix retrieval is substantially
-solved, whereas autonomous chaining remains unsolved. Third, coverage limits raw
-Top-1 on the largest graphs; reporting $\tocr$ alongside raw Top-1 is essential.
-Fourth, the gate detects memory coverage more than prediction correctness
-(Section~\ref{sec:calibration}); it is a coverage gate, not a correctness
-estimator. Fifth, small-world wiring offers no demonstrated advantage over
-density-matched random sparse connectivity.
-
-\paragraph{Narrowed claims.} The central claim is narrow: a fixed-budget, sparse
-episodic memory integrated with recurrent relational representations can improve
-retrieval of unseen relations under continual learning, at $35$--$58\%$ fewer
-active parameters than its dense counterpart, when memory coverage is nonzero.
-We do not claim general autonomous multi-hop reasoning, SOTA knowledge-graph
-completion, or biological replication. Biology is a source of design
-inspiration, not evidence that SW-ETEM reproduces entorhinal--hippocampal
-computations.
+The evidence supports a narrower claim than the original SW-ETEM framing:
+bounded episodic memory integrated with a sparse recurrent relational state
+improves retrieval of relations represented in the available context, at
+lower active parameter cost than dense TEM. What remains unresolved:
+\begin{itemize}
+\item \textbf{Incomplete coverage.} Coverage is 5--7\% on WN18RR and
+FB15k-237; raw Top-1 is correspondingly bounded, and conditioned Top-1
+measures direct context lookup rather than general inference.
+\item \textbf{Topology.} Small-world wiring offers no demonstrated
+functional advantage over random sparse connectivity.
+\item \textbf{Allocation policy.} FIFO matches or exceeds competitive
+allocation on WN18RR; better allocation policies remain an open problem.
+\item \textbf{Autonomous multi-hop chaining.} Chaining is near chance
+beyond the first hop; attractor cleanup helps hop 1 only.
+\item \textbf{Grid recency memorisation.} Revealed-grid scores arise from
+recency effects, not relational generalisation; strict grid is at chance.
+\item \textbf{Specialised KG baselines.} GraIL, NBFNet, and rule-learning
+baselines are not evaluated under this custom continual split; standard
+KGE baselines are reported separately.
+\item \textbf{Implementation sparsity.} The current dense masked PyTorch
+implementation does not yet realise the FLOP/memory savings implied by
+active parameter counts; a true sparse kernel is future work.
+\item \textbf{Gate calibration.} Coverage detection is strong, correctness
+calibration is weak.
+\end{itemize}
 
 \section{Conclusion}
 \label{sec:conclusion}
-
-\swetem{} shows that two principles borrowed from the entorhinal--hippocampal
-loop---a sparse recurrent state and competitive Hopfield engram memory---together
-with a scale-matched confidence gate, deliver large, parameter-efficient
-zero-shot relational retrieval across synthetic and real benchmarks, and that
-this capability is not reproducible by fit, weight consolidation, or replay
-alone. The central question---can a fixed-budget, sparse episodic memory
-integrated with recurrent relational representations improve retrieval of unseen
-relations under continual learning?---is answered affirmatively but narrowly:
-the gain holds where memory coverage is nonzero, autonomous multi-hop chaining
-remains weak, and the confidence gate detects coverage more than correctness.
-Future work: closing the chaining gap (multi-step rollout objectives, beam
-retrieval), scaling the relation-pathway budget, and a full KGE comparison to
-anchor absolute link-prediction quality.
+\setem{} provides a defensible, narrow result: sparse recurrent relational
+representations plus bounded episodic memory reduce active parameter cost
+and enable context-conditioned retrieval of held-out relations under
+continual learning, with explicit coverage limits and several preserved
+negative results.
 
 \bibliographystyle{plain}
 \bibliography{refs}
 
+
 \appendix
-\section{Full result tables}
+\section{Full per-arm result tables}
 \label{app:full}
+All tables below are regenerated directly from raw per-seed
+\texttt{results.json} by the aggregation and table-generation scripts in
+\texttt{agent/tools/}. Uncertainty is mean $\pm$ sample SD over seeds;
+$^{*}$ marks a one-seed exploratory point.
+\input{../agent/docs/paper_appendix_tables.tex}
 
-All tables regenerated directly from per-seed raw `results.json` files.
-Uncertainty is mean $\pm$ sample SD over seeds; 95\% CI (two-sided t) is shown
-where $n>1$. Seeds are never pooled silently.
-
-\subsection{A.1 Grid $10{\times}10$ (revealed; ZS $\tocr$, chance 0.010, 3 seeds)}
-\label{app:grid}
-\begin{center}\scriptsize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{lcccccc}
-\toprule
-Model & Act.\ params & Val MSE & Raw Top-1 & Coverage & $\tocr$ & ACC \\
-\midrule
-sw\_etem & 10,242 & 0.974 & $0.102\pm0.018$ & $0.197\pm0.028$ & $\mathbf{0.492}\pm0.061$ & $0.140\pm0.016$ \\
-engram\_tem & 24,578 & 1.039 & $0.104\pm0.018$ & $0.197\pm0.028$ & $\mathbf{0.518}\pm0.019$ & $0.132\pm0.016$ \\
-vanilla\_tem & 24,578 & 1.053 & $0.007\pm0.007$ & $0.197\pm0.028$ & $0.013\pm0.022$ & $0.007\pm0.004$ \\
-sw\_tem & 10,242 & 1.008 & $0.007\pm0.000$ & $0.197\pm0.028$ & $0.013\pm0.022$ & $0.007\pm0.004$ \\
-random\_sparse\_tem & 10,314 & 1.014 & $0.000$ & $0.197\pm0.028$ & $0.000$ & $0.007\pm0.004$ \\
-gru & 29,152 & 1.324 & $0.002\pm0.004$ & $0.197\pm0.028$ & $0.013\pm0.022$ & $0.010\pm0.006$ \\
-transformer & 103,904 & \textbf{0.916} & $0.007\pm0.000$ & $0.197\pm0.028$ & $0.013\pm0.022$ & $0.011\pm0.007$ \\
-\bottomrule
-\end{tabular}
-\end{center}
-{\footnotesize Strict-grid scores are at chance for every model
-(Sec.~\ref{sec:grid-caveat}); only the revealed condition is shown here.}
-
-\subsection{A.2 Family trees (ZS transitive, chance 0.0278, 3 seeds)}
-\label{app:trees}
-\begin{center}\scriptsize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{lcccccc}
-\toprule
-Model & Act.\ params & Val MSE & Raw Top-1 & Coverage & $\tocr$ & ACC \\
-\midrule
-sw\_etem & 20,482 & 1.122 & $0.171\pm0.015$ & $0.618\pm0.032$ & $0.224\pm0.019$ & $0.161\pm0.009$ \\
-engram\_tem & 20,482 & 1.069 & $0.171\pm0.011$ & $0.618\pm0.032$ & $0.183\pm0.017$ & $\mathbf{0.085}\pm0.014$ \\
-random\_sparse\_etem & 20,482 & 1.073 & $0.171\pm0.011$ & $0.618\pm0.032$ & $0.183\pm0.017$ & $0.085\pm0.014$ \\
-sw\_tem & 20,482 & 1.122 & $0.169\pm0.049$ & $0.618\pm0.032$ & $0.242\pm0.072$ & $0.162\pm0.046$ \\
-vanilla\_tem & 20,482 & 1.132 & $0.171\pm0.011$ & $0.618\pm0.032$ & $0.202\pm0.056$ & $0.043\pm0.009$ \\
-gru & 29,152 & 1.464 & $0.111$ & $0.618\pm0.032$ & $0.109$ & $0.097$ \\
-transformer & 103,904 & \textbf{0.129} & $0.109$ & $0.618\pm0.032$ & $0.109$ & $0.088$ \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\subsection{A.3 WN18RR (relation-blind, ZS $\tocr$, chance 0.0012, 5 seeds)}
-\label{app:wn18rr-s10}
-\begin{center}\scriptsize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{lcccccc}
-\toprule
-Model & Act.\ params & Val MSE & Raw Top-1 & Coverage & $\tocr$ & ACC \\
-\midrule
-sw\_etem & 40,962 & \textbf{1.003} & $0.060\pm0.008$ & $0.062\pm0.020$ & $\mathbf{0.444}\pm0.063$ & $0.052\pm0.007$ \\
-engram\_tem & 98,306 & 1.022 & $0.057\pm0.009$ & $0.062\pm0.020$ & $0.412\pm0.089$ & $0.050\pm0.009$ \\
-random\_sparse\_etem & 41,018 & 1.003 & $0.057\pm0.014$ & $0.062\pm0.020$ & $0.442\pm0.089$ & $0.051\pm0.012$ \\
-vanilla\_tem & 98,306 & 1.025 & $0.032\pm0.004$ & $0.062\pm0.020$ & $0.050\pm0.055$ & $0.028\pm0.004$ \\
-gru & 33,280 & 1.236 & $0.034\pm0.005$ & $0.062\pm0.020$ & $0.049\pm0.052$ & $0.028\pm0.005$ \\
-transformer & 108,032 & 1.212 & $0.039\pm0.013$ & $0.062\pm0.020$ & $0.011\pm0.011$ & $0.034\pm0.012$ \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\subsection{A.4 WN18RR (relation-aware, ZS $\tocr$, chance 0.0012, 3 seeds)}
-\label{app:wn18rr-s13}
-\begin{center}\scriptsize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{lcccccc}
-\toprule
-Model & Act.\ params & Val MSE & Raw Top-1 & Coverage & $\tocr$ & ACC \\
-\midrule
-sw\_etem & 40,962 & \textbf{1.002} & $0.061\pm0.011$ & $0.053\pm0.005$ & $\mathbf{0.469}\pm0.075$ & $0.054\pm0.010$ \\
-engram\_tem & 98,306 & 1.022 & $0.053\pm0.008$ & $0.053\pm0.005$ & $0.412\pm0.117$ & $0.046\pm0.010$ \\
-gru\_ewc & 33,280 & 1.056 & $0.024\pm0.005$ & $0.053\pm0.005$ & $0.016\pm0.014$ & $0.019\pm0.004$ \\
-gru & 33,280 & 1.227 & $0.034\pm0.003$ & $0.053\pm0.005$ & $0.031\pm0.016$ & $0.030\pm0.004$ \\
-transformer & 108,032 & 1.207 & $0.046\pm0.012$ & $0.053\pm0.005$ & $0.012\pm0.012$ & $0.040\pm0.013$ \\
-transformer\_replay & 108,032 & 1.126 & $0.068\pm0.020$ & $0.053\pm0.005$ & $0.030\pm0.016$ & $\mathbf{0.059}\pm0.016$ \\
-hopfield\_transformer & 1{,}218{,}370 & 1.297 & $0.024\pm0.001$ & $0.053\pm0.005$ & $0.048\pm0.027$ & $0.019\pm0.001$ \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\subsection{A.5 Royal pedigrees (ZS transitive, chance 0.004, 3 seeds)}
-\label{app:royal}
-\begin{center}\scriptsize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{lcccccc}
-\toprule
-Model & Act.\ params & Val MSE & Raw Top-1 & Coverage & $\tocr$ & ACC \\
-\midrule
-sw\_etem & 18,434 & 1.075 & $\mathbf{0.053}\pm0.020$ & $0.069\pm0.020$ & $\mathbf{0.756}\pm0.158$ & $\mathbf{0.056}\pm0.014$ \\
-engram\_tem & 32,770 & 1.114 & $0.034\pm0.010$ & $0.069\pm0.020$ & $0.342\pm0.152$ & $0.034\pm0.007$ \\
-random\_sparse\_etem & 18,506 & \textbf{1.073} & $0.051\pm0.022$ & $0.069\pm0.020$ & $0.664\pm0.227$ & $0.053\pm0.007$ \\
-vanilla\_tem & 32,770 & 1.126 & $0.017\pm0.002$ & $0.069\pm0.020$ & $0.015\pm0.005$ & $0.013\pm0.004$ \\
-gru\_ewc & 33,280 & 1.122 & $0.013\pm0.006$ & $0.069\pm0.020$ & $0.008\pm0.013$ & $0.022\pm0.007$ \\
-transformer\_replay & 108,032 & 1.218 & $0.023\pm0.022$ & $0.069\pm0.020$ & $0.058\pm0.051$ & $0.021\pm0.007$ \\
-hopfield\_transformer & 347,074 & 1.390 & $0.047\pm0.014$ & $0.069\pm0.020$ & $0.596\pm0.051$ & $0.053\pm0.011$ \\
-\bottomrule
-\end{tabular}
-\end{center}
-{\footnotesize Conditioned Top-1 has high SD because only $\sim$7 queries per
-seed are covered; the estimate is unstable and not generalised.}
-
-\subsection{A.6 FB15k-237 (ZS $\tocr$, chance 0.0013, 5 seeds)}
-\label{app:fb15k}
-\begin{center}\scriptsize
-\setlength{\tabcolsep}{2pt}
-\begin{tabular}{llcccccc}
-\toprule
-Model & Act.\ params & Rel params & Val MSE & Raw Top-1 & Coverage & $\tocr$ & ACC \\
-\midrule
-sw\_etem & 104,130 & 63,168 & \textbf{0.998} & $0.032\pm0.006$ & $0.067\pm0.005$ & $0.095\pm0.025$ & $0.032\pm0.005$ \\
-engram\_tem & 161,474 & 63,168 & 1.005 & $0.033\pm0.001$ & $0.067\pm0.005$ & $0.129\pm0.025$ & $0.032\pm0.002$ \\
-random\_sparse\_etem & 104,186 & 63,168 & 1.004 & $0.027\pm0.004$ & $0.067\pm0.005$ & $0.113\pm0.030$ & $0.027\pm0.003$ \\
-vanilla\_tem & 161,474 & 63,168 & 1.010 & $0.054\pm0.005$ & $0.067\pm0.005$ & $0.069\pm0.033$ & $0.056\pm0.006$ \\
-gru\_ewc & 33,280 & 0 & 1.026 & $0.059\pm0.006$ & $0.067\pm0.005$ & $0.055\pm0.014$ & $0.061\pm0.007$ \\
-transformer\_replay & 108,032 & 0 & 1.036 & $\mathbf{0.122}\pm0.012$ & $0.067\pm0.005$ & $\mathbf{0.132}\pm0.048$ & $\mathbf{0.126}\pm0.011$ \\
-hopfield\_transformer & 1{,}218{,}370 & 0 & 1.241 & $0.019\pm0.004$ & $0.067\pm0.005$ & $0.013\pm0.011$ & $0.019\pm0.004$ \\
-sw\_etem\_full$^\dagger$ & 3{,}932{,}162 & 31{,}129{,}600 & \textbf{0.997} & $0.028\pm0.003$ & $0.067\pm0.005$ & $\mathbf{0.143}\pm0.021$ & $0.028\pm0.003$ \\
-\bottomrule
-\end{tabular}
-\end{center}
-{\footnotesize $^\dagger$ Dense per-relation $W_r$. Factorised
-\swetem{} uses $493\times$ fewer relation parameters ($63{,}168$ vs
-$31{,}129{,}600$). Budget-matched replay is the only baseline that
-outperforms \swetem{} (ZS $0.122$, $\tocr$ $0.132$).}
-
-\section{Protocols and metrics}
+\section{Protocol, hyperparameters, and statistical methods}
 \label{app:protocol}
+\textbf{Context-conditioned retrieval.} Held-out edges/relations are
+removed from the training graph. A context walk traverses training edges
+(strict) or, in the revealed grid control, may cross held-out edges. A
+query supplies a walkable prefix and asks for a final-hop target. A query
+is \emph{covered} iff its final-hop edge appears in the context walk;
+covered queries are answerable by direct associative lookup from episodic
+memory, whereas uncovered queries require learned relation-conditioned
+generalisation. Covered/uncovered counts, a concrete WN18RR worked
+example, and per-benchmark data-flow are documented in
+\texttt{agent/docs/protocol\_audit.md}.
 
-\textbf{Strict ZS.} Held-out edges are removed from the walk graph; context walks
-traverse only training edges; a query is ``covered'' iff its final-hop edge
-appears in the context walk; $\tocr$ conditions on coverage. Grids use
-per-environment reshuffled observation labels (hence strict scores are at chance
-for every model); family trees and KB benchmarks use entity-identity labels, so
-their ZS scores are meaningful unconditionally.
+\textbf{Continual evaluation.} Stages $E_0..E_{K-1}$ are trained
+sequentially with no replay. $R_{k,j}$ is Top-1 of task $j$ after stage
+$k$ with a fresh 200-step walk; $\mathrm{ACC}=\mathrm{mean}_j R_{K-1,j}$
+and $\mathrm{BWT}=\mathrm{mean}_{j<K-1}(R_{K-1,j}-R_{j,j})$. Memory is
+snapshotted and restored around probes.
 
-\textbf{Grid strict vs revealed.} The strict evaluation walk closes doorways
-and has zero coverage (all strict scores near chance). The revealed evaluation
-permits doorway-crossing walks ($144$ directed held-out-edge queries, coverage
-$\sim$20\%); above-chance revealed-grid scores are attributed by a provenance
-analysis to recency memorisation, not relational generalisation.
+\textbf{Grid recency caveat.} Grid observations are reshuffled per
+environment; strict walks have zero coverage and all models score at
+chance. Above-chance revealed-grid scores are attributable to recency
+memorisation.
 
-\textbf{Continual.} $R_{k,j}$ = Top-1 of family/task $j$ probed after stage $k$
-with a fresh 200-step walk; ACC/BWT as in
-Sec.~\ref{sec:setup}; memory snapshotted and restored around probes.
+\textbf{Hyperparameters.} Successor binding; full-sequence MSE; linear
+$W_{out}$; gated scale-matched readout with learnable $\gamma_{gate},\tau$
+(initialised 4.0, 0.5); state decay $\gamma=0.9$; Adam lr $10^{-3}$, grad
+clip 1.0; Watts--Strogatz rewiring $p_{WS}=0.1$, density $\rho=0.125$;
+engram $n_s=n_g$, $k_{wta}=n_g/16$, top-$k$ retrieval, Hopfield inverse
+temperature $\beta=10$; 30 epochs/stage (grids, trees), 20 (KGs). Memory
+budgets: 20,480 floats (grids/trees), 81,920 (WN18RR/FB15k-237), asserted
+identical across memory-equipped arms.
 
-\textbf{Relation ids.} Step $t$ receives the \emph{incoming} edge relation of
-node $t$; walk-entry and teleport steps use a dedicated entry/jump id (trees:
-4 walk relations + entry = 5; WN18RR: 22 + jump = 23; FB15k-237: 474 + jump =
-475).
+\textbf{Seeds and statistics.} Primary experiments use five seeds
+42--46; one-seed capacity, rank, and constant-blend sweep points are
+labelled exploratory; seed-42 interpretability is analysis-only;
+calibration, KGE, and efficiency are pooled or single-seed analyses. Mean, sample SD, t-based 95\% CI, and
+two-sided exact paired permutation tests (all $2^n$ sign flips over shared
+seeds) are computed by the aggregation script. With
+$n=5$, the minimum two-sided exact permutation $p$ is 0.0625; no
+$p<0.05$ significance is claimed from these tests.
 
-\section{Hyperparameters and reproducibility}
-\label{app:repro}
-
-Training recipe held fixed across all experiments: successor binding;
-full-sequence MSE; linear $W_{out}$; gated readout with scale matching and
-learnable gate $\gamma_{gate},\tau$ (initialised 4.0, 0.5); state decay
-$\gamma_{state}{=}0.9$; Adam, lr $10^{-3}$, grad clip 1.0; engram
-$n_s{=}n_g$, $k_{wta}{=}n_g/16$, top-$k$ retrieval, Hopfield inverse
-temperature $\beta{=}10$; Watts--Strogatz rewiring $p_{WS}{=}0.1$ and density
-$\rho{=}0.125$ ($k{=}n_g/8$); 30 epochs/stage (grids, trees), 20 (knowledge
-graphs). Seeds: Stage 10/12b = 5 seeds (42--46); Stage 11/12a/13/14/16 =
-3 seeds (42--44); Stage 15 = 1 seed (42, analysis-only).
-
-\textbf{Scale.} Grids $n_g{=}128$; trees $n_g{=}128$; WN18RR $n_g{=}256$
-(5 disjoint 1{,}000-entity tasks); royal pedigrees 6 dynasties $\times$ 250;
-FB15k-237 5 BFS tasks. Memory budgets: 20{,}480 floats (grids/trees),
-81{,}920 (WN18RR/FB15k-237), asserted identical across memory-equipped arms at
-run time.
-
-\textbf{Code.} Config-driven runners (no CLI args), YAML per experiment,
-per-stage checkpoints with verified resume (full skip, eval-only, mid-training
-incl.\ optimizer), per-seed metrics, tables and plot artifacts. All seeds,
-configs and raw per-stage $R$ matrices ship with the release.
-
-\section{Architectural ablation}
-\label{app:ablation}
-
-Six arms $\times$ 3 seeds $\times$ both protocols (family trees relation-aware;
-WN18RR relation-aware), ablating (i) attractor cleanup steps $\{0,2,3\}$ on
-the model-chained readout, (ii) full vs factorised (rank 64) relation pathway,
-(iii) k-WTA state sparsity at 25\% of $n_g$. Guided metrics are bit-identical
-across $\{0,2,3\}$ by construction (cleanup runs only inside the chained loop),
-verifying the lever is eval-only. The Stage 16 ablation table
-(Table~\ref{tab:ablation}) extends this to component-level ablations
-(no\_memory, hopfield\_fifo, budget\_hebbian, no\_gate\_additive,
-no\_scale\_match, fixed\_blend\_0.5, slots\_, rank\_).
-
-\section{Mechanistic interpretability}
-\label{app:interp}
-
-Four diagnostics are computed from already-trained checkpoints only; the grid
-random-sparse arm was re-trained under the same protocol (seed 42) with
-provenance recorded at run time.
-
-\paragraph{Spatial rate maps.} Seeded exploration walks give mean $g_t$ per
-lattice cell; spatial information is occupancy-weighted Skaggs bits/spike and
-gridness the rotation autocorrelation score of the top-10 units.
-Every arm carries informative place-like fields with no hexagonal structure,
-and the wiring pattern (small-world vs dense vs random-sparse) does not change
-the spatial content.
-
-\paragraph{Engram slot orthogonality (WN18RR $E0\!\to\!E4$, exact memory
-snapshots after each continual stage).}
-The 256-slot bank fills within E0/E1 (190 then 66 slots first touched; later
-tasks only 20--34) and later tasks \emph{reuse} the hot slots: retention comes
-from writing new near-orthogonal keys into shared slots without perturbing old
-key geometry, not from a slot-per-task partition.
-
-\paragraph{Confidence-gate calibration.} AUROC of $\alpha_t$ for covered vs
-uncovered queries, mean $\alpha$ per group, and Pearson $\alpha$--accuracy
-correlation. The gate is calibrated \emph{iff} a structured memory exists:
-engram models separate covered from missed queries while Hebbian arms sit at
-chance with $\alpha$ pinned at 0.22--0.25 regardless of coverage.
-
-\paragraph{Multi-hop rollout drift (WN18RR).} Cosine of the readout with the
-true entity at each hop, mean over 5 tasks $\times$ 150 paths ($t_{ctx}=200$).
-Guided curves are bit-identical across the three attractor arms, verifying
-that cleanup runs only inside the chained loop. Cleanup triples the first hop
-but hops 2--4 stay $\approx0.014$: the attractor gain is real and front-loaded,
-and the compounding error comes from the model's own argmax choices rather than
-depth alone.
-
-\paragraph{Retention.} Engram arms are flat (sw\_etem ACC $0.037\to0.052$)
-while Hebbian controls degrade sharply (vanilla\_tem E0-specific retention
-$0.080\to0.006$ by E2), the behavioural signature of the slot geometry above.
+\textbf{Reproducibility.} Under \texttt{agent/docs/}: the canonical
+seed/config/manifest registry, full pipeline instructions, chronological
+run log, and the protocol, result, controlled-comparison, and efficiency
+audits.
 
 \end{document}

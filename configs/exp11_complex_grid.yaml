@@ -35,7 +35,7 @@
 #   Model | Active Params | Memory Floats | Val MSE | ZS Object Top-1|cov |
 #   ZS Doorway Top-1|cov | Continual ACC | BWT
 experiment_name: "step11_complex_grid"
-seeds: [42, 43, 44]
+seeds: [42, 43, 44, 45, 46]
 
 # HopfieldTransformer backbone. d_model is NOT listed: the runner sets
 # d_model = n_g per benchmark so the engram budget matches sw_etem exactly.

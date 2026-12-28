@@ -39,7 +39,7 @@
 # 2x2 plot: (a) grid ZS Top-1|cov + ACC   (b) WN18RR ZS Link Top-1 + ACC
 #           (c) WN18RR retention E0->E4    (d) BWT grid vs WN18RR
 experiment_name: "step13_continual_baselines"
-seeds: [42, 43, 44]
+seeds: [42, 43, 44, 45, 46]
 
 # HopfieldTransformer backbone (shared by both benchmarks). d_model is NOT
 # listed here: the runner sets d_model = n_g per benchmark so the engram

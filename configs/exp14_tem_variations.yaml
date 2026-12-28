@@ -39,7 +39,7 @@
 #           (c) Active Params vs Continual ACC (Pareto)
 #           (d) BWT across the 6 arms, both benchmarks
 experiment_name: "step14_tem_variations"
-seeds: [42, 43, 44]
+seeds: [42, 43, 44, 45, 46]
 
 # Stage-14 lever values shared by both benchmarks.
 variations:

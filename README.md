@@ -1,6 +1,11 @@
-# SW-ETEM — Sparse Episodic Memory for Zero-Shot Relational Retrieval
+# SE-TEM — Sparse Episodic Tolman–Eichenbaum Machine for Continual Relational Retrieval
 
 **Author:** Gaurav Upreti · Indian Institute of Information Technology Una
+
+> Formerly named SW-ETEM. The research pivot narrows the claim to sparse
+> recurrent relational representations plus bounded episodic memory for
+> **context-conditioned retrieval under continual learning**; see
+> `agent/instructions/REVISION_v2.md` and the audits in `agent/docs/`.
 
 ## General introduction
 
@@ -14,7 +19,7 @@ The [Tolman–Eichenbaum Machine (TEM)](https://www.cell.com/cell/fulltext/S0092
 formalises this as a recurrent relational state coupled to a successor-style
 memory that predicts the next observation.
 
-**SW-ETEM** is a memory-efficient realisation of TEM built around one central
+**SE-TEM** is a memory-efficient realisation of TEM built around one central
 research question:
 
 > *Can a fixed-budget, sparse episodic memory integrated with recurrent
@@ -44,9 +49,9 @@ The architecture combines four computational ingredients:
 
 ### Architecture
 
-![SW-ETEM architecture: biological circuit mapping, core computational architecture, low-rank relation factorisation, and zero-shot transitive query protocol](paper/figure/se_etem_arch.png)
+![SE-TEM architecture: biological circuit mapping, core computational architecture, low-rank relation factorisation, and context-conditioned held-out-relation query protocol](paper/figure/se_etem_arch.png)
 
-*(a) Biological inspiration and circuit mapping; (b) core SW-ETEM
+*(a) Biological inspiration and circuit mapping; (b) core SE-TEM
 computational architecture; (c) multi-relational low-rank factorisation;
 (d) zero-shot transitive generalisation task. Full-size image:
 [`paper/figure/se_etem_arch.png`](paper/figure/se_etem_arch.png).)*
@@ -57,7 +62,7 @@ Evaluated under a strict zero-shot continual protocol — held-out relations
 never appear in training or context walks — across five benchmarks (grids,
 family trees, Wikidata royal pedigrees, WN18RR, FB15k-237):
 
-- **Conditioned retrieval.** Where memory coverage is nonzero, SW-ETEM
+- **Conditioned retrieval.** Where memory coverage is nonzero, SE-TEM
   exceeds chance by 9–50× on conditioned Top-1 (`Top-1 | cov`), with
   35–58% fewer active parameters than its dense counterpart. Raw Top-1 is
   bounded by coverage (5–7% on WN18RR / FB15k-237, ~20% on revealed grids),
@@ -65,7 +70,7 @@ family trees, Wikidata royal pedigrees, WN18RR, FB15k-237):
 - **Continual baselines.** Upgraded GRU/Transformer controls with EWC,
   budget-matched experience replay, and a memory-equipped Transformer do
   not close the retrieval gap on grids or WN18RR — though **budget-matched
-  replay outperforms SW-ETEM on FB15k-237**, an honest boundary result.
+  replay outperforms SE-TEM on FB15k-237**, an honest boundary result.
 - **Fit ≠ retrieval.** Validation MSE and held-out relational retrieval
  dissociate consistently: the best-fitting models are often average retrievers.
 - **Component ablations.** Removing memory or the gate collapses conditioned

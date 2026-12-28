@@ -44,7 +44,7 @@
 #   ZS Top-1|cov | Continual ACC | BWT
 # Table 2: per-relation breakdown (great_grandparent / uncle_aunt / cousin).
 experiment_name: "step12a_royal_pedigrees"
-seeds: [42, 43, 44]
+seeds: [42, 43, 44, 45, 46]
 
 # HopfieldTransformer backbone. d_model is NOT listed: the runner sets
 # d_model = n_g per benchmark so the engram budget matches sw_etem exactly.

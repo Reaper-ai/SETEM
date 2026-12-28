@@ -239,6 +239,40 @@ def main() -> None:
     OUT.write_text("\n".join(L))
     print(f"wrote {OUT} ({len(L)} lines)")
 
+    # --- Appendix: full per-arm tables for every benchmark key ---
+    A = ["% Auto-generated appendix tables from results/aggregated_tables.json",
+         "% Regenerate with aggregate_results.py then generate_paper_tables.py", ""]
+    keys = [
+        "stage10_wn18rr", "stage11_complex_grid_object",
+        "stage11_complex_grid_doorway", "stage11_complex_grid_doorway_strict",
+        "stage12a_royal_pedigrees", "stage12b_fb15k237",
+        "stage13_grid_revealed", "stage13_grid_strict", "stage13_wn18rr",
+        "stage14_trees", "stage14_wn18rr", "stage16_component_ablations",
+    ]
+    for key in keys:
+        b = AGG.get(key)
+        if not b:
+            continue
+        rows = [["Arm & Seeds & Act. params & Raw Top-1 & Coverage & "
+                 "$\\tocr$ & ACC & BWT \\\\"]]
+        for a_name, a in b["arms"].items():
+            m = a["metrics"]
+            rows.append([f"{tt(a_name)} & {a['n_seeds']} & "
+                         f"{a['active_params']:,} & "
+                         f"{fm(m['raw_top1'])} & {fm(m['coverage'])} & "
+                         f"{fm(m['covered_top1'])} & {fm(m['acc'])} & "
+                         f"{fm(m['bwt'])} \\\\"])
+        A += header(f"Full per-arm results: {tt(key)} "
+                    f"($n={next(iter(b['arms'].values()))['n_queries']:,}$ "
+                    "queries; raw metrics).",
+                    f"tab:app_{key}", "lccrccrr", rows,
+                    "One-seed sweep points are marked $^{*}$ and are "
+                    "exploratory; no inferential claim is made from them.",
+                    tabcolsep=1)
+    app_out = ROOT / "agent" / "docs" / "paper_appendix_tables.tex"
+    app_out.write_text("\n".join(A))
+    print(f"wrote {app_out} ({len(A)} lines)")
+
 
 if __name__ == "__main__":
     main()
