@@ -8,14 +8,14 @@ Identical float budget (81,920 floats = 256 slots × 320), identical training da
 
 | Policy / arm | Seeds | Memory floats | Active params | Queries | Raw Top-1 | Coverage | Top-1\|cov | ACC | BWT |
 |---|---|---|---|---|---|---|---|---|---|
-| `no_memory` | 3 | --- | 229,378 | 1,627 | 0.0311 | 0.0533 | 0.0156 | 0.0248 | -0.0393 |
-| `budget_hebbian` | 3 | 81,920 | 229,378 | 1,627 | 0.0313 | 0.0533 | 0.0156 | 0.0250 | -0.0390 |
-| `hopfield_fifo` | 3 | 81,920 | 229,378 | 1,627 | 0.0860 | 0.0533 | 0.5201 | 0.0835 | -0.0004 |
-| `hopfield_all_slots` | 3 | 81,920 | 229,378 | 1,627 | 0.0563 | 0.0533 | 0.5047 | 0.0503 | -0.0050 |
-| `cosine_top1` | 3 | 81,920 | 229,378 | 1,627 | 0.0537 | 0.0533 | 0.4977 | 0.0479 | -0.0070 |
-| `no_gate_additive` | 3 | 81,920 | 229,378 | 1,627 | 0.0348 | 0.0533 | 0.0939 | 0.0274 | -0.0354 |
-| `no_scale_match` | 3 | 81,920 | 229,378 | 1,627 | 0.0440 | 0.0533 | 0.0313 | 0.0337 | -0.0528 |
-| `reference_full` | 3 | 81,920 | 229,378 | 1,627 | 0.0508 | 0.0533 | 0.4735 | 0.0449 | -0.0108 |
+| `no_memory` | 5 | --- | 229,378 | 1,627 | 0.0296 | 0.0624 | 0.0394 | 0.0234 | -0.0409 |
+| `budget_hebbian` | 5 | 81,920 | 229,378 | 1,627 | 0.0300 | 0.0624 | 0.0394 | 0.0237 | -0.0416 |
+| `hopfield_fifo` | 5 | 81,920 | 229,378 | 1,627 | 0.0953 | 0.0624 | 0.5614 | 0.0944 | +0.0083 |
+| `hopfield_all_slots` | 5 | 81,920 | 229,378 | 1,627 | 0.0572 | 0.0624 | 0.4714 | 0.0502 | -0.0080 |
+| `cosine_top1` | 5 | 81,920 | 229,378 | 1,627 | 0.0535 | 0.0624 | 0.4726 | 0.0472 | -0.0042 |
+| `no_gate_additive` | 5 | 81,920 | 229,378 | 1,627 | 0.0329 | 0.0624 | 0.1003 | 0.0261 | -0.0368 |
+| `no_scale_match` | 5 | 81,920 | 229,378 | 1,627 | 0.0450 | 0.0624 | 0.0533 | 0.0344 | -0.0510 |
+| `reference_full` | 5 | 81,920 | 229,378 | 1,627 | 0.0551 | 0.0624 | 0.4480 | 0.0478 | -0.0114 |
 
 **Result to report.** FIFO episodic memory matches or exceeds competitive allocation on WN18RR; competitive allocation is *not* established as superior. No-memory and budget-matched Hebbian arms perform near chance on covered queries, supporting the bounded episodic-memory claim rather than the specific competitive-allocation claim.
 

@@ -265,40 +265,40 @@ Headline key `100|revealed`; n_queries = 144
 
 | Arm | Seeds | Act. params | Mem floats | Raw Top-1 | Coverage | Top-1\|cov | Chained | ACC | BWT | Spec / note |
 |---|---|---|---|---|---|---|---|---|---|---|
-| engram_tem | 3 | 24578 | 20480 | 0.1042 ± 0.0184 | 0.1968 ± 0.0281 | 0.5179 ± 0.0194 | — | 0.1319 ± 0.0162 | -0.0093 ± 0.0160 | reference (Stage 14 full model) |
-| gru_ewc | 3 | 29152 | 0 | 0.0139 ± 0.0069 | 0.1968 ± 0.0281 | 0.0000 ± 0.0000 | — | 0.0123 ± 0.0048 | 0.0028 ± 0.0028 | reference (Stage 14 full model) |
-| gru | 3 | 29152 | 0 | 0.0023 ± 0.0040 | 0.1968 ± 0.0281 | 0.0128 ± 0.0222 | — | 0.0100 ± 0.0058 | 0.0074 ± 0.0085 | reference (Stage 14 full model) |
-| hopfield_transformer | 3 | 338850 | 20480 | 0.0579 ± 0.0175 | 0.1968 ± 0.0281 | 0.2786 ± 0.1275 | — | 0.0795 ± 0.0210 | -0.0102 ± 0.0239 | reference (Stage 14 full model) |
-| sw_etem | 3 | 10242 | 20480 | 0.1019 ± 0.0175 | 0.1968 ± 0.0281 | 0.4922 ± 0.0610 | — | 0.1397 ± 0.0158 | 0.0009 ± 0.0085 | reference (Stage 14 full model) |
-| transformer_replay | 3 | 103904 | 20480 | 0.0069 ± 0.0069 | 0.1968 ± 0.0281 | 0.0357 ± 0.0387 | — | 0.0123 ± 0.0035 | 0.0083 ± 0.0073 | reference (Stage 14 full model) |
-| transformer | 3 | 103904 | 0 | 0.0069 ± 0.0000 | 0.1968 ± 0.0281 | 0.0128 ± 0.0222 | — | 0.0108 ± 0.0074 | 0.0074 ± 0.0058 | reference (Stage 14 full model) |
+| engram_tem | 5 | 24578 | 20480 | 0.0889 ± 0.0257 | 0.1944 ± 0.0202 | 0.4422 ± 0.1184 | — | 0.1347 ± 0.0217 | -0.0039 ± 0.0138 | reference (Stage 14 full model) |
+| gru_ewc | 5 | 29152 | 0 | 0.0111 ± 0.0062 | 0.1944 ± 0.0202 | 0.0000 ± 0.0000 | — | 0.0111 ± 0.0050 | 0.0028 ± 0.0062 | reference (Stage 14 full model) |
+| gru | 5 | 29152 | 0 | 0.0042 ± 0.0062 | 0.1944 ± 0.0202 | 0.0148 ± 0.0203 | — | 0.0093 ± 0.0049 | 0.0067 ± 0.0072 | reference (Stage 14 full model) |
+| hopfield_transformer | 5 | 338850 | 20480 | 0.0528 ± 0.0188 | 0.1944 ± 0.0202 | 0.2610 ± 0.1116 | — | 0.0829 ± 0.0203 | -0.0106 ± 0.0174 | reference (Stage 14 full model) |
+| sw_etem | 5 | 10242 | 20480 | 0.0889 ± 0.0238 | 0.1944 ± 0.0202 | 0.4414 ± 0.0993 | — | 0.1403 ± 0.0198 | 0.0022 ± 0.0063 | reference (Stage 14 full model) |
+| transformer_replay | 5 | 103904 | 20480 | 0.0056 ± 0.0058 | 0.1944 ± 0.0202 | 0.0286 ± 0.0317 | — | 0.0125 ± 0.0048 | 0.0089 ± 0.0053 | reference (Stage 14 full model) |
+| transformer | 5 | 103904 | 0 | 0.0111 ± 0.0062 | 0.1944 ± 0.0202 | 0.0294 ± 0.0301 | — | 0.0102 ± 0.0053 | 0.0050 ± 0.0053 | reference (Stage 14 full model) |
 
 Paired exact permutation tests (same seeds):
 
-- `engram_tem__vs__gru_ewc__raw_top1`: Δ=+0.0903 (95% CI ±0.0598), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru__raw_top1`: Δ=+0.1019 (95% CI ±0.0527), p_exact=0.2500 (n=3)
-- `engram_tem__vs__hopfield_transformer__raw_top1`: Δ=+0.0463 (95% CI ±0.0815), p_exact=0.2500 (n=3)
-- `engram_tem__vs__sw_etem__raw_top1`: Δ=+0.0023 (95% CI ±0.0199), p_exact=1.0000 (n=3)
-- `engram_tem__vs__transformer_replay__raw_top1`: Δ=+0.0972 (95% CI ±0.0518), p_exact=0.2500 (n=3)
-- `engram_tem__vs__transformer__raw_top1`: Δ=+0.0972 (95% CI ±0.0456), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru_ewc__covered_top1`: Δ=+0.5179 (95% CI ±0.0481), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru__covered_top1`: Δ=+0.5051 (95% CI ±0.0980), p_exact=0.2500 (n=3)
-- `engram_tem__vs__hopfield_transformer__covered_top1`: Δ=+0.2393 (95% CI ±0.2783), p_exact=0.2500 (n=3)
-- `engram_tem__vs__sw_etem__covered_top1`: Δ=+0.0256 (95% CI ±0.1103), p_exact=1.0000 (n=3)
-- `engram_tem__vs__transformer_replay__covered_top1`: Δ=+0.4821 (95% CI ±0.1434), p_exact=0.2500 (n=3)
-- `engram_tem__vs__transformer__covered_top1`: Δ=+0.5051 (95% CI ±0.0980), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru_ewc__acc`: Δ=+0.1196 (95% CI ±0.0347), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru__acc`: Δ=+0.1219 (95% CI ±0.0515), p_exact=0.2500 (n=3)
-- `engram_tem__vs__hopfield_transformer__acc`: Δ=+0.0525 (95% CI ±0.0465), p_exact=0.2500 (n=3)
-- `engram_tem__vs__sw_etem__acc`: Δ=-0.0077 (95% CI ±0.0145), p_exact=0.2500 (n=3)
-- `engram_tem__vs__transformer_replay__acc`: Δ=+0.1196 (95% CI ±0.0317), p_exact=0.2500 (n=3)
-- `engram_tem__vs__transformer__acc`: Δ=+0.1211 (95% CI ±0.0347), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru_ewc__bwt`: Δ=-0.0120 (95% CI ±0.0404), p_exact=0.5000 (n=3)
-- `engram_tem__vs__gru__bwt`: Δ=-0.0167 (95% CI ±0.0602), p_exact=0.5000 (n=3)
-- `engram_tem__vs__hopfield_transformer__bwt`: Δ=+0.0009 (95% CI ±0.0261), p_exact=1.0000 (n=3)
-- `engram_tem__vs__sw_etem__bwt`: Δ=-0.0102 (95% CI ±0.0211), p_exact=0.2500 (n=3)
-- `engram_tem__vs__transformer_replay__bwt`: Δ=-0.0176 (95% CI ±0.0536), p_exact=0.5000 (n=3)
-- `engram_tem__vs__transformer__bwt`: Δ=-0.0167 (95% CI ±0.0316), p_exact=0.2500 (n=3)
+- `engram_tem__vs__gru_ewc__raw_top1`: Δ=+0.0778 (95% CI ±0.0313), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru__raw_top1`: Δ=+0.0847 (95% CI ±0.0378), p_exact=0.0625 (n=5)
+- `engram_tem__vs__hopfield_transformer__raw_top1`: Δ=+0.0361 (95% CI ±0.0415), p_exact=0.1250 (n=5)
+- `engram_tem__vs__sw_etem__raw_top1`: Δ=+0.0000 (95% CI ±0.0086), p_exact=1.0000 (n=5)
+- `engram_tem__vs__transformer_replay__raw_top1`: Δ=+0.0833 (95% CI ±0.0323), p_exact=0.0625 (n=5)
+- `engram_tem__vs__transformer__raw_top1`: Δ=+0.0778 (95% CI ±0.0373), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru_ewc__covered_top1`: Δ=+0.4422 (95% CI ±0.1470), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru__covered_top1`: Δ=+0.4274 (95% CI ±0.1607), p_exact=0.0625 (n=5)
+- `engram_tem__vs__hopfield_transformer__covered_top1`: Δ=+0.1812 (95% CI ±0.2013), p_exact=0.1250 (n=5)
+- `engram_tem__vs__sw_etem__covered_top1`: Δ=+0.0008 (95% CI ±0.0574), p_exact=1.0000 (n=5)
+- `engram_tem__vs__transformer_replay__covered_top1`: Δ=+0.4136 (95% CI ±0.1527), p_exact=0.0625 (n=5)
+- `engram_tem__vs__transformer__covered_top1`: Δ=+0.4128 (95% CI ±0.1813), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru_ewc__acc`: Δ=+0.1236 (95% CI ±0.0230), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru__acc`: Δ=+0.1255 (95% CI ±0.0272), p_exact=0.0625 (n=5)
+- `engram_tem__vs__hopfield_transformer__acc`: Δ=+0.0519 (95% CI ±0.0176), p_exact=0.0625 (n=5)
+- `engram_tem__vs__sw_etem__acc`: Δ=-0.0056 (95% CI ±0.0066), p_exact=0.1250 (n=5)
+- `engram_tem__vs__transformer_replay__acc`: Δ=+0.1222 (95% CI ±0.0211), p_exact=0.0625 (n=5)
+- `engram_tem__vs__transformer__acc`: Δ=+0.1245 (95% CI ±0.0261), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru_ewc__bwt`: Δ=-0.0067 (95% CI ±0.0173), p_exact=0.5000 (n=5)
+- `engram_tem__vs__gru__bwt`: Δ=-0.0106 (95% CI ±0.0237), p_exact=0.2500 (n=5)
+- `engram_tem__vs__hopfield_transformer__bwt`: Δ=+0.0067 (95% CI ±0.0159), p_exact=0.3750 (n=5)
+- `engram_tem__vs__sw_etem__bwt`: Δ=-0.0061 (95% CI ±0.0105), p_exact=0.2500 (n=5)
+- `engram_tem__vs__transformer_replay__bwt`: Δ=-0.0128 (95% CI ±0.0208), p_exact=0.1250 (n=5)
+- `engram_tem__vs__transformer__bwt`: Δ=-0.0089 (95% CI ±0.0175), p_exact=0.3750 (n=5)
 
 ## Stage 13 grid (strict)
 
@@ -306,34 +306,34 @@ Headline key `100|strict`; n_queries = 144
 
 | Arm | Seeds | Act. params | Mem floats | Raw Top-1 | Coverage | Top-1\|cov | Chained | ACC | BWT | Spec / note |
 |---|---|---|---|---|---|---|---|---|---|---|
-| engram_tem | 3 | 24578 | 20480 | 0.0069 ± 0.0069 | 0.0000 ± 0.0000 | — | — | 0.1319 ± 0.0162 | -0.0093 ± 0.0160 | reference (Stage 14 full model) |
-| gru_ewc | 3 | 29152 | 0 | 0.0278 ± 0.0184 | 0.0000 ± 0.0000 | — | — | 0.0123 ± 0.0048 | 0.0028 ± 0.0028 | reference (Stage 14 full model) |
-| gru | 3 | 29152 | 0 | 0.0093 ± 0.0040 | 0.0000 ± 0.0000 | — | — | 0.0100 ± 0.0058 | 0.0074 ± 0.0085 | reference (Stage 14 full model) |
-| hopfield_transformer | 3 | 338850 | 20480 | 0.0023 ± 0.0040 | 0.0000 ± 0.0000 | — | — | 0.0795 ± 0.0210 | -0.0102 ± 0.0239 | reference (Stage 14 full model) |
-| sw_etem | 3 | 10242 | 20480 | 0.0023 ± 0.0040 | 0.0000 ± 0.0000 | — | — | 0.1397 ± 0.0158 | 0.0009 ± 0.0085 | reference (Stage 14 full model) |
-| transformer_replay | 3 | 103904 | 20480 | 0.0046 ± 0.0080 | 0.0000 ± 0.0000 | — | — | 0.0123 ± 0.0035 | 0.0083 ± 0.0073 | reference (Stage 14 full model) |
-| transformer | 3 | 103904 | 0 | 0.0046 ± 0.0040 | 0.0000 ± 0.0000 | — | — | 0.0108 ± 0.0074 | 0.0074 ± 0.0058 | reference (Stage 14 full model) |
+| engram_tem | 5 | 24578 | 20480 | 0.0042 ± 0.0062 | 0.0000 ± 0.0000 | — | — | 0.1347 ± 0.0217 | -0.0039 ± 0.0138 | reference (Stage 14 full model) |
+| gru_ewc | 5 | 29152 | 0 | 0.0194 ± 0.0173 | 0.0000 ± 0.0000 | — | — | 0.0111 ± 0.0050 | 0.0028 ± 0.0062 | reference (Stage 14 full model) |
+| gru | 5 | 29152 | 0 | 0.0069 ± 0.0049 | 0.0000 ± 0.0000 | — | — | 0.0093 ± 0.0049 | 0.0067 ± 0.0072 | reference (Stage 14 full model) |
+| hopfield_transformer | 5 | 338850 | 20480 | 0.0042 ± 0.0038 | 0.0000 ± 0.0000 | — | — | 0.0829 ± 0.0203 | -0.0106 ± 0.0174 | reference (Stage 14 full model) |
+| sw_etem | 5 | 10242 | 20480 | 0.0014 ± 0.0031 | 0.0000 ± 0.0000 | — | — | 0.1403 ± 0.0198 | 0.0022 ± 0.0063 | reference (Stage 14 full model) |
+| transformer_replay | 5 | 103904 | 20480 | 0.0028 ± 0.0062 | 0.0000 ± 0.0000 | — | — | 0.0125 ± 0.0048 | 0.0089 ± 0.0053 | reference (Stage 14 full model) |
+| transformer | 5 | 103904 | 0 | 0.0056 ± 0.0031 | 0.0000 ± 0.0000 | — | — | 0.0102 ± 0.0053 | 0.0050 ± 0.0053 | reference (Stage 14 full model) |
 
 Paired exact permutation tests (same seeds):
 
-- `engram_tem__vs__gru_ewc__raw_top1`: Δ=-0.0208 (95% CI ±0.0622), p_exact=0.5000 (n=3)
-- `engram_tem__vs__gru__raw_top1`: Δ=-0.0023 (95% CI ±0.0264), p_exact=1.0000 (n=3)
-- `engram_tem__vs__hopfield_transformer__raw_top1`: Δ=+0.0046 (95% CI ±0.0100), p_exact=0.5000 (n=3)
-- `engram_tem__vs__sw_etem__raw_top1`: Δ=+0.0046 (95% CI ±0.0100), p_exact=0.5000 (n=3)
-- `engram_tem__vs__transformer_replay__raw_top1`: Δ=+0.0023 (95% CI ±0.0100), p_exact=1.0000 (n=3)
-- `engram_tem__vs__transformer__raw_top1`: Δ=+0.0023 (95% CI ±0.0199), p_exact=1.0000 (n=3)
-- `engram_tem__vs__gru_ewc__acc`: Δ=+0.1196 (95% CI ±0.0347), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru__acc`: Δ=+0.1219 (95% CI ±0.0515), p_exact=0.2500 (n=3)
-- `engram_tem__vs__hopfield_transformer__acc`: Δ=+0.0525 (95% CI ±0.0465), p_exact=0.2500 (n=3)
-- `engram_tem__vs__sw_etem__acc`: Δ=-0.0077 (95% CI ±0.0145), p_exact=0.2500 (n=3)
-- `engram_tem__vs__transformer_replay__acc`: Δ=+0.1196 (95% CI ±0.0317), p_exact=0.2500 (n=3)
-- `engram_tem__vs__transformer__acc`: Δ=+0.1211 (95% CI ±0.0347), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru_ewc__bwt`: Δ=-0.0120 (95% CI ±0.0404), p_exact=0.5000 (n=3)
-- `engram_tem__vs__gru__bwt`: Δ=-0.0167 (95% CI ±0.0602), p_exact=0.5000 (n=3)
-- `engram_tem__vs__hopfield_transformer__bwt`: Δ=+0.0009 (95% CI ±0.0261), p_exact=1.0000 (n=3)
-- `engram_tem__vs__sw_etem__bwt`: Δ=-0.0102 (95% CI ±0.0211), p_exact=0.2500 (n=3)
-- `engram_tem__vs__transformer_replay__bwt`: Δ=-0.0176 (95% CI ±0.0536), p_exact=0.5000 (n=3)
-- `engram_tem__vs__transformer__bwt`: Δ=-0.0167 (95% CI ±0.0316), p_exact=0.2500 (n=3)
+- `engram_tem__vs__gru_ewc__raw_top1`: Δ=-0.0153 (95% CI ±0.0239), p_exact=0.1250 (n=5)
+- `engram_tem__vs__gru__raw_top1`: Δ=-0.0028 (95% CI ±0.0098), p_exact=0.7500 (n=5)
+- `engram_tem__vs__hopfield_transformer__raw_top1`: Δ=+0.0000 (95% CI ±0.0086), p_exact=1.0000 (n=5)
+- `engram_tem__vs__sw_etem__raw_top1`: Δ=+0.0028 (95% CI ±0.0047), p_exact=0.5000 (n=5)
+- `engram_tem__vs__transformer_replay__raw_top1`: Δ=+0.0014 (95% CI ±0.0039), p_exact=1.0000 (n=5)
+- `engram_tem__vs__transformer__raw_top1`: Δ=-0.0014 (95% CI ±0.0094), p_exact=1.0000 (n=5)
+- `engram_tem__vs__gru_ewc__acc`: Δ=+0.1236 (95% CI ±0.0230), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru__acc`: Δ=+0.1255 (95% CI ±0.0272), p_exact=0.0625 (n=5)
+- `engram_tem__vs__hopfield_transformer__acc`: Δ=+0.0519 (95% CI ±0.0176), p_exact=0.0625 (n=5)
+- `engram_tem__vs__sw_etem__acc`: Δ=-0.0056 (95% CI ±0.0066), p_exact=0.1250 (n=5)
+- `engram_tem__vs__transformer_replay__acc`: Δ=+0.1222 (95% CI ±0.0211), p_exact=0.0625 (n=5)
+- `engram_tem__vs__transformer__acc`: Δ=+0.1245 (95% CI ±0.0261), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru_ewc__bwt`: Δ=-0.0067 (95% CI ±0.0173), p_exact=0.5000 (n=5)
+- `engram_tem__vs__gru__bwt`: Δ=-0.0106 (95% CI ±0.0237), p_exact=0.2500 (n=5)
+- `engram_tem__vs__hopfield_transformer__bwt`: Δ=+0.0067 (95% CI ±0.0159), p_exact=0.3750 (n=5)
+- `engram_tem__vs__sw_etem__bwt`: Δ=-0.0061 (95% CI ±0.0105), p_exact=0.2500 (n=5)
+- `engram_tem__vs__transformer_replay__bwt`: Δ=-0.0128 (95% CI ±0.0208), p_exact=0.1250 (n=5)
+- `engram_tem__vs__transformer__bwt`: Δ=-0.0089 (95% CI ±0.0175), p_exact=0.3750 (n=5)
 
 ## Stage 13 WN18RR
 
@@ -341,40 +341,40 @@ Headline key `200|guided`; n_queries = 1627
 
 | Arm | Seeds | Act. params | Mem floats | Raw Top-1 | Coverage | Top-1\|cov | Chained | ACC | BWT | Spec / note |
 |---|---|---|---|---|---|---|---|---|---|---|
-| engram_tem | 3 | 98306 | 81920 | 0.0527 ± 0.0082 | 0.0533 ± 0.0050 | 0.4119 ± 0.1172 | — | 0.0462 ± 0.0101 | -0.0113 ± 0.0068 | reference (Stage 14 full model) |
-| gru_ewc | 3 | 33280 | 0 | 0.0244 ± 0.0052 | 0.0533 ± 0.0050 | 0.0163 ± 0.0141 | — | 0.0187 ± 0.0042 | -0.0614 ± 0.0253 | reference (Stage 14 full model) |
-| gru | 3 | 33280 | 0 | 0.0338 ± 0.0027 | 0.0533 ± 0.0050 | 0.0314 ± 0.0156 | — | 0.0296 ± 0.0035 | -0.0787 ± 0.0278 | reference (Stage 14 full model) |
-| hopfield_transformer | 3 | 1218370 | 81920 | 0.0238 ± 0.0009 | 0.0533 ± 0.0050 | 0.0477 ± 0.0266 | — | 0.0191 ± 0.0010 | -0.0739 ± 0.0068 | reference (Stage 14 full model) |
-| sw_etem | 3 | 40962 | 81920 | 0.0611 ± 0.0108 | 0.0533 ± 0.0050 | 0.4687 ± 0.0749 | — | 0.0535 ± 0.0095 | -0.0113 ± 0.0016 | reference (Stage 14 full model) |
-| transformer_replay | 3 | 108032 | 81920 | 0.0680 ± 0.0196 | 0.0533 ± 0.0050 | 0.0303 ± 0.0159 | — | 0.0593 ± 0.0158 | -0.0162 ± 0.0126 | reference (Stage 14 full model) |
-| transformer | 3 | 108032 | 0 | 0.0457 ± 0.0121 | 0.0533 ± 0.0050 | 0.0121 ± 0.0120 | — | 0.0398 ± 0.0127 | -0.0513 ± 0.0411 | reference (Stage 14 full model) |
+| engram_tem | 5 | 98306 | 81920 | 0.0572 ± 0.0086 | 0.0624 ± 0.0197 | 0.4117 ± 0.0886 | — | 0.0502 ± 0.0090 | -0.0109 ± 0.0051 | reference (Stage 14 full model) |
+| gru_ewc | 5 | 33280 | 0 | 0.0286 ± 0.0087 | 0.0624 ± 0.0197 | 0.0424 ± 0.0621 | — | 0.0227 ± 0.0077 | -0.0592 ± 0.0182 | reference (Stage 14 full model) |
+| gru | 5 | 33280 | 0 | 0.0336 ± 0.0048 | 0.0624 ± 0.0197 | 0.0489 ± 0.0524 | — | 0.0283 ± 0.0048 | -0.0711 ± 0.0223 | reference (Stage 14 full model) |
+| hopfield_transformer | 5 | 1218370 | 81920 | 0.0258 ± 0.0036 | 0.0624 ± 0.0197 | 0.0622 ± 0.0515 | — | 0.0207 ± 0.0029 | -0.0694 ± 0.0092 | reference (Stage 14 full model) |
+| sw_etem | 5 | 40962 | 81920 | 0.0584 ± 0.0094 | 0.0624 ± 0.0197 | 0.4444 ± 0.0625 | — | 0.0511 ± 0.0080 | -0.0092 ± 0.0035 | reference (Stage 14 full model) |
+| transformer_replay | 5 | 108032 | 81920 | 0.0654 ± 0.0143 | 0.0624 ± 0.0197 | 0.0631 ± 0.0566 | — | 0.0582 ± 0.0113 | -0.0248 ± 0.0212 | reference (Stage 14 full model) |
+| transformer | 5 | 108032 | 0 | 0.0376 ± 0.0164 | 0.0624 ± 0.0197 | 0.0155 ± 0.0098 | — | 0.0323 ± 0.0154 | -0.0621 ± 0.0326 | reference (Stage 14 full model) |
 
 Paired exact permutation tests (same seeds):
 
-- `engram_tem__vs__gru_ewc__raw_top1`: Δ=+0.0283 (95% CI ±0.0229), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru__raw_top1`: Δ=+0.0188 (95% CI ±0.0245), p_exact=0.2500 (n=3)
-- `engram_tem__vs__hopfield_transformer__raw_top1`: Δ=+0.0289 (95% CI ±0.0185), p_exact=0.2500 (n=3)
-- `engram_tem__vs__sw_etem__raw_top1`: Δ=-0.0084 (95% CI ±0.0078), p_exact=0.2500 (n=3)
-- `engram_tem__vs__transformer_replay__raw_top1`: Δ=-0.0154 (95% CI ±0.0641), p_exact=0.5000 (n=3)
-- `engram_tem__vs__transformer__raw_top1`: Δ=+0.0070 (95% CI ±0.0208), p_exact=0.5000 (n=3)
-- `engram_tem__vs__gru_ewc__covered_top1`: Δ=+0.3957 (95% CI ±0.3120), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru__covered_top1`: Δ=+0.3805 (95% CI ±0.2810), p_exact=0.2500 (n=3)
-- `engram_tem__vs__hopfield_transformer__covered_top1`: Δ=+0.3642 (95% CI ±0.3052), p_exact=0.2500 (n=3)
-- `engram_tem__vs__sw_etem__covered_top1`: Δ=-0.0567 (95% CI ±0.1351), p_exact=0.5000 (n=3)
-- `engram_tem__vs__transformer_replay__covered_top1`: Δ=+0.3817 (95% CI ±0.2517), p_exact=0.2500 (n=3)
-- `engram_tem__vs__transformer__covered_top1`: Δ=+0.3998 (95% CI ±0.3184), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru_ewc__acc`: Δ=+0.0275 (95% CI ±0.0266), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru__acc`: Δ=+0.0166 (95% CI ±0.0275), p_exact=0.2500 (n=3)
-- `engram_tem__vs__hopfield_transformer__acc`: Δ=+0.0271 (95% CI ±0.0226), p_exact=0.2500 (n=3)
-- `engram_tem__vs__sw_etem__acc`: Δ=-0.0073 (95% CI ±0.0051), p_exact=0.2500 (n=3)
-- `engram_tem__vs__transformer_replay__acc`: Δ=-0.0130 (95% CI ±0.0585), p_exact=0.5000 (n=3)
-- `engram_tem__vs__transformer__acc`: Δ=+0.0064 (95% CI ±0.0240), p_exact=0.5000 (n=3)
-- `engram_tem__vs__gru_ewc__bwt`: Δ=+0.0501 (95% CI ±0.0797), p_exact=0.2500 (n=3)
-- `engram_tem__vs__gru__bwt`: Δ=+0.0674 (95% CI ±0.0572), p_exact=0.2500 (n=3)
-- `engram_tem__vs__hopfield_transformer__bwt`: Δ=+0.0627 (95% CI ±0.0321), p_exact=0.2500 (n=3)
-- `engram_tem__vs__sw_etem__bwt`: Δ=+0.0001 (95% CI ±0.0207), p_exact=1.0000 (n=3)
-- `engram_tem__vs__transformer_replay__bwt`: Δ=+0.0050 (95% CI ±0.0478), p_exact=1.0000 (n=3)
-- `engram_tem__vs__transformer__bwt`: Δ=+0.0400 (95% CI ±0.0892), p_exact=0.2500 (n=3)
+- `engram_tem__vs__gru_ewc__raw_top1`: Δ=+0.0285 (95% CI ±0.0118), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru__raw_top1`: Δ=+0.0236 (95% CI ±0.0141), p_exact=0.0625 (n=5)
+- `engram_tem__vs__hopfield_transformer__raw_top1`: Δ=+0.0313 (95% CI ±0.0078), p_exact=0.0625 (n=5)
+- `engram_tem__vs__sw_etem__raw_top1`: Δ=-0.0012 (95% CI ±0.0145), p_exact=0.8750 (n=5)
+- `engram_tem__vs__transformer_replay__raw_top1`: Δ=-0.0082 (95% CI ±0.0257), p_exact=0.5625 (n=5)
+- `engram_tem__vs__transformer__raw_top1`: Δ=+0.0195 (95% CI ±0.0241), p_exact=0.1250 (n=5)
+- `engram_tem__vs__gru_ewc__covered_top1`: Δ=+0.3693 (95% CI ±0.1558), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru__covered_top1`: Δ=+0.3628 (95% CI ±0.1407), p_exact=0.0625 (n=5)
+- `engram_tem__vs__hopfield_transformer__covered_top1`: Δ=+0.3495 (95% CI ±0.1446), p_exact=0.0625 (n=5)
+- `engram_tem__vs__sw_etem__covered_top1`: Δ=-0.0327 (95% CI ±0.0725), p_exact=0.3750 (n=5)
+- `engram_tem__vs__transformer_replay__covered_top1`: Δ=+0.3486 (95% CI ±0.1316), p_exact=0.0625 (n=5)
+- `engram_tem__vs__transformer__covered_top1`: Δ=+0.3962 (95% CI ±0.1187), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru_ewc__acc`: Δ=+0.0275 (95% CI ±0.0117), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru__acc`: Δ=+0.0219 (95% CI ±0.0146), p_exact=0.0625 (n=5)
+- `engram_tem__vs__hopfield_transformer__acc`: Δ=+0.0295 (95% CI ±0.0090), p_exact=0.0625 (n=5)
+- `engram_tem__vs__sw_etem__acc`: Δ=-0.0009 (95% CI ±0.0120), p_exact=0.8750 (n=5)
+- `engram_tem__vs__transformer_replay__acc`: Δ=-0.0080 (95% CI ±0.0226), p_exact=0.3750 (n=5)
+- `engram_tem__vs__transformer__acc`: Δ=+0.0179 (95% CI ±0.0225), p_exact=0.1250 (n=5)
+- `engram_tem__vs__gru_ewc__bwt`: Δ=+0.0483 (95% CI ±0.0283), p_exact=0.0625 (n=5)
+- `engram_tem__vs__gru__bwt`: Δ=+0.0602 (95% CI ±0.0240), p_exact=0.0625 (n=5)
+- `engram_tem__vs__hopfield_transformer__bwt`: Δ=+0.0586 (95% CI ±0.0139), p_exact=0.0625 (n=5)
+- `engram_tem__vs__sw_etem__bwt`: Δ=-0.0017 (95% CI ±0.0079), p_exact=0.7500 (n=5)
+- `engram_tem__vs__transformer_replay__bwt`: Δ=+0.0139 (95% CI ±0.0309), p_exact=0.3750 (n=5)
+- `engram_tem__vs__transformer__bwt`: Δ=+0.0512 (95% CI ±0.0369), p_exact=0.0625 (n=5)
 
 ## Stage 14 family trees
 
@@ -382,40 +382,40 @@ Headline key `100`; n_queries = 144
 
 | Arm | Seeds | Act. params | Mem floats | Raw Top-1 | Coverage | Top-1\|cov | Chained | ACC | BWT | Spec / note |
 |---|---|---|---|---|---|---|---|---|---|---|
-| sw_etem_attractor2 | 3 | 20482 | 20480 | 0.1713 ± 0.0145 | 0.6181 ± 0.0318 | 0.2241 ± 0.0189 | 0.0486 ± 0.0139 | 0.1613 ± 0.0094 | -0.1222 ± 0.0227 | reference (Stage 14 full model) |
-| sw_etem_attractor3 | 3 | 20482 | 20480 | 0.1713 ± 0.0145 | 0.6181 ± 0.0318 | 0.2241 ± 0.0189 | 0.0486 ± 0.0184 | 0.1613 ± 0.0094 | -0.1222 ± 0.0227 | reference (Stage 14 full model) |
-| sw_etem_base | 3 | 20482 | 20480 | 0.1713 ± 0.0145 | 0.6181 ± 0.0318 | 0.2241 ± 0.0189 | 0.0509 ± 0.0212 | 0.1613 ± 0.0094 | -0.1222 ± 0.0227 | reference (Stage 14 full model) |
-| sw_etem_combined | 3 | 26946 | 20480 | 0.1713 ± 0.0382 | 0.6181 ± 0.0318 | 0.2018 ± 0.0562 | 0.0509 ± 0.0145 | 0.1096 ± 0.0035 | -0.1333 ± 0.0313 | reference (Stage 14 full model) |
-| sw_etem_factorized | 3 | 26946 | 20480 | 0.1690 ± 0.0493 | 0.6181 ± 0.0318 | 0.2417 ± 0.0724 | 0.0440 ± 0.0160 | 0.1620 ± 0.0456 | -0.0370 ± 0.0567 | reference (Stage 14 full model) |
-| sw_etem_gk_sparse | 3 | 20482 | 20480 | 0.1713 ± 0.0106 | 0.6181 ± 0.0318 | 0.1832 ± 0.0167 | 0.0370 ± 0.0160 | 0.0849 ± 0.0140 | -0.1991 ± 0.0226 | reference (Stage 14 full model) |
+| sw_etem_attractor2 | 5 | 20482 | 20480 | 0.1597 ± 0.0329 | 0.6333 ± 0.0686 | 0.1976 ± 0.0649 | 0.0542 ± 0.0124 | 0.1565 ± 0.0102 | -0.1178 ± 0.0247 | reference (Stage 14 full model) |
+| sw_etem_attractor3 | 5 | 20482 | 20480 | 0.1597 ± 0.0329 | 0.6333 ± 0.0686 | 0.1976 ± 0.0649 | 0.0542 ± 0.0151 | 0.1565 ± 0.0102 | -0.1178 ± 0.0247 | reference (Stage 14 full model) |
+| sw_etem_base | 5 | 20482 | 20480 | 0.1597 ± 0.0329 | 0.6333 ± 0.0686 | 0.1976 ± 0.0649 | 0.0528 ± 0.0160 | 0.1565 ± 0.0102 | -0.1178 ± 0.0247 | reference (Stage 14 full model) |
+| sw_etem_combined | 5 | 26946 | 20480 | 0.1681 ± 0.0323 | 0.6333 ± 0.0686 | 0.1985 ± 0.0597 | 0.0472 ± 0.0114 | 0.1074 ± 0.0076 | -0.1372 ± 0.0238 | reference (Stage 14 full model) |
+| sw_etem_factorized | 5 | 26946 | 20480 | 0.1528 ± 0.0420 | 0.6333 ± 0.0686 | 0.2121 ± 0.0681 | 0.0556 ± 0.0208 | 0.1528 ± 0.0376 | -0.0383 ± 0.0421 | reference (Stage 14 full model) |
+| sw_etem_gk_sparse | 5 | 20482 | 20480 | 0.1736 ± 0.0110 | 0.6333 ± 0.0686 | 0.1936 ± 0.0244 | 0.0458 ± 0.0181 | 0.0843 ± 0.0111 | -0.1861 ± 0.0309 | reference (Stage 14 full model) |
 
 Paired exact permutation tests (same seeds):
 
-- `sw_etem_attractor2__vs__sw_etem_attractor3__raw_top1`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_base__raw_top1`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_combined__raw_top1`: Δ=-0.0000 (95% CI ±0.1244), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_factorized__raw_top1`: Δ=+0.0023 (95% CI ±0.1405), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_gk_sparse__raw_top1`: Δ=+0.0000 (95% CI ±0.0345), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_attractor3__covered_top1`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_base__covered_top1`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_combined__covered_top1`: Δ=+0.0223 (95% CI ±0.1249), p_exact=0.5000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_factorized__covered_top1`: Δ=-0.0176 (95% CI ±0.1417), p_exact=0.7500 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_gk_sparse__covered_top1`: Δ=+0.0409 (95% CI ±0.0278), p_exact=0.2500 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_attractor3__chained_top1`: Δ=+0.0000 (95% CI ±0.0173), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_base__chained_top1`: Δ=-0.0023 (95% CI ±0.0199), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_combined__chained_top1`: Δ=-0.0023 (95% CI ±0.0264), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_factorized__chained_top1`: Δ=+0.0046 (95% CI ±0.0527), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_gk_sparse__chained_top1`: Δ=+0.0116 (95% CI ±0.0718), p_exact=0.7500 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_attractor3__acc`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_base__acc`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_combined__acc`: Δ=+0.0517 (95% CI ±0.0232), p_exact=0.2500 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_factorized__acc`: Δ=-0.0008 (95% CI ±0.1095), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_gk_sparse__acc`: Δ=+0.0764 (95% CI ±0.0398), p_exact=0.2500 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_attractor3__bwt`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_base__bwt`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_combined__bwt`: Δ=+0.0111 (95% CI ±0.0881), p_exact=0.7500 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_factorized__bwt`: Δ=-0.0852 (95% CI ±0.0843), p_exact=0.2500 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_gk_sparse__bwt`: Δ=+0.0769 (95% CI ±0.0470), p_exact=0.2500 (n=3)
+- `sw_etem_attractor2__vs__sw_etem_attractor3__raw_top1`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_base__raw_top1`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_combined__raw_top1`: Δ=-0.0083 (95% CI ±0.0478), p_exact=0.7500 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_factorized__raw_top1`: Δ=+0.0069 (95% CI ±0.0559), p_exact=0.7500 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_gk_sparse__raw_top1`: Δ=-0.0139 (95% CI ±0.0503), p_exact=0.8750 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_attractor3__covered_top1`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_base__covered_top1`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_combined__covered_top1`: Δ=-0.0008 (95% CI ±0.0599), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_factorized__covered_top1`: Δ=-0.0145 (95% CI ±0.0647), p_exact=0.5625 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_gk_sparse__covered_top1`: Δ=+0.0040 (95% CI ±0.0779), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_attractor3__chained_top1`: Δ=+0.0000 (95% CI ±0.0061), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_base__chained_top1`: Δ=+0.0014 (95% CI ±0.0112), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_combined__chained_top1`: Δ=+0.0069 (95% CI ±0.0183), p_exact=0.3750 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_factorized__chained_top1`: Δ=-0.0014 (95% CI ±0.0231), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_gk_sparse__chained_top1`: Δ=+0.0083 (95% CI ±0.0275), p_exact=0.5000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_attractor3__acc`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_base__acc`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_combined__acc`: Δ=+0.0491 (95% CI ±0.0098), p_exact=0.0625 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_factorized__acc`: Δ=+0.0037 (95% CI ±0.0458), p_exact=0.9375 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_gk_sparse__acc`: Δ=+0.0722 (95% CI ±0.0158), p_exact=0.0625 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_attractor3__bwt`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_base__bwt`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_combined__bwt`: Δ=+0.0194 (95% CI ±0.0367), p_exact=0.2500 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_factorized__bwt`: Δ=-0.0794 (95% CI ±0.0491), p_exact=0.0625 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_gk_sparse__bwt`: Δ=+0.0683 (95% CI ±0.0222), p_exact=0.0625 (n=5)
 
 ## Stage 14 WN18RR (relation-aware)
 
@@ -423,40 +423,40 @@ Headline key `200`; n_queries = 1627
 
 | Arm | Seeds | Act. params | Mem floats | Raw Top-1 | Coverage | Top-1\|cov | Chained | ACC | BWT | Spec / note |
 |---|---|---|---|---|---|---|---|---|---|---|
-| sw_etem_attractor2 | 3 | 229378 | 81920 | 0.0508 ± 0.0150 | 0.0533 ± 0.0050 | 0.4735 ± 0.0973 | 0.0172 ± 0.0093 | 0.0449 ± 0.0124 | -0.0108 ± 0.0061 | reference (Stage 14 full model) |
-| sw_etem_attractor3 | 3 | 229378 | 81920 | 0.0508 ± 0.0150 | 0.0533 ± 0.0050 | 0.4735 ± 0.0973 | 0.0193 ± 0.0105 | 0.0449 ± 0.0124 | -0.0108 ± 0.0061 | reference (Stage 14 full model) |
-| sw_etem_base | 3 | 229378 | 81920 | 0.0508 ± 0.0150 | 0.0533 ± 0.0050 | 0.4735 ± 0.0973 | 0.0150 ± 0.0043 | 0.0449 ± 0.0124 | -0.0108 ± 0.0061 | reference (Stage 14 full model) |
-| sw_etem_combined | 3 | 75202 | 81920 | 0.0498 ± 0.0099 | 0.0533 ± 0.0050 | 0.3923 ± 0.0293 | 0.0223 ± 0.0075 | 0.0431 ± 0.0090 | -0.0112 ± 0.0090 | reference (Stage 14 full model) |
-| sw_etem_factorized | 3 | 75202 | 81920 | 0.0529 ± 0.0081 | 0.0533 ± 0.0050 | 0.2415 ± 0.0976 | 0.0193 ± 0.0028 | 0.0465 ± 0.0096 | -0.0038 ± 0.0050 | reference (Stage 14 full model) |
-| sw_etem_gk_sparse | 3 | 229378 | 81920 | 0.0664 ± 0.0154 | 0.0533 ± 0.0050 | 0.4541 ± 0.1341 | 0.0113 ± 0.0020 | 0.0569 ± 0.0134 | -0.0049 ± 0.0025 | reference (Stage 14 full model) |
+| sw_etem_attractor2 | 5 | 229378 | 81920 | 0.0551 ± 0.0125 | 0.0624 ± 0.0197 | 0.4480 ± 0.0786 | 0.0194 ± 0.0077 | 0.0478 ± 0.0099 | -0.0114 ± 0.0045 | reference (Stage 14 full model) |
+| sw_etem_attractor3 | 5 | 229378 | 81920 | 0.0551 ± 0.0125 | 0.0624 ± 0.0197 | 0.4480 ± 0.0786 | 0.0213 ± 0.0080 | 0.0478 ± 0.0099 | -0.0114 ± 0.0045 | reference (Stage 14 full model) |
+| sw_etem_base | 5 | 229378 | 81920 | 0.0551 ± 0.0125 | 0.0624 ± 0.0197 | 0.4480 ± 0.0786 | 0.0152 ± 0.0031 | 0.0478 ± 0.0099 | -0.0114 ± 0.0045 | reference (Stage 14 full model) |
+| sw_etem_combined | 5 | 75202 | 81920 | 0.0527 ± 0.0086 | 0.0624 ± 0.0197 | 0.3904 ± 0.0369 | 0.0210 ± 0.0060 | 0.0466 ± 0.0082 | -0.0093 ± 0.0070 | reference (Stage 14 full model) |
+| sw_etem_factorized | 5 | 75202 | 81920 | 0.0500 ± 0.0088 | 0.0624 ± 0.0197 | 0.2564 ± 0.0824 | 0.0194 ± 0.0020 | 0.0445 ± 0.0088 | -0.0109 ± 0.0104 | reference (Stage 14 full model) |
+| sw_etem_gk_sparse | 5 | 229378 | 81920 | 0.0679 ± 0.0164 | 0.0624 ± 0.0197 | 0.4930 ± 0.1525 | 0.0128 ± 0.0025 | 0.0612 ± 0.0191 | 0.0015 ± 0.0181 | reference (Stage 14 full model) |
 
 Paired exact permutation tests (same seeds):
 
-- `sw_etem_attractor2__vs__sw_etem_attractor3__raw_top1`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_base__raw_top1`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_combined__raw_top1`: Δ=+0.0010 (95% CI ±0.0156), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_factorized__raw_top1`: Δ=-0.0020 (95% CI ±0.0486), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_gk_sparse__raw_top1`: Δ=-0.0156 (95% CI ±0.0072), p_exact=0.2500 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_attractor3__covered_top1`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_base__covered_top1`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_combined__covered_top1`: Δ=+0.0812 (95% CI ±0.1691), p_exact=0.2500 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_factorized__covered_top1`: Δ=+0.2321 (95% CI ±0.0516), p_exact=0.2500 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_gk_sparse__covered_top1`: Δ=+0.0194 (95% CI ±0.0922), p_exact=0.7500 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_attractor3__chained_top1`: Δ=-0.0020 (95% CI ±0.0064), p_exact=0.5000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_base__chained_top1`: Δ=+0.0023 (95% CI ±0.0123), p_exact=0.7500 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_combined__chained_top1`: Δ=-0.0051 (95% CI ±0.0354), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_factorized__chained_top1`: Δ=-0.0020 (95% CI ±0.0299), p_exact=0.7500 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_gk_sparse__chained_top1`: Δ=+0.0059 (95% CI ±0.0199), p_exact=0.5000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_attractor3__acc`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_base__acc`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_combined__acc`: Δ=+0.0017 (95% CI ±0.0102), p_exact=0.5000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_factorized__acc`: Δ=-0.0016 (95% CI ±0.0441), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_gk_sparse__acc`: Δ=-0.0120 (95% CI ±0.0060), p_exact=0.2500 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_attractor3__bwt`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_base__bwt`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_combined__bwt`: Δ=+0.0004 (95% CI ±0.0358), p_exact=1.0000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_factorized__bwt`: Δ=-0.0070 (95% CI ±0.0218), p_exact=0.5000 (n=3)
-- `sw_etem_attractor2__vs__sw_etem_gk_sparse__bwt`: Δ=-0.0059 (95% CI ±0.0143), p_exact=0.2500 (n=3)
+- `sw_etem_attractor2__vs__sw_etem_attractor3__raw_top1`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_base__raw_top1`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_combined__raw_top1`: Δ=+0.0023 (95% CI ±0.0096), p_exact=0.6250 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_factorized__raw_top1`: Δ=+0.0050 (95% CI ±0.0212), p_exact=0.5625 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_gk_sparse__raw_top1`: Δ=-0.0128 (95% CI ±0.0125), p_exact=0.1250 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_attractor3__covered_top1`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_base__covered_top1`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_combined__covered_top1`: Δ=+0.0576 (95% CI ±0.0746), p_exact=0.1250 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_factorized__covered_top1`: Δ=+0.1916 (95% CI ±0.0779), p_exact=0.0625 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_gk_sparse__covered_top1`: Δ=-0.0450 (95% CI ±0.1618), p_exact=0.6250 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_attractor3__chained_top1`: Δ=-0.0018 (95% CI ±0.0030), p_exact=0.2500 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_base__chained_top1`: Δ=+0.0042 (95% CI ±0.0062), p_exact=0.1875 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_combined__chained_top1`: Δ=-0.0016 (95% CI ±0.0139), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_factorized__chained_top1`: Δ=+0.0000 (95% CI ±0.0116), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_gk_sparse__chained_top1`: Δ=+0.0066 (95% CI ±0.0080), p_exact=0.1250 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_attractor3__acc`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_base__acc`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_combined__acc`: Δ=+0.0012 (95% CI ±0.0068), p_exact=0.6250 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_factorized__acc`: Δ=+0.0032 (95% CI ±0.0179), p_exact=0.6875 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_gk_sparse__acc`: Δ=-0.0135 (95% CI ±0.0165), p_exact=0.1250 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_attractor3__bwt`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_base__bwt`: Δ=+0.0000 (95% CI ±0.0000), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_combined__bwt`: Δ=-0.0021 (95% CI ±0.0137), p_exact=0.6875 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_factorized__bwt`: Δ=-0.0005 (95% CI ±0.0135), p_exact=1.0000 (n=5)
+- `sw_etem_attractor2__vs__sw_etem_gk_sparse__bwt`: Δ=-0.0130 (95% CI ±0.0226), p_exact=0.0625 (n=5)
 
 ## Stage 16 component ablations (WN18RR)
 
@@ -464,15 +464,15 @@ Headline key `200`; n_queries = 1627
 
 | Arm | Seeds | Act. params | Mem floats | Raw Top-1 | Coverage | Top-1\|cov | Chained | ACC | BWT | Spec / note |
 |---|---|---|---|---|---|---|---|---|---|---|
-| reference_full | 3 | 229378 | 81920 | 0.0508 ± 0.0150 | 0.0533 ± 0.0050 | 0.4735 ± 0.0973 | 0.0150 ± 0.0043 | 0.0449 ± 0.0124 | -0.0108 ± 0.0061 | reference (Stage 14 full model) |
-| budget_hebbian | 3 | 229378 | 81920 | 0.0313 ± 0.0046 | 0.0533 ± 0.0050 | 0.0156 ± 0.0074 | 0.0086 ± 0.0011 | 0.0250 ± 0.0035 | -0.0390 ± 0.0069 | mem=budget_hebbian; read=gated; scale=True; alloc=competitive; retr=hopfield; rel=full/64; slots=256/topk=16 |
-| cosine_top1 | 3 | 229378 | 81920 | 0.0537 ± 0.0080 | 0.0533 ± 0.0050 | 0.4977 ± 0.0750 | 0.0088 ± 0.0052 | 0.0479 ± 0.0064 | -0.0070 ± 0.0024 | mem=engram; read=gated; scale=True; alloc=competitive; retr=cosine_top1; rel=full/64; slots=256/topk=16 |
+| reference_full | 5 | 229378 | 81920 | 0.0551 ± 0.0125 | 0.0624 ± 0.0197 | 0.4480 ± 0.0786 | 0.0152 ± 0.0031 | 0.0478 ± 0.0099 | -0.0114 ± 0.0045 | reference (Stage 14 full model) |
+| budget_hebbian | 5 | 229378 | 81920 | 0.0300 ± 0.0038 | 0.0624 ± 0.0197 | 0.0394 ± 0.0561 | 0.0092 ± 0.0016 | 0.0237 ± 0.0030 | -0.0416 ± 0.0062 | mem=budget_hebbian; read=gated; scale=True; alloc=competitive; retr=hopfield; rel=full/64; slots=256/topk=16 |
+| cosine_top1 | 5 | 229378 | 81920 | 0.0535 ± 0.0068 | 0.0624 ± 0.0197 | 0.4726 ± 0.0632 | 0.0093 ± 0.0038 | 0.0472 ± 0.0055 | -0.0042 ± 0.0044 | mem=engram; read=gated; scale=True; alloc=competitive; retr=cosine_top1; rel=full/64; slots=256/topk=16 |
 | fixed_blend_0.5 | 1 | 229378 | 81920 | 0.0375 ± 0.0000 | 0.0498 ± 0.0000 | 0.5679 ± 0.0000 | 0.0068 ± 0.0000 | 0.0350 ± 0.0000 | -0.0124 ± 0.0000 | mem=engram; read=constant; scale=True; alloc=competitive; retr=hopfield; rel=full/64; slots=256/topk=16 |
-| hopfield_all_slots | 3 | 229378 | 81920 | 0.0563 ± 0.0206 | 0.0533 ± 0.0050 | 0.5047 ± 0.0734 | 0.0170 ± 0.0068 | 0.0503 ± 0.0157 | -0.0050 ± 0.0047 | mem=engram; read=gated; scale=True; alloc=competitive; retr=hopfield; rel=full/64; slots=256/topk=None |
-| hopfield_fifo | 3 | 229378 | 81920 | 0.0860 ± 0.0139 | 0.0533 ± 0.0050 | 0.5201 ± 0.0438 | 0.0301 ± 0.0011 | 0.0835 ± 0.0180 | -0.0004 ± 0.0101 | mem=engram; read=gated; scale=True; alloc=fifo; retr=hopfield; rel=full/64; slots=256/topk=16 |
-| no_gate_additive | 3 | 229378 | 81920 | 0.0348 ± 0.0092 | 0.0533 ± 0.0050 | 0.0939 ± 0.0590 | 0.0102 ± 0.0018 | 0.0274 ± 0.0078 | -0.0354 ± 0.0103 | mem=engram; read=fixed; scale=True; alloc=competitive; retr=hopfield; rel=full/64; slots=256/topk=16 |
-| no_memory | 3 | 229378 | 0 | 0.0311 ± 0.0047 | 0.0533 ± 0.0050 | 0.0156 ± 0.0074 | 0.0086 ± 0.0012 | 0.0248 ± 0.0034 | -0.0393 ± 0.0058 | mem=none; read=gated; scale=True; alloc=competitive; retr=hopfield; rel=full/64; slots=256/topk=16 |
-| no_scale_match | 3 | 229378 | 81920 | 0.0440 ± 0.0030 | 0.0533 ± 0.0050 | 0.0313 ± 0.0091 | 0.0082 ± 0.0014 | 0.0337 ± 0.0019 | -0.0528 ± 0.0022 | mem=engram; read=gated; scale=False; alloc=competitive; retr=hopfield; rel=full/64; slots=256/topk=16 |
+| hopfield_all_slots | 5 | 229378 | 81920 | 0.0572 ± 0.0146 | 0.0624 ± 0.0197 | 0.4714 ± 0.0707 | 0.0143 ± 0.0061 | 0.0502 ± 0.0111 | -0.0080 ± 0.0055 | mem=engram; read=gated; scale=True; alloc=competitive; retr=hopfield; rel=full/64; slots=256/topk=None |
+| hopfield_fifo | 5 | 229378 | 81920 | 0.0953 ± 0.0160 | 0.0624 ± 0.0197 | 0.5614 ± 0.0854 | 0.0309 ± 0.0021 | 0.0944 ± 0.0197 | 0.0083 ± 0.0169 | mem=engram; read=gated; scale=True; alloc=fifo; retr=hopfield; rel=full/64; slots=256/topk=16 |
+| no_gate_additive | 5 | 229378 | 81920 | 0.0329 ± 0.0071 | 0.0624 ± 0.0197 | 0.1003 ± 0.0575 | 0.0112 ± 0.0033 | 0.0261 ± 0.0059 | -0.0368 ± 0.0075 | mem=engram; read=fixed; scale=True; alloc=competitive; retr=hopfield; rel=full/64; slots=256/topk=16 |
+| no_memory | 5 | 229378 | 0 | 0.0296 ± 0.0039 | 0.0624 ± 0.0197 | 0.0394 ± 0.0561 | 0.0087 ± 0.0014 | 0.0234 ± 0.0031 | -0.0409 ± 0.0046 | mem=none; read=gated; scale=True; alloc=competitive; retr=hopfield; rel=full/64; slots=256/topk=16 |
+| no_scale_match | 5 | 229378 | 81920 | 0.0450 ± 0.0026 | 0.0624 ± 0.0197 | 0.0533 ± 0.0485 | 0.0084 ± 0.0011 | 0.0344 ± 0.0018 | -0.0510 ± 0.0037 | mem=engram; read=gated; scale=False; alloc=competitive; retr=hopfield; rel=full/64; slots=256/topk=16 |
 | rank_128 | 1 | 109442 | 81920 | 0.0652 ± 0.0000 | 0.0498 ± 0.0000 | 0.2593 ± 0.0000 | 0.0344 ± 0.0000 | 0.0585 ± 0.0000 | 0.0059 ± 0.0000 | mem=engram; read=gated; scale=True; alloc=competitive; retr=hopfield; rel=factorized/128; slots=256/topk=16 |
 | rank_16 | 1 | 49522 | 81920 | 0.0412 ± 0.0000 | 0.0498 ± 0.0000 | 0.2469 ± 0.0000 | 0.0154 ± 0.0000 | 0.0341 ± 0.0000 | -0.0044 ± 0.0000 | mem=engram; read=gated; scale=True; alloc=competitive; retr=hopfield; rel=factorized/16; slots=256/topk=16 |
 | rank_32 | 1 | 58082 | 81920 | 0.0578 ± 0.0000 | 0.0498 ± 0.0000 | 0.2840 ± 0.0000 | 0.0252 ± 0.0000 | 0.0536 ± 0.0000 | 0.0107 ± 0.0000 | mem=engram; read=gated; scale=True; alloc=competitive; retr=hopfield; rel=factorized/32; slots=256/topk=16 |
@@ -483,41 +483,41 @@ Headline key `200`; n_queries = 1627
 
 Paired exact permutation tests (same seeds):
 
-- `reference_full__vs__budget_hebbian__raw_top1`: Δ=+0.0195 (95% CI ±0.0488), p_exact=0.5000 (n=3)
-- `reference_full__vs__budget_hebbian__covered_top1`: Δ=+0.4579 (95% CI ±0.2571), p_exact=0.2500 (n=3)
-- `reference_full__vs__budget_hebbian__chained_top1`: Δ=+0.0064 (95% CI ±0.0132), p_exact=0.2500 (n=3)
-- `reference_full__vs__budget_hebbian__acc`: Δ=+0.0199 (95% CI ±0.0389), p_exact=0.2500 (n=3)
-- `reference_full__vs__budget_hebbian__bwt`: Δ=+0.0282 (95% CI ±0.0293), p_exact=0.2500 (n=3)
-- `reference_full__vs__cosine_top1__raw_top1`: Δ=-0.0029 (95% CI ±0.0217), p_exact=1.0000 (n=3)
-- `reference_full__vs__cosine_top1__covered_top1`: Δ=-0.0242 (95% CI ±0.0791), p_exact=0.5000 (n=3)
-- `reference_full__vs__cosine_top1__chained_top1`: Δ=+0.0061 (95% CI ±0.0079), p_exact=0.2500 (n=3)
-- `reference_full__vs__cosine_top1__acc`: Δ=-0.0031 (95% CI ±0.0187), p_exact=1.0000 (n=3)
-- `reference_full__vs__cosine_top1__bwt`: Δ=-0.0038 (95% CI ±0.0171), p_exact=0.5000 (n=3)
-- `reference_full__vs__hopfield_all_slots__raw_top1`: Δ=-0.0055 (95% CI ±0.0172), p_exact=0.2500 (n=3)
-- `reference_full__vs__hopfield_all_slots__covered_top1`: Δ=-0.0311 (95% CI ±0.0635), p_exact=0.2500 (n=3)
-- `reference_full__vs__hopfield_all_slots__chained_top1`: Δ=-0.0020 (95% CI ±0.0062), p_exact=0.5000 (n=3)
-- `reference_full__vs__hopfield_all_slots__acc`: Δ=-0.0054 (95% CI ±0.0104), p_exact=0.2500 (n=3)
-- `reference_full__vs__hopfield_all_slots__bwt`: Δ=-0.0058 (95% CI ±0.0059), p_exact=0.2500 (n=3)
-- `reference_full__vs__hopfield_fifo__raw_top1`: Δ=-0.0352 (95% CI ±0.0574), p_exact=0.2500 (n=3)
-- `reference_full__vs__hopfield_fifo__covered_top1`: Δ=-0.0466 (95% CI ±0.1387), p_exact=0.5000 (n=3)
-- `reference_full__vs__hopfield_fifo__chained_top1`: Δ=-0.0152 (95% CI ±0.0113), p_exact=0.2500 (n=3)
-- `reference_full__vs__hopfield_fifo__acc`: Δ=-0.0386 (95% CI ±0.0634), p_exact=0.2500 (n=3)
-- `reference_full__vs__hopfield_fifo__bwt`: Δ=-0.0104 (95% CI ±0.0134), p_exact=0.2500 (n=3)
-- `reference_full__vs__no_gate_additive__raw_top1`: Δ=+0.0160 (95% CI ±0.0592), p_exact=0.5000 (n=3)
-- `reference_full__vs__no_gate_additive__covered_top1`: Δ=+0.3797 (95% CI ±0.1169), p_exact=0.2500 (n=3)
-- `reference_full__vs__no_gate_additive__chained_top1`: Δ=+0.0047 (95% CI ±0.0075), p_exact=0.2500 (n=3)
-- `reference_full__vs__no_gate_additive__acc`: Δ=+0.0175 (95% CI ±0.0485), p_exact=0.5000 (n=3)
-- `reference_full__vs__no_gate_additive__bwt`: Δ=+0.0246 (95% CI ±0.0288), p_exact=0.2500 (n=3)
-- `reference_full__vs__no_memory__raw_top1`: Δ=+0.0197 (95% CI ±0.0490), p_exact=0.5000 (n=3)
-- `reference_full__vs__no_memory__covered_top1`: Δ=+0.4579 (95% CI ±0.2571), p_exact=0.2500 (n=3)
-- `reference_full__vs__no_memory__chained_top1`: Δ=+0.0064 (95% CI ±0.0138), p_exact=0.2500 (n=3)
-- `reference_full__vs__no_memory__acc`: Δ=+0.0201 (95% CI ±0.0388), p_exact=0.2500 (n=3)
-- `reference_full__vs__no_memory__bwt`: Δ=+0.0285 (95% CI ±0.0288), p_exact=0.2500 (n=3)
-- `reference_full__vs__no_scale_match__raw_top1`: Δ=+0.0068 (95% CI ±0.0401), p_exact=0.5000 (n=3)
-- `reference_full__vs__no_scale_match__covered_top1`: Δ=+0.4422 (95% CI ±0.2429), p_exact=0.2500 (n=3)
-- `reference_full__vs__no_scale_match__chained_top1`: Δ=+0.0068 (95% CI ±0.0140), p_exact=0.2500 (n=3)
-- `reference_full__vs__no_scale_match__acc`: Δ=+0.0112 (95% CI ±0.0316), p_exact=0.5000 (n=3)
-- `reference_full__vs__no_scale_match__bwt`: Δ=+0.0419 (95% CI ±0.0150), p_exact=0.2500 (n=3)
+- `reference_full__vs__budget_hebbian__raw_top1`: Δ=+0.0251 (95% CI ±0.0201), p_exact=0.1250 (n=5)
+- `reference_full__vs__budget_hebbian__covered_top1`: Δ=+0.4085 (95% CI ±0.1294), p_exact=0.0625 (n=5)
+- `reference_full__vs__budget_hebbian__chained_top1`: Δ=+0.0060 (95% CI ±0.0050), p_exact=0.0625 (n=5)
+- `reference_full__vs__budget_hebbian__acc`: Δ=+0.0240 (95% CI ±0.0158), p_exact=0.0625 (n=5)
+- `reference_full__vs__budget_hebbian__bwt`: Δ=+0.0301 (95% CI ±0.0113), p_exact=0.0625 (n=5)
+- `reference_full__vs__cosine_top1__raw_top1`: Δ=+0.0016 (95% CI ±0.0137), p_exact=0.6875 (n=5)
+- `reference_full__vs__cosine_top1__covered_top1`: Δ=-0.0247 (95% CI ±0.0326), p_exact=0.1250 (n=5)
+- `reference_full__vs__cosine_top1__chained_top1`: Δ=+0.0059 (95% CI ±0.0030), p_exact=0.0625 (n=5)
+- `reference_full__vs__cosine_top1__acc`: Δ=+0.0005 (95% CI ±0.0112), p_exact=0.7500 (n=5)
+- `reference_full__vs__cosine_top1__bwt`: Δ=-0.0072 (95% CI ±0.0089), p_exact=0.1250 (n=5)
+- `reference_full__vs__hopfield_all_slots__raw_top1`: Δ=-0.0021 (95% CI ±0.0090), p_exact=0.5625 (n=5)
+- `reference_full__vs__hopfield_all_slots__covered_top1`: Δ=-0.0234 (95% CI ±0.0260), p_exact=0.0625 (n=5)
+- `reference_full__vs__hopfield_all_slots__chained_top1`: Δ=+0.0010 (95% CI ±0.0056), p_exact=0.6875 (n=5)
+- `reference_full__vs__hopfield_all_slots__acc`: Δ=-0.0025 (95% CI ±0.0066), p_exact=0.4375 (n=5)
+- `reference_full__vs__hopfield_all_slots__bwt`: Δ=-0.0034 (95% CI ±0.0046), p_exact=0.1875 (n=5)
+- `reference_full__vs__hopfield_fifo__raw_top1`: Δ=-0.0402 (95% CI ±0.0221), p_exact=0.0625 (n=5)
+- `reference_full__vs__hopfield_fifo__covered_top1`: Δ=-0.1135 (95% CI ±0.1340), p_exact=0.1250 (n=5)
+- `reference_full__vs__hopfield_fifo__chained_top1`: Δ=-0.0156 (95% CI ±0.0045), p_exact=0.0625 (n=5)
+- `reference_full__vs__hopfield_fifo__acc`: Δ=-0.0467 (95% CI ±0.0264), p_exact=0.0625 (n=5)
+- `reference_full__vs__hopfield_fifo__bwt`: Δ=-0.0197 (95% CI ±0.0211), p_exact=0.0625 (n=5)
+- `reference_full__vs__no_gate_additive__raw_top1`: Δ=+0.0221 (95% CI ±0.0235), p_exact=0.1250 (n=5)
+- `reference_full__vs__no_gate_additive__covered_top1`: Δ=+0.3476 (95% CI ±0.0745), p_exact=0.0625 (n=5)
+- `reference_full__vs__no_gate_additive__chained_top1`: Δ=+0.0041 (95% CI ±0.0048), p_exact=0.1875 (n=5)
+- `reference_full__vs__no_gate_additive__acc`: Δ=+0.0217 (95% CI ±0.0187), p_exact=0.1250 (n=5)
+- `reference_full__vs__no_gate_additive__bwt`: Δ=+0.0254 (95% CI ±0.0104), p_exact=0.0625 (n=5)
+- `reference_full__vs__no_memory__raw_top1`: Δ=+0.0254 (95% CI ±0.0202), p_exact=0.1250 (n=5)
+- `reference_full__vs__no_memory__covered_top1`: Δ=+0.4085 (95% CI ±0.1294), p_exact=0.0625 (n=5)
+- `reference_full__vs__no_memory__chained_top1`: Δ=+0.0065 (95% CI ±0.0051), p_exact=0.0625 (n=5)
+- `reference_full__vs__no_memory__acc`: Δ=+0.0244 (95% CI ±0.0158), p_exact=0.0625 (n=5)
+- `reference_full__vs__no_memory__bwt`: Δ=+0.0294 (95% CI ±0.0104), p_exact=0.0625 (n=5)
+- `reference_full__vs__no_scale_match__raw_top1`: Δ=+0.0101 (95% CI ±0.0159), p_exact=0.1875 (n=5)
+- `reference_full__vs__no_scale_match__covered_top1`: Δ=+0.3946 (95% CI ±0.1212), p_exact=0.0625 (n=5)
+- `reference_full__vs__no_scale_match__chained_top1`: Δ=+0.0069 (95% CI ±0.0050), p_exact=0.0625 (n=5)
+- `reference_full__vs__no_scale_match__acc`: Δ=+0.0134 (95% CI ±0.0124), p_exact=0.1250 (n=5)
+- `reference_full__vs__no_scale_match__bwt`: Δ=+0.0395 (95% CI ±0.0078), p_exact=0.0625 (n=5)
 
 ## Stage 17 calibration (pooled over seeds)
 
@@ -660,9 +660,9 @@ Note: the current dense PyTorch implementation stores `W_a` as a dense masked te
 | Stage | Seeds available |
 |---|---|
 | stage10_wn18rr | 42, 43, 44, 45, 46 |
-| stage11_complex_grid | 42, 43, 44 |
+| stage11_complex_grid | 42, 43, 44, 45 |
 | stage12a_royal_pedigrees | 42, 43, 44 |
 | stage12b_fb15k237 | 42, 43, 44, 45, 46 |
-| stage13_continual_baselines | 42, 43, 44 |
-| stage14_tem_variations | 42, 43, 44 |
-| stage16_component_ablations | 42, 43, 44 |
+| stage13_continual_baselines | 42, 43, 44, 45, 46 |
+| stage14_tem_variations | 42, 43, 44, 45, 46 |
+| stage16_component_ablations | 42, 43, 44, 45, 46 |

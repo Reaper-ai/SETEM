@@ -47,3 +47,14 @@ Raw metrics always live under `results/stage*/**/*_seed*/results.json`;
   WN18RR arms). Completed seeds are skipped; no completed seed rerun.
 - `step19_efficiency.py` extended with memory-capacity latency/storage
   sweep (`cap_slots_64..1024`), pending execution after training chain.
+- **Priority batch completed (66 new validated runs):** `step13_continual_baselines`
+  (28), `step14_tem_variations` (24), `step16_component_ablations` (14);
+  all primary WN18RR arms now have 5 valid seeds 42--46.
+- Five-seed WN18RR findings: `hopfield_fifo` Top-1|cov 0.5614±0.0854 >
+  `reference_full` 0.4480±0.0786 (FIFO remains stronger; no competitive-
+  allocation superiority claimed); `no_memory` and `budget_hebbian`
+  0.0394±0.0561, `no_scale_match` 0.0533±0.0485, `no_gate_additive`
+  0.1003±0.0575. Exact paired permutation tests on 5 seeds give a minimum
+  two-sided p of 0.0625; 95% CIs are reported without claiming p<0.05.
+- `rest` batch (Step 11 complex grid, Step 12a royal pedigrees, 28 runs)
+  launched sequentially; completed seeds skipped.
