@@ -21,6 +21,10 @@ AGG = json.loads((ROOT / "results" / "aggregated_tables.json").read_text())
 OUT = ROOT / "agent" / "docs" / "paper_tables.tex"
 
 
+def tt(name):
+    return r"\texttt{" + name.replace("_", r"\_") + "}"
+
+
 def fm(m, nd=4):
     if not m or m.get("mean") is None:
         return "---"
@@ -36,10 +40,10 @@ def arm(key, name):
     return AGG[key]["arms"][name]
 
 
-def header(title, label, cols, rows, note=""):
+def header(title, label, cols, rows, note="", tabcolsep=2):
     out = ["\\begin{table}[t]", "\\centering", "\\small",
            f"\\caption{{{title}}}", f"\\label{{{label}}}",
-           "\\setlength{\\tabcolsep}{3pt}", "\\footnotesize",
+           f"\\setlength{{\\tabcolsep}}{{{tabcolsep}pt}}", "\\scriptsize",
            f"\\begin{{tabular}}{{{cols}}}", "\\toprule"]
     for r in rows[:1]:
         out.extend(r if isinstance(r, list) else [r])
@@ -48,7 +52,7 @@ def header(title, label, cols, rows, note=""):
         out.extend(r if isinstance(r, list) else [r])
     out += ["\\bottomrule", "\\end{tabular}"]
     if note:
-        out += ["\\[2pt]", "{\\footnotesize " + note + "}"]
+        out += ["\\\\[2pt]", "{\\footnotesize " + note + "}"]
     out += ["\\end{table}", ""]
     return out
 
@@ -106,7 +110,7 @@ def main() -> None:
                  "$\\tocr$ & ACC & BWT \\\\"]]
         for a_name, a in AGG[key]["arms"].items():
             m = a["metrics"]
-            rows.append([f"\\texttt{{{a_name}}} & {a['n_seeds']} & "
+            rows.append([f"{tt(a_name)} & {a['n_seeds']} & "
                          f"{a['active_params']:,} & {fm(m['raw_top1'])} & "
                          f"{fm(m['coverage'])} & {fm(m['covered_top1'])} & "
                          f"{fm(m['acc'])} & {fm(m['bwt'])} \\\\"])
@@ -124,7 +128,7 @@ def main() -> None:
         if not a:
             continue
         m = a["metrics"]
-        rows.append([f"\\texttt{{{a_name}}} & {a['n_seeds']} & "
+        rows.append([f"{tt(a_name)} & {a['n_seeds']} & "
                      f"{a['active_params']:,} & {fm(m['raw_top1'])} & "
                      f"{fm(m['coverage'])} & {fm(m['covered_top1'])} & "
                      f"{fm(m['acc'])} & {fm(m['bwt'])} \\\\"])
@@ -133,7 +137,7 @@ def main() -> None:
         "context $t=200$). FIFO may exceed competitive allocation.",
         "tab:auto_memory_policies", "lccrcccrr", rows,
         "One-seed capacity/rank/constant-blend sweep points are omitted "
-        "here and labelled exploratory in `generated_tables.md`.")
+        "here and labelled exploratory in \texttt{generated\_tables.md}.")
 
     # --- Table 4: sparsity comparison (dense vs WS vs random sparse) ---
     for bench, key, arm_names in [
@@ -150,7 +154,7 @@ def main() -> None:
             a = arm(key, a_name)
             m = a["metrics"]
             rp = f"{a['rel_params']:,}" if a.get("rel_params") else "---"
-            rows.append([f"\\texttt{{{a_name}}} & {a['n_seeds']} & "
+            rows.append([f"{tt(a_name)} & {a['n_seeds']} & "
                          f"{a['active_params']:,} & {rp} & "
                          f"{fm(m['raw_top1'])} & {fm(m['covered_top1'])} & "
                          f"{fm(m['acc'])} & {fm(m['bwt'])} \\\\"])
@@ -160,8 +164,8 @@ def main() -> None:
                     "sparsity reduces active parameters at matched retrieval.")
 
     # --- Table 5: calibration ---
-    rows = [["Arm & Seeds & AUROC$_{cov}$ & AUROC$_{hit}$ & "
-             "ECE$(\\alpha)$ & Brier & Corr$(\\alpha,$hit$)$ & AURC \\\\"]]
+    rows = [["Arm & Seeds & AUC$_{cov}$ & AUC$_{hit}$ & "
+             "ECE & Brier & Corr & AURC \\\\"]]
     for bench, a_name in [("stage10_wn18rr", "sw_etem"),
                           ("stage13_wn18rr", "sw_etem"),
                           ("stage13_wn18rr", "engram_tem"),
@@ -170,7 +174,9 @@ def main() -> None:
                           ("stage10_wn18rr", "sw_tem"),
                           ("stage10_wn18rr", "vanilla_tem")]:
         c = AGG["stage17_calibration"][bench][a_name]["calibration"]
-        rows.append([f"\\texttt{{{a_name}}} ({bench}) & "
+        bench_l = {"stage10_wn18rr": "S10", "stage13_wn18rr": "S13",
+                   "stage14_wn18rr": "S14"}.get(bench, bench.replace("_", r"\_"))
+        rows.append([f"{tt(a_name)} ({bench_l}) & "
                      f"{len(AGG['stage17_calibration'][bench][a_name]['seeds'])} & "
                      f"{fm(c['auroc_cov'])} & {fm(c['auroc_hit'])} & "
                      f"{fm(c['ece_alpha'])} & {fm(c['brier_alpha'])} & "
@@ -181,7 +187,7 @@ def main() -> None:
         "tab:auto_calibration", "lccccccc", rows,
         "The gate separates covered from uncovered queries far better than "
         "hit from miss; high ECE indicates miscalibration as a correctness "
-        "probability.")
+        "probability.", tabcolsep=1)
 
     # --- Table 6: KGE baselines ---
     def fm_d(d, nd=3):
@@ -191,7 +197,7 @@ def main() -> None:
     for ds, models in AGG["stage18_kge_baselines"].items():
         for model, a in models.items():
             m = a["metrics"]
-            rows.append([f"{ds} & \\texttt{{{model}}} & {a['n_params']:,} & "
+            rows.append([f"{ds} & {tt(model)} & {a['n_params']:,} & "
                          f"{a['embedding_storage_mb']:.2f} & "
                          f"{fm_d(m['mrr']['mean'])} & "
                          f"{fm_d(m['hits@1']['mean'])} & "
@@ -217,7 +223,7 @@ def main() -> None:
             if isinstance(v, int):
                 return f"{v:,}"
             return f"{v:.{nd}f}"
-        rows.append([f"\\texttt{{{name}}} & {num(st['total_mb'])} & "
+        rows.append([f"{tt(name)} & {num(st['total_mb'])} & "
                      f"{num(st['total_params'])} & {num(st['active_params'])} & "
                      f"{num(r.get('flops_per_step'), 0)} & "
                      f"{num(r.get('query_step_ms', r.get('latency_ms_per_step')))} & "
