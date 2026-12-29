@@ -115,7 +115,7 @@ def fig_headline() -> None:
     ax1.set_yticklabels([r[0] for r in rows], fontsize=8.4)
     ax1.set_xticks([0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0])
     ax1.set_xticklabels(["0.001", "0.003", "0.01", "0.03", "0.1", "0.3", "1.0"])
-    ax1.set_xlabel("Raw zero-shot Top-1 (all queries, log scale)")
+    ax1.set_xlabel("Raw context-conditioned Top-1 (all queries, log scale)")
     ax1.set_title("(a) Raw Top-1 vs chance", loc="left")
     ax1.grid(axis="y", visible=False)
     ax1.scatter([], [], marker="D", s=40, facecolor="white",
@@ -147,10 +147,10 @@ def fig_headline() -> None:
 
     # ---- (c) task-E0 retention across continual stages (WN18RR) ----
     arms = [
-        ("SE-TEM", "sw_etem", C_ETEM, "-", "o"),
-        ("Engram TEM", "engram_tem", C_ETEM2, "-", "s"),
-        ("SW-TEM (Hebbian)", "sw_tem", C_HEB2, "--", "^"),
-        ("Vanilla TEM (Hebbian)", "vanilla_tem", C_HEB, "--", "v"),
+        ("SE-TEM (sparse + episodic)", "sw_etem", C_ETEM, "-", "o"),
+        ("Dense TEM + episodic", "engram_tem", C_ETEM2, "-", "s"),
+        ("Sparse TEM + Hebbian", "sw_tem", C_HEB2, "--", "^"),
+        ("Dense TEM + Hebbian", "vanilla_tem", C_HEB, "--", "v"),
         ("Transformer", "transformer", C_BASE, ":", "x"),
     ]
     stages = np.arange(5)
@@ -202,46 +202,39 @@ def _spearman(x, y):
 
 
 def fig_fit_retrieve() -> None:
-    # data: list of (name, family, val_mse, zs, zs_label)
-    # family: etem (SE-TEM/engram), heb (Hebbian TEM), base (sequence)
-    grid = [
-        ("sw_etem", "sw", 0.974, 0.492),
-        ("engram_tem", "etem", 1.039, 0.518),
-        ("random_sparse_tem", "heb", 1.014, 0.000),
-        ("sw_tem", "heb", 1.008, 0.013),
-        ("vanilla_tem", "heb", 1.053, 0.013),
-        ("gru", "base", 1.324, 0.013),
-        ("transformer", "base", 0.916, 0.013),
-    ]
-    trees = [
-        ("sw_etem", "sw", 1.053, 0.252),
-        ("engram_tem", "etem", 1.091, 0.220),
-        ("random_sparse_etem", "etem", 1.051, 0.229),
-        ("sw_tem", "heb", 1.079, 0.206),
-        ("vanilla_tem", "heb", 1.132, 0.144),
-        ("gru", "base", 1.464, 0.111),
-        ("transformer", "base", 0.129, 0.109),
-    ]
-    w18 = json.load(open(ROOT / "results" / "stage10_wn18rr" / "summary.json"))["models"]
-    wn = []
-    for name, m in w18.items():
-        fam = "sw" if name == "sw_etem" else (
-            "etem" if "etem" in name else
-            "heb" if name.endswith("tem") else "base")
-        wn.append((name, fam, m["val_mse"], m["zs_top1"]))
-    c11 = json.load(open(ROOT / "results" / "stage11_complex_grid" / "summary.json"))["models"]
-    cg = []
-    for name, m in c11.items():
-        fam = "sw" if name == "sw_etem" else (
-            "etem" if "etem" in name else
-            "heb" if name == "vanilla_tem" else "base")
-        cg.append((name, fam, m["val_mse"], m["zs_doorway_top1_cov"]))
+    # Five-seed means from results/aggregated_tables.json: validation fit
+    # versus covered-query Top-1 (all metrics regenerated from raw logs).
+    agg = json.load(open(ROOT / "results" / "aggregated_tables.json"))
+
+    def family_of(name):
+        if name.startswith("sw_etem"):
+            return "sw"
+        if "etem" in name:
+            return "etem"
+        if "tem" in name:
+            return "heb"
+        return "base"
+
+    def load(key):
+        out = []
+        for name, a in agg[key]["arms"].items():
+            m = a["metrics"]
+            vm, ct = (m.get("val_mse") or {}).get("mean"), \
+                     (m.get("covered_top1") or {}).get("mean")
+            if vm is not None and ct is not None:
+                out.append((name, family_of(name), vm, ct))
+        return out
+
+    grid = load("stage13_grid_revealed")
+    trees = load("stage14_trees")
+    wn = load("stage10_wn18rr")
+    cg = load("stage11_complex_grid_doorway")
 
     specs = [
-        ("(a) Grid 10$\\times$10", grid, 0.010, "linear", "ZS Top-1|cov"),
-        ("(b) Family trees", trees, 0.028, "log", "ZS Top-1"),
-        ("(c) WN18RR", wn, 0.0012, "linear", "ZS Top-1"),
-        ("(d) Complex 4-room grid", cg, 0.0083, "log", "Doorway ZS Top-1|cov"),
+        ("(a) Grid 10$\\times$10 (revealed)", grid, 0.010, "linear", "Top-1 $|$ cov"),
+        ("(b) Family trees", trees, 0.028, "linear", "Top-1 $|$ cov"),
+        ("(c) WN18RR (relation-blind)", wn, 0.0012, "linear", "Top-1 $|$ cov"),
+        ("(d) Four-room doorway grid (revealed)", cg, 0.0083, "linear", "Top-1 $|$ cov"),
     ]
     colors = {"sw": C_ETEM, "etem": C_ETEM2, "heb": "#f08a5d", "base": C_BASE}
     markers = {"sw": "o", "etem": "s", "heb": "^", "base": "D"}
@@ -263,15 +256,24 @@ def fig_fit_retrieve() -> None:
         ax.text(0.99, chance, "chance", transform=ax.get_yaxis_transform(),
                 ha="right", va="bottom", fontsize=7.2, color=C_CHANCE)
         # annotate SE-TEM and best-fit arm
-        sw = next(d for d in data if d[0] == "sw_etem")
+        sw = next((d for d in data if d[0] in ("sw_etem", "sw_etem_base")),
+                  max(data, key=lambda d: d[3]))
         bestfit = min(data, key=lambda d: d[2])
         ax.annotate("SE-TEM", xy=(sw[2], sw[3]),
                     xytext=(0, 11 if sw[3] < 0.8 * max(d[3] for d in data) else -15),
                     textcoords="offset points", ha="center",
                     fontsize=7.8, color=C_ETEM, fontweight="bold")
-        if bestfit[0] != "sw_etem":
-            ax.annotate(f"best fit: {bestfit[0]}", xy=(bestfit[2], bestfit[3]),
-                        xytext=(0, 12), textcoords="offset points",
+        if bestfit[1] != "sw":
+            best_label = {"engram_tem": "dense + episodic",
+                          "transformer": "Transformer",
+                          "hopfield_transformer": "Hopfield Transformer",
+                          "transformer_replay": "Transformer + replay",
+                          "sw_etem_base": "SE-TEM (rel-aware)"}.get(
+                              bestfit[0], bestfit[0].replace("_", " "))
+            ax.annotate(f"best fit: {best_label}",
+                        xy=(bestfit[2], bestfit[3]),
+                        xytext=(0, -14 if bestfit[3] > 0.04 else 12),
+                        textcoords="offset points",
                         ha="center", fontsize=7.3, color="#475569")
         if xscale == "log":
             ax.set_xscale("log")
@@ -284,8 +286,12 @@ def fig_fit_retrieve() -> None:
             ax.set_xlim(lo - pad, hi + pad)
         ym = max(d[3] for d in data)
         ax.set_ylim(-0.03 * ym, ym * 1.22)
-        rs = _spearman([d[2] for d in data], [d[3] for d in data])
-        ax.text(0.98, 0.96, f"Spearman $\\rho$ = {rs:+.2f}",
+        uniq = sorted({(round(d[2], 6), round(d[3], 6)) for d in data})
+        if len(uniq) >= 4:
+            stat = f"Spearman $\\rho$ = {_spearman([u[0] for u in uniq], [u[1] for u in uniq]):+.2f}"
+        else:
+            stat = f"{len(uniq)} distinct arm means"
+        ax.text(0.98, 0.96, stat,
                 transform=ax.transAxes, ha="right", va="top",
                 fontsize=7.8, color="#475569",
                 bbox=dict(boxstyle="round,pad=0.25", fc="white",
@@ -297,10 +303,10 @@ def fig_fit_retrieve() -> None:
 
     # shared legend
     handles = [
-        plt.Line2D([], [], marker="o", ls="", color=C_ETEM, ms=7.5, label="SE-TEM"),
-        plt.Line2D([], [], marker="s", ls="", color=C_ETEM2, ms=6, label="engram TEM"),
-        plt.Line2D([], [], marker="^", ls="", color="#f08a5d", ms=6, label="Hebbian TEM"),
-        plt.Line2D([], [], marker="D", ls="", color=C_BASE, ms=5.5, label="sequence baseline"),
+        plt.Line2D([], [], marker="o", ls="", color=C_ETEM, ms=7.5, label="SE-TEM (sparse + episodic)"),
+        plt.Line2D([], [], marker="s", ls="", color=C_ETEM2, ms=6, label="Dense / random-sparse + episodic"),
+        plt.Line2D([], [], marker="^", ls="", color="#f08a5d", ms=6, label="TEM + Hebbian"),
+        plt.Line2D([], [], marker="D", ls="", color=C_BASE, ms=5.5, label="sequence / Transformer baseline"),
     ]
     fig.legend(handles=handles, loc="lower center", ncol=4,
                bbox_to_anchor=(0.5, -0.015), handletextpad=0.4,
@@ -386,7 +392,14 @@ def fig_interpretability() -> None:
         bench = "Grid" if g["bench"].startswith("grid") else "WN18RR"
         arm = g["arm"]
         is_heb = "sw_tem" in arm or "vanilla" in arm
-        rows.append((f"{bench} · {arm}", g["auroc_cov"], is_heb))
+        pretty = {"sw_etem": "SE-TEM (sparse + episodic)",
+                  "engram_tem": "Dense TEM + episodic",
+                  "random_sparse_etem": "Random-sparse + episodic",
+                  "sw_tem": "Sparse TEM + Hebbian",
+                  "vanilla_tem": "Dense TEM + Hebbian",
+                  "hopfield_transformer": "Hopfield Transformer"}.get(
+                      arm, arm.replace("_", " "))
+        rows.append((f"{bench} · {pretty}", g["auroc_cov"], is_heb))
     rows = rows[::-1]
     ys = np.arange(len(rows))
     for y, (lab, val, is_heb) in zip(ys, rows):

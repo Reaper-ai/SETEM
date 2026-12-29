@@ -1,0 +1,26 @@
+\begin{table}[!ht]
+\centering
+\small
+\caption{Context-conditioned retrieval across spatial and relational benchmarks. Covered/uncovered counts are mean over seeds; strict conditions have zero coverage.}
+\label{tab:overview}
+\setlength{\tabcolsep}{0.5pt}
+\scriptsize
+\begin{tabular}{lccccccr}
+\toprule
+Benchmark / condition & Chance & Raw Top-1 & Cov. & Cov.\,$n$ & Uncov.\,$n$ & $\tocr$ & $n$ queries \\
+\midrule
+WN18RR (relation-blind) & 0.0012 & 0.0597$\pm$0.0079 & 0.0624$\pm$0.0197 & 101.6 & 1525.4 & 0.4444$\pm$0.0625 & 1,627 \\
+WN18RR (relation-aware) & 0.0012 & 0.0551$\pm$0.0125 & 0.0624$\pm$0.0197 & 101.6 & 1525.4 & 0.4495$\pm$0.0803 & 1,627 \\
+FB15k-237 & 0.0013 & 0.0320$\pm$0.0055 & 0.0672$\pm$0.0045 & 156.0 & 2166.0 & 0.0945$\pm$0.0250 & 2,322 \\
+Royal pedigrees & 0.0040 & 0.0451$\pm$0.0204 & 0.0759$\pm$0.0169 & 76.4 & 930.6 & 0.6026$\pm$0.2705 & 1,007 \\
+Grid $10{\times}10$, revealed & 0.0100 & 0.0833$\pm$0.0299 & 0.1944$\pm$0.0202 & 28.0 & 116.0 & 0.4123$\pm$0.1300 & 144 \\
+Grid $10{\times}10$, strict & 0.0100 & 0.0042$\pm$0.0062 & 0.0000 & 0.0 & 144.0 & --- & 144 \\
+Family trees & 0.0278 & 0.1681$\pm$0.0205 & 0.6333$\pm$0.0686 & 91.2 & 52.8 & 0.2083$\pm$0.0355 & 144 \\
+Four-room doorway, revealed & 0.0083 & 0.0469$\pm$0.0428 & 0.1437$\pm$0.0557 & 9.2 & 54.8 & 0.2924$\pm$0.2011 & 64 \\
+Four-room doorway, strict & 0.0083 & 0.0000 & 0.0000 & 0.0 & 64.0 & --- & 64 \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+{\footnotesize Mean $\pm$ SD over five random seeds is reported throughout (see Section~\ref{sec:setup}). $\tocr$ is direct associative lookup from context memory, not inference of a hidden edge.}
+\end{table}
+

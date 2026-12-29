@@ -6,8 +6,9 @@ directly from per-seed `results.json`) and writes:
   agent/docs/paper_tables.tex           main manuscript tables
   agent/docs/paper_appendix_tables.tex  full per-arm appendix tables
 
-Seed counts, covered/uncovered counts, and notes are derived from the
-aggregation metadata itself, never hardcoded.
+All arm/config identifiers are translated to scientific condition descriptions
+via the map below (mirrored in `agent/docs/experiment_id_map.md`). Seed counts
+and covered/uncovered counts are derived from the aggregation metadata.
 
 Run:
   source .venv/bin/activate
@@ -23,9 +24,68 @@ ROOT = Path(__file__).resolve().parents[2]
 AGG = json.loads((ROOT / "results" / "aggregated_tables.json").read_text())
 OUT = ROOT / "agent" / "docs" / "paper_tables.tex"
 
+ARM_LABEL = {
+    "vanilla_tem": "Dense TEM (Hebbian)",
+    "sw_tem": "Sparse TEM (Hebbian)",
+    "random_sparse_tem": "Random-sparse TEM (Hebbian)",
+    "engram_tem": "Dense TEM + episodic",
+    "sw_etem": "SE-TEM (rel.-blind)",
+    "random_sparse_etem": "Random-sparse + episodic",
+    "sw_etem_base": "SE-TEM (rel.-aware)",
+    "sw_etem_full": "SE-TEM (full rel. matrices)",
+    "sw_etem_attractor2": "SE-TEM + 2 attractor steps",
+    "sw_etem_attractor3": "SE-TEM + 3 attractor steps",
+    "sw_etem_factorized": "SE-TEM + low-rank relations",
+    "sw_etem_gk_sparse": "SE-TEM + sparse state",
+    "sw_etem_combined": "SE-TEM + combined variants",
+    "gru": "GRU",
+    "gru_ewc": "GRU + EWC",
+    "transformer": "Transformer",
+    "transformer_replay": "Transformer + replay",
+    "hopfield_transformer": "Hopfield Transformer",
+    "reference_full": "Competitive (reference)",
+    "no_memory": "No episodic memory",
+    "budget_hebbian": "Budget-matched Hebbian",
+    "hopfield_fifo": "FIFO allocation",
+    "hopfield_all_slots": "All-slot Hopfield readout",
+    "cosine_top1": "Cosine top-1 readout",
+    "no_gate_additive": "No gate (fixed blend)",
+    "no_scale_match": "No scale matching",
+    "fixed_blend_0.5": "Fixed blend 0.5",
+    "rank_8": "Low-rank relations ($r=8$)",
+    "rank_16": "Low-rank relations ($r=16$)",
+    "rank_32": "Low-rank relations ($r=32$)",
+    "rank_128": "Low-rank relations ($r=128$)",
+    "slots_64": "Episodic bank: 64 slots",
+    "slots_128": "Episodic bank: 128 slots",
+    "slots_512": "Episodic bank: 512 slots",
+    "cap_slots_64": "Capacity: 64 slots",
+    "cap_slots_128": "Capacity: 128 slots",
+    "cap_slots_256": "Capacity: 256 slots",
+    "cap_slots_512": "Capacity: 512 slots",
+    "cap_slots_1024": "Capacity: 1024 slots",
+    "dense_engram_tem": "Dense TEM + episodic",
+    "dense_vanilla_tem": "Dense TEM (Hebbian)",
+    "rel_full": "Full relation pathway",
+    "rel_factorized_r8": "Low-rank relations ($r=8$)",
+    "rel_factorized_r16": "Low-rank relations ($r=16$)",
+    "rel_factorized_r32": "Low-rank relations ($r=32$)",
+    "rel_factorized_r64": "Low-rank relations ($r=64$)",
+    "rel_factorized_r64_random": "Random low-rank ($r=64$)",
+    "rel_factorized_r128": "Low-rank relations ($r=128$)",
+    "transe": "TransE",
+    "complex": "ComplEx",
+    "rotate": "RotatE",
+}
 
-def tt(name):
-    return r"\texttt{" + name.replace("_", r"\_") + "}"
+DATASET_LABEL = {
+    "wn18rr": "WN18RR",
+    "fb15k237": "FB15k-237",
+}
+
+
+def lab(name: str) -> str:
+    return ARM_LABEL.get(name, name.replace("_", r"\_"))
 
 
 def fm(m, nd=4):
@@ -43,32 +103,57 @@ def arm(key, name):
     return AGG[key]["arms"][name]
 
 
-def seed_note(seeds):
-    n = len(seeds)
-    return f"{n} seeds ({', '.join(str(s) for s in seeds)})"
+def header(title, label, cols, rows, note="", tabcolsep=2,
+           longtable=False, font="\\scriptsize"):
+    head = rows[0]
+    body = rows[1:]
+    if not longtable:
+        out = ["\\begin{table}[!ht]", "\\centering", "\\small",
+               f"\\caption{{{title}}}", f"\\label{{{label}}}",
+               f"\\setlength{{\\tabcolsep}}{{{tabcolsep}pt}}", font,
+               f"\\begin{{tabular}}{{{cols}}}", "\\toprule"]
+        out += head + ["\\midrule"]
+        for r in body:
+            out += r
+        out += ["\\bottomrule", "\\end{tabular}"]
+        if note:
+            out += ["\\\\[2pt]", "{\\footnotesize " + note + "}"]
+        out += ["\\end{table}", ""]
+        write_split(label, out)
+        return out
 
-
-def key_seeds(key):
-    """Seed set shared by all arms of a benchmark key."""
-    arms = AGG[key]["arms"]
-    return sorted(set.intersection(*(set(a["seeds"]) for a in arms.values())))
-
-
-def header(title, label, cols, rows, note="", tabcolsep=2):
-    out = ["\\begin{table}[t]", "\\centering", "\\small",
-           f"\\caption{{{title}}}", f"\\label{{{label}}}",
-           f"\\setlength{{\\tabcolsep}}{{{tabcolsep}pt}}", "\\scriptsize",
-           f"\\begin{{tabular}}{{{cols}}}", "\\toprule"]
-    for r in rows[:1]:
-        out.extend(r if isinstance(r, list) else [r])
-    out += ["\\midrule"]
-    for r in rows[1:]:
-        out.extend(r if isinstance(r, list) else [r])
-    out += ["\\bottomrule", "\\end{tabular}"]
+    # Multi-page table with repeated column headers and last-page note.
+    env = "xltabular" if "X" in cols else "longtable"
+    out = ["\\small",
+           "\\setlength{\\tabcolsep}{" + f"{tabcolsep}pt" + "}",
+           font,
+           (f"\\begin{{xltabular}}{{\\textwidth}}{{{cols}}}"
+            if env == "xltabular" else f"\\begin{{longtable}}{{{cols}}}"),
+           f"\\caption{{{title}}} \\label{{{label}}} \\\\",
+           "\\toprule"]
+    out += head + ["\\midrule", "\\endfirsthead",
+                   "\\caption[]{Continuation of Table~\\ref{" + label + "}} \\\\",
+                   "\\toprule"]
+    out += head + ["\\midrule", "\\endhead",
+                   "\\bottomrule", "\\endfoot"]
+    out += ["\\bottomrule", "\\endlastfoot"]
+    for r in body:
+        out += r
+    out += [f"\\end{{{env}}}"]
     if note:
-        out += ["\\\\[2pt]", "{\\footnotesize " + note + "}"]
-    out += ["\\end{table}", ""]
+        out += ["\\par\\smallskip", "{\\footnotesize " + note + "}", ""]
+    else:
+        out += [""]
+    write_split(label, out)
     return out
+
+
+def write_split(label, block):
+    """Write one self-contained main-text table block for local placement."""
+    if label.startswith("tab:app_"):
+        return
+    path = ROOT / "agent" / "docs" / f"{label.replace('tab:', 'paper_table_')}.tex"
+    path.write_text("\n".join(block) + "\n")
 
 
 def main() -> None:
@@ -77,29 +162,24 @@ def main() -> None:
          "% Do not edit by hand: regenerate with aggregate_results.py then "
          "generate_paper_tables.py", ""]
 
-    # --- Table 1: benchmark summary with explicit covered/uncovered counts ---
-    rows = [["Benchmark / source & Chance & Raw Top-1 & "
+    # --- Table 1: benchmark overview with covered/uncovered counts ---
+    rows = [["Benchmark / condition & Chance & Raw Top-1 & "
              "Cov. & Cov.\\,$n$ & Uncov.\\,$n$ & $\\tocr$ & "
              "$n$ queries \\\\"]]
     specs = [
-        ("WN18RR (relation-blind; \\texttt{exp10})", "stage10_wn18rr",
-         "sw_etem", "0.0012"),
-        ("WN18RR (relation-aware dense; \\texttt{exp14})", "stage14_wn18rr",
-         "sw_etem_base", "0.0012"),
-        ("FB15k-237 (\\texttt{exp12b})", "stage12b_fb15k237",
-         "sw_etem", "0.0013"),
-        ("Royal pedigrees (\\texttt{exp12a})", "stage12a_royal_pedigrees",
-         "sw_etem", "0.0040"),
-        ("Grid $10{\\times}10$ revealed (\\texttt{exp13})",
-         "stage13_grid_revealed", "sw_etem", "0.0100"),
-        ("Grid $10{\\times}10$ strict (\\texttt{exp13})",
-         "stage13_grid_strict", "sw_etem", "0.0100"),
-        ("Family trees (\\texttt{exp14})", "stage14_trees",
-         "sw_etem_base", "0.0278"),
-        ("Complex doorway revealed (\\texttt{exp11})",
-         "stage11_complex_grid_doorway", "sw_etem", "0.0083"),
-        ("Complex doorway strict (\\texttt{exp11})",
-         "stage11_complex_grid_doorway_strict", "sw_etem", "0.0083"),
+        ("WN18RR (relation-blind)", "stage10_wn18rr", "sw_etem", "0.0012"),
+        ("WN18RR (relation-aware)", "stage14_wn18rr", "sw_etem_base", "0.0012"),
+        ("FB15k-237", "stage12b_fb15k237", "sw_etem", "0.0013"),
+        ("Royal pedigrees", "stage12a_royal_pedigrees", "sw_etem", "0.0040"),
+        ("Grid $10{\\times}10$, revealed", "stage13_grid_revealed",
+         "sw_etem", "0.0100"),
+        ("Grid $10{\\times}10$, strict", "stage13_grid_strict",
+         "sw_etem", "0.0100"),
+        ("Family trees", "stage14_trees", "sw_etem_base", "0.0278"),
+        ("Four-room doorway, revealed", "stage11_complex_grid_doorway",
+         "sw_etem", "0.0083"),
+        ("Four-room doorway, strict", "stage11_complex_grid_doorway_strict",
+         "sw_etem", "0.0083"),
     ]
     for label, key, a_name, chance in specs:
         a = arm(key, a_name)
@@ -113,42 +193,38 @@ def main() -> None:
                      f"{n_cov} & {n_unc} & {fm(m['covered_top1'])} & "
                      f"{n:,} \\\\"])
     L += header(
-        "Context-conditioned retrieval across benchmarks. Each row gives its "
-        "source config; covered/uncovered counts are mean over seeds. Strict "
-        "conditions have zero coverage.",
-        "tab:auto_summary", "lccccccr", rows,
-        "All tables report mean $\\pm$ SD over five seeds (42--46). "
-        "Covered-query accuracy is direct associative lookup from context "
-        "memory, not inference of a hidden edge. The fair-baseline "
-        "\\texttt{exp13} WN18RR condition is reported separately in "
-        "Table~\\ref{tab:auto_baselines_stage13_wn18rr}.",
+        "Context-conditioned retrieval across spatial and relational benchmarks. "
+        "Covered/uncovered counts are mean over seeds; strict conditions have "
+        "zero coverage.",
+        "tab:overview", "lccccccr", rows,
+        "Mean $\\pm$ SD over five random seeds is reported throughout "
+        "(see Section~\\ref{sec:setup}). $\\tocr$ is direct associative "
+        "lookup from context memory, not inference of a hidden edge.",
         tabcolsep=0.5)
 
     # --- Tables 2 & 3: fair continual-learning baselines ---
-    for bench, key, chance, extra in [
-        ("Grid $10{\\times}10$ revealed (\\texttt{exp13})",
-         "stage13_grid_revealed", "0.010", "Strict coverage = 0."),
-        ("WN18RR (\\texttt{exp13}, relation-blind)",
-         "stage13_wn18rr", "0.0012",
-         "Shares coverage and conditioned Top-1 with \\texttt{exp10}."),
+    for bench, key, label, extra in [
+        ("Grid $10{\\times}10$, revealed", "stage13_grid_revealed",
+         "tab:baselines_grid", "Strict-walk coverage is zero."),
+        ("WN18RR, relation-blind", "stage13_wn18rr",
+         "tab:baselines_wn18rr",
+         "Shares coverage and covered-query Top-1 with the primary "
+         "relation-blind condition."),
     ]:
-        seeds = key_seeds(key)
-        rows = [["Arm & Act. params & Raw Top-1 & Coverage & "
+        rows = [["Architecture & Act. params & Raw Top-1 & Coverage & "
                  "$\\tocr$ & ACC & BWT \\\\"]]
         for a_name, a in AGG[key]["arms"].items():
             m = a["metrics"]
-            rows.append([f"{tt(a_name)} & "
+            rows.append([f"{lab(a_name)} & "
                          f"{a['active_params']:,} & {fm(m['raw_top1'])} & "
                          f"{fm(m['coverage'])} & {fm(m['covered_top1'])} & "
                          f"{fm(m['acc'])} & {fm(m['bwt'])} \\\\"])
         L += header(f"Continual-learning baseline comparison: {bench}.",
-                    f"tab:auto_baselines_{key}", "lcrcccrr", rows,
-                    "Five seeds (42--46); " + extra)
+                    label, "lcrccrr", rows, extra)
 
-    # --- Table 4: memory-policy / component comparison (WN18RR) ---
+    # --- Table 4: memory-policy / component comparison ---
     s16 = AGG["stage16_component_ablations"]
-    seeds16 = s16["arms"]["reference_full"]["seeds"]
-    rows = [["Policy / arm & Act. params & Raw Top-1 & Coverage & "
+    rows = [["Memory / readout policy & Act. params & Raw Top-1 & Coverage & "
              "$\\tocr$ & ACC & BWT \\\\"]]
     for a_name in ["reference_full", "no_memory", "budget_hebbian",
                    "hopfield_fifo", "hopfield_all_slots", "cosine_top1",
@@ -157,109 +233,104 @@ def main() -> None:
         if not a:
             continue
         m = a["metrics"]
-        rows.append([f"{tt(a_name)} & "
+        rows.append([f"{lab(a_name)} & "
                      f"{a['active_params']:,} & {fm(m['raw_top1'])} & "
                      f"{fm(m['coverage'])} & {fm(m['covered_top1'])} & "
                      f"{fm(m['acc'])} & {fm(m['bwt'])} \\\\"])
     L += header(
-        "Controlled memory-policy comparison on WN18RR (relation-aware dense "
-        "pathway, context $t=200$; reference = \\texttt{sw\\_etem\\_base} "
-        "from \\texttt{exp14}). FIFO exceeds competitive allocation.",
-        "tab:auto_memory_policies", "lcrcccrr", rows,
-        "Five seeds (42--46) for every arm, including capacity, rank, "
-        "and constant-blend sweep points.")
+        "Controlled episodic-memory and readout ablations on WN18RR "
+        "(relation-aware pathway, context length $t=200$). FIFO allocation "
+        "exceeds competitive allocation.",
+        "tab:memory_policies", "lcrccrr", rows,
+        "All arms share identical episodic-memory float budgets; ACC and BWT "
+        "summarise continual retention (see Section~\\ref{sec:setup}).")
 
     # --- Tables 5 & 6: sparsity comparison ---
-    for bench, key, arm_names, cfg in [
-        ("WN18RR (relation-blind)", "stage10_wn18rr",
+    for bench, key, label, arm_names in [
+        ("WN18RR (relation-blind)", "stage10_wn18rr", "tab:sparsity_wn18rr",
          ["vanilla_tem", "sw_tem", "random_sparse_tem",
-          "engram_tem", "sw_etem", "random_sparse_etem"],
-         "configs/exp10_wn18rr.yaml"),
-        ("FB15k-237", "stage12b_fb15k237",
+          "engram_tem", "sw_etem", "random_sparse_etem"]),
+        ("FB15k-237", "stage12b_fb15k237", "tab:sparsity_fb15k237",
          ["vanilla_tem", "sw_etem", "random_sparse_etem",
-          "engram_tem", "sw_etem_full"],
-         "configs/exp12b_fb15k237.yaml"),
+          "engram_tem", "sw_etem_full"]),
     ]:
-        rows = [["Arm & Act. params & Rel. params & "
+        rows = [["Configuration & Act. params & Rel. params & "
                  "Raw Top-1 & $\\tocr$ & ACC & BWT \\\\"]]
         for a_name in arm_names:
             a = arm(key, a_name)
             m = a["metrics"]
             rp = f"{a['rel_params']:,}" if a.get("rel_params") else "---"
-            rows.append([f"{tt(a_name)} & "
+            rows.append([f"{lab(a_name)} & "
                          f"{a['active_params']:,} & {rp} & "
                          f"{fm(m['raw_top1'])} & {fm(m['covered_top1'])} & "
                          f"{fm(m['acc'])} & {fm(m['bwt'])} \\\\"])
-        L += header(f"Sparsity and topology control: {bench} "
-                    f"({tt(cfg)}).",
-                    f"tab:auto_sparsity_{key}", "lrrccrr", rows,
-                    "Five seeds (42--46); WS vs density-matched "
-                    "random sparse isolates topology at fixed density.")
+        L += header(f"Sparsity and topology control: {bench}.",
+                    label, "lrrccrr", rows,
+                    "Sparse and density-matched random-sparse masks isolate "
+                    "wiring pattern at fixed density "
+                    "($\\rho = 0.125$).")
 
-    # --- Table 7: calibration (primary vs diagnostic seed sets) ---
+    # --- Table 7: gate calibration ---
     cal = AGG["stage17_calibration"]
-    rows = [["Arm & AUC$_{cov}$ & AUC$_{hit}$ & "
+    rows = [["Condition & AUC$_{cov}$ & AUC$_{hit}$ & "
              "ECE & Brier & Corr & AURC \\\\"]]
-    cal_seeds = []
-    for bench, a_name in [("stage10_wn18rr", "sw_etem"),
-                          ("stage13_wn18rr", "sw_etem"),
-                          ("stage13_wn18rr", "engram_tem"),
-                          ("stage14_wn18rr", "sw_etem_base"),
-                          ("stage13_wn18rr", "hopfield_transformer"),
-                          ("stage10_wn18rr", "sw_tem"),
-                          ("stage10_wn18rr", "vanilla_tem")]:
-        rec = cal[bench][a_name]
-        c = rec["calibration"]
-        cal_seeds.append(len(rec["seeds"]))
-        tag = {"stage10_wn18rr": "S10", "stage13_wn18rr": "S13",
-               "stage14_wn18rr": "S14"}[bench]
-        rows.append([f"{tt(a_name)} ({tag}) & "
+    for bench, a_name, desc in [
+        ("stage10_wn18rr", "sw_etem", "SE-TEM (rel.-blind, primary)"),
+        ("stage13_wn18rr", "sw_etem", "SE-TEM (rel.-blind, baseline suite)"),
+        ("stage13_wn18rr", "engram_tem", "Dense TEM + episodic"),
+        ("stage14_wn18rr", "sw_etem_base", "SE-TEM (rel.-aware)"),
+        ("stage13_wn18rr", "hopfield_transformer", "Hopfield Transformer"),
+        ("stage10_wn18rr", "sw_tem", "Sparse TEM (Hebbian)"),
+        ("stage10_wn18rr", "vanilla_tem", "Dense TEM (Hebbian)"),
+    ]:
+        c = cal[bench][a_name]["calibration"]
+        rows.append([f"{desc} & "
                      f"{fm(c['auroc_cov'])} & {fm(c['auroc_hit'])} & "
                      f"{fm(c['ece_alpha'])} & {fm(c['brier_alpha'])} & "
                      f"{fm(c['alpha_acc_corr'])} & {fm(c['aurc'])} \\\\"])
     L += header(
-        "Confidence-gate calibration (WN18RR, pooled over five seeds 42--46).",
-        "tab:auto_calibration", "lccccccc", rows,
-        "The gate separates covered from uncovered queries far better than "
-        "hit from miss; high ECE indicates miscalibration as a correctness "
-        "probability.", tabcolsep=1)
+        "Confidence-gate calibration on WN18RR (five-seed pooled "
+        "predictions).",
+        "tab:calibration", "lcccccc", rows,
+        "AUC$_{cov}$ separates covered from uncovered queries; AUC$_{hit}$ "
+        "separates correct from incorrect predictions. High ECE shows the "
+        "gate is not calibrated as a correctness probability.",
+        tabcolsep=1)
 
-    # --- Table 8: standard KGE baselines (single-seed descriptive) ---
-    rows = [["Dataset & Model & Params & Emb MB & MRR & Hits@1 & Hits@3 & "
+    # --- Table 8: standard KGE baselines (separate protocol) ---
+    rows = [["Dataset & Model & Params & Emb. MB & MRR & Hits@1 & Hits@3 & "
              "Hits@10 \\\\"]]
     for ds, models in AGG["stage18_kge_baselines"].items():
         for model, a in models.items():
             m = a["metrics"]
-            rows.append([f"{ds} & {tt(model)} & {a['n_params']:,} & "
+            rows.append([f"{DATASET_LABEL.get(ds, ds)} & {lab(model)} & "
+                         f"{a['n_params']:,} & "
                          f"{a['embedding_storage_mb']:.2f} & "
                          f"{fm(m['mrr'])} & {fm(m['hits@1'])} & "
                          f"{fm(m['hits@3'])} & {fm(m['hits@10'])} \\\\"])
     L += header(
-        "Standard KGE baselines, filtered protocol (mean $\\pm$ SD over five "
-        "seeds 42--46; separate from the continual retrieval evaluation).",
-        "tab:auto_kge", "llcrcccc", rows,
-        "Reimplemented baselines; not numerically comparable to "
-        "conditioned Top-1.")
+        "Standard filtered knowledge-graph embedding baselines under the "
+        "conventional static link-prediction protocol (separate from the "
+        "continual retrieval evaluation).",
+        "tab:kge", "llcrcccc", rows,
+        "Reimplemented baselines; these metrics are not numerically "
+        "comparable to covered-query Top-1.")
 
-    # --- Table 9: measured efficiency (single seed / device) ---
+    # --- Tables 9 & 10: measured efficiency, split into two logical parts ---
     e = AGG["stage19_efficiency"]
-    rows = [["Model & Stored MB & Params & Active & Impl FLOPs/step & "
-             "Query ms & Retrieval $\\mu$s & Update $\\mu$s \\\\"]]
+    cap_rows = [["Configuration & Stored MB & Params & Active & "
+                 "Impl. FLOPs/step \\\\"]]
+    lat_rows = [["Configuration & Query ms & Retrieval $\\mu$s & "
+                 "Update $\\mu$s \\\\"]]
     for name, r in e["models"].items():
-        st = r["storage"]
         sd = e.get("models_sd", {}).get(name, {})
-        def get(path):
-            cur = r
-            for k in path.split("/"):
-                cur = cur.get(k) if isinstance(cur, dict) else None
-            return cur
-        def get_sd(path):
-            cur = sd
+        def get(path, d):
+            cur = d
             for k in path.split("/"):
                 cur = cur.get(k) if isinstance(cur, dict) else None
             return cur
         def num(path, nd=3, with_sd=True):
-            v, sv = get(path), get_sd(path)
+            v, sv = get(path, r), get(path, sd)
             if v is None or (isinstance(v, float) and v != v):
                 return "---"
             if isinstance(v, int) or (isinstance(v, float) and v.is_integer()
@@ -269,53 +340,78 @@ def main() -> None:
             if with_sd and isinstance(sv, (int, float)) and sv == sv:
                 t += f"$\\pm${sv:.{nd}f}"
             return t
-        rows.append([f"{tt(name)} & {num('storage/total_mb')} & "
-                     f"{num('storage/total_params', 0, False)} & "
-                     f"{num('storage/active_params', 0, False)} & "
-                     f"{num('flops_per_step', 0, False)} & "
-                     f"{num('query_step_ms')} & "
-                     f"{num('retrieval_us', 1)} & "
-                     f"{num('memory_update_us', 1)} \\\\"])
+        cap_rows.append([f"{lab(name)} & {num('storage/total_mb')} & "
+                         f"{num('storage/total_params', 0, False)} & "
+                         f"{num('storage/active_params', 0, False)} & "
+                         f"{num('flops_per_step', 0, False)} \\\\"])
+        lat_rows.append([f"{lab(name)} & {num('query_step_ms')} & "
+                         f"{num('retrieval_us', 1)} & "
+                         f"{num('memory_update_us', 1)} \\\\"])
     L += header(
-        "Measured efficiency (mean $\\pm$ SD over five seeds 42--46, RTX 4050 "
-        "Laptop). Dense masked implementation: active counts are capacity "
-        "metrics, not achieved FLOPs or latency savings.",
-        "tab:auto_efficiency", "lrrrcrrr", rows,
-        "Impl FLOPs count observed matrix products and elementwise ops; "
-        "\\texttt{cap\\_slots\\_*} varies episodic memory capacity; "
-        "factorised pathways materialise $W_r$ per step.")
+        "Measured storage, active capacity and implemented operation counts "
+        "on an RTX 4050 Laptop GPU (mean $\\pm$ SD over five seeds). Active "
+        "parameters are capacity metrics, not achieved FLOP savings.",
+        "tab:efficiency_capacity", "lrrrc", cap_rows,
+        "Capacity rows vary episodic slots; low-rank relation rows "
+        "materialise $W_r$ per step.")
+    L += header(
+        "Measured per-step query latency and episodic memory operation time "
+        "on the same device (mean $\\pm$ SD over five seeds).",
+        "tab:efficiency_latency", "lrrr", lat_rows,
+        "The dense masked implementation performs dense products, so active "
+        "parameter reductions do not translate into latency savings here.")
 
     OUT.write_text("\n".join(L))
     print(f"wrote {OUT} ({len(L)} lines)")
 
-    # --- Appendix: full per-arm tables for every benchmark key ---
+    # --- Appendix: full per-arm results, logically grouped longtables ---
     A = ["% Auto-generated appendix tables from results/aggregated_tables.json",
          "% Regenerate with aggregate_results.py then generate_paper_tables.py", ""]
-    keys = [
-        "stage10_wn18rr", "stage11_complex_grid_object",
-        "stage11_complex_grid_doorway", "stage11_complex_grid_doorway_strict",
-        "stage12a_royal_pedigrees", "stage12b_fb15k237",
-        "stage13_grid_revealed", "stage13_grid_strict", "stage13_wn18rr",
-        "stage14_trees", "stage14_wn18rr", "stage16_component_ablations",
+    groups = [
+        ("Spatial grid-world conditions", "tab:app_spatial", [
+            ("stage13_grid_revealed", "$10\\times10$ grid, revealed context walk", 144),
+            ("stage13_grid_strict", "$10\\times10$ grid, strict context walk", 144),
+            ("stage11_complex_grid_object", "Four-room grid, object-location queries", 20),
+            ("stage11_complex_grid_doorway", "Four-room grid, revealed doorway walk", 64),
+            ("stage11_complex_grid_doorway_strict", "Four-room grid, strict doorway walk", 64),
+        ]),
+        ("Relational-graph conditions", "tab:app_relational", [
+            ("stage14_trees", "Hierarchical family trees", 144),
+            ("stage12a_royal_pedigrees", "Royal pedigrees", 1007),
+            ("stage10_wn18rr", "WN18RR, relation-blind", 1627),
+            ("stage12b_fb15k237", "FB15k-237", 2322),
+            ("stage13_wn18rr", "WN18RR, fair-baseline suite", 1627),
+        ]),
+        ("Architectural variants and component ablations", "tab:app_variants", [
+            ("stage14_trees", "Family trees, architectural variants", 144),
+            ("stage14_wn18rr", "WN18RR, architectural variants", 1627),
+            ("stage16_component_ablations", "WN18RR, memory/rank/capacity ablations", 1627),
+        ]),
     ]
-    for key in keys:
-        b = AGG.get(key)
-        if not b:
-            continue
-        rows = [["Arm & Act. params & Raw Top-1 & Coverage & "
-                 "$\\tocr$ & ACC & BWT \\\\"]]
-        for a_name, a in b["arms"].items():
-            m = a["metrics"]
-            rows.append([f"{tt(a_name)} & "
-                         f"{a['active_params']:,} & "
-                         f"{fm(m['raw_top1'])} & {fm(m['coverage'])} & "
-                         f"{fm(m['covered_top1'])} & {fm(m['acc'])} & "
-                         f"{fm(m['bwt'])} \\\\"])
-        A += header(f"Full per-arm results: {tt(key)} "
-                    f"($n={next(iter(b['arms'].values()))['n_queries']:,}$ "
-                    "queries; raw metrics).",
-                    f"tab:app_{key}", "lcrccrr", rows,
-                    "Five seeds (42--46) for every arm.", tabcolsep=2)
+    cols = "lcrccrr"
+    for title, label, parts in groups:
+        rows = [["Condition / configuration & Act. params & Raw Top-1 & "
+                 "Coverage & $\\tocr$ & ACC & BWT \\\\"]]
+        for key, desc, nq in parts:
+            b = AGG.get(key)
+            if not b:
+                continue
+            rows.append([f"\\multicolumn{{7}}{{@{{}}l}}{{\\textit{{{desc}}} "
+                         f"($n={nq:,}$ queries)}} \\\\"])
+            rows.append(["\\cmidrule(l){1-7}"])
+            for a_name, a in b["arms"].items():
+                m = a["metrics"]
+                rows.append([f"{lab(a_name)} & "
+                             f"{a['active_params']:,} & "
+                             f"{fm(m['raw_top1'])} & {fm(m['coverage'])} & "
+                             f"{fm(m['covered_top1'])} & {fm(m['acc'])} & "
+                             f"{fm(m['bwt'])} \\\\"])
+        A += header("Full per-arm results: " + title + ".",
+                    label, cols, rows,
+                    "Mean $\\pm$ SD over five random seeds; derived "
+                    "directly from raw per-seed results "
+                    "(see Section~\\ref{sec:setup}).",
+                    tabcolsep=2, longtable=True)
     app_out = ROOT / "agent" / "docs" / "paper_appendix_tables.tex"
     app_out.write_text("\n".join(A))
     print(f"wrote {app_out} ({len(A)} lines)")

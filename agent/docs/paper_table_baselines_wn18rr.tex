@@ -1,0 +1,24 @@
+\begin{table}[!ht]
+\centering
+\small
+\caption{Continual-learning baseline comparison: WN18RR, relation-blind.}
+\label{tab:baselines_wn18rr}
+\setlength{\tabcolsep}{2pt}
+\scriptsize
+\begin{tabular}{lcrccrr}
+\toprule
+Architecture & Act. params & Raw Top-1 & Coverage & $\tocr$ & ACC & BWT \\
+\midrule
+Dense TEM + episodic & 98,306 & 0.0572$\pm$0.0086 & 0.0624$\pm$0.0197 & 0.4117$\pm$0.0886 & 0.0502$\pm$0.0090 & -0.0109$\pm$0.0051 \\
+GRU + EWC & 33,280 & 0.0286$\pm$0.0087 & 0.0624$\pm$0.0197 & 0.0424$\pm$0.0621 & 0.0227$\pm$0.0077 & -0.0592$\pm$0.0182 \\
+GRU & 33,280 & 0.0336$\pm$0.0048 & 0.0624$\pm$0.0197 & 0.0489$\pm$0.0524 & 0.0283$\pm$0.0048 & -0.0711$\pm$0.0223 \\
+Hopfield Transformer & 1,218,370 & 0.0258$\pm$0.0036 & 0.0624$\pm$0.0197 & 0.0622$\pm$0.0515 & 0.0207$\pm$0.0029 & -0.0694$\pm$0.0092 \\
+SE-TEM (rel.-blind) & 40,962 & 0.0597$\pm$0.0079 & 0.0624$\pm$0.0197 & 0.4444$\pm$0.0625 & 0.0523$\pm$0.0070 & -0.0089$\pm$0.0040 \\
+Transformer + replay & 108,032 & 0.0654$\pm$0.0143 & 0.0624$\pm$0.0197 & 0.0631$\pm$0.0566 & 0.0582$\pm$0.0113 & -0.0248$\pm$0.0212 \\
+Transformer & 108,032 & 0.0376$\pm$0.0164 & 0.0624$\pm$0.0197 & 0.0155$\pm$0.0098 & 0.0323$\pm$0.0154 & -0.0621$\pm$0.0326 \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+{\footnotesize Shares coverage and covered-query Top-1 with the primary relation-blind condition.}
+\end{table}
+

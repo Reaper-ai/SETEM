@@ -1,0 +1,25 @@
+\begin{table}[!ht]
+\centering
+\small
+\caption{Controlled episodic-memory and readout ablations on WN18RR (relation-aware pathway, context length $t=200$). FIFO allocation exceeds competitive allocation.}
+\label{tab:memory_policies}
+\setlength{\tabcolsep}{2pt}
+\scriptsize
+\begin{tabular}{lcrccrr}
+\toprule
+Memory / readout policy & Act. params & Raw Top-1 & Coverage & $\tocr$ & ACC & BWT \\
+\midrule
+Competitive (reference) & 229,378 & 0.0551$\pm$0.0125 & 0.0624$\pm$0.0197 & 0.4495$\pm$0.0803 & 0.0479$\pm$0.0101 & -0.0111$\pm$0.0046 \\
+No episodic memory & 229,378 & 0.0296$\pm$0.0039 & 0.0624$\pm$0.0197 & 0.0394$\pm$0.0561 & 0.0234$\pm$0.0031 & -0.0409$\pm$0.0046 \\
+Budget-matched Hebbian & 229,378 & 0.0300$\pm$0.0038 & 0.0624$\pm$0.0197 & 0.0394$\pm$0.0561 & 0.0237$\pm$0.0030 & -0.0416$\pm$0.0062 \\
+FIFO allocation & 229,378 & 0.0953$\pm$0.0160 & 0.0624$\pm$0.0197 & 0.5614$\pm$0.0854 & 0.0944$\pm$0.0197 & 0.0083$\pm$0.0169 \\
+All-slot Hopfield readout & 229,378 & 0.0572$\pm$0.0146 & 0.0624$\pm$0.0197 & 0.4714$\pm$0.0707 & 0.0502$\pm$0.0111 & -0.0080$\pm$0.0055 \\
+Cosine top-1 readout & 229,378 & 0.0535$\pm$0.0068 & 0.0624$\pm$0.0197 & 0.4726$\pm$0.0632 & 0.0472$\pm$0.0055 & -0.0042$\pm$0.0044 \\
+No gate (fixed blend) & 229,378 & 0.0329$\pm$0.0071 & 0.0624$\pm$0.0197 & 0.1003$\pm$0.0575 & 0.0261$\pm$0.0059 & -0.0368$\pm$0.0075 \\
+No scale matching & 229,378 & 0.0450$\pm$0.0026 & 0.0624$\pm$0.0197 & 0.0533$\pm$0.0485 & 0.0344$\pm$0.0018 & -0.0510$\pm$0.0037 \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+{\footnotesize All arms share identical episodic-memory float budgets; ACC and BWT summarise continual retention (see Section~\ref{sec:setup}).}
+\end{table}
+

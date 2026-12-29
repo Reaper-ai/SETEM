@@ -1,0 +1,36 @@
+\begin{table}[!ht]
+\centering
+\small
+\caption{Measured storage, active capacity and implemented operation counts on an RTX 4050 Laptop GPU (mean $\pm$ SD over five seeds). Active parameters are capacity metrics, not achieved FLOP savings.}
+\label{tab:efficiency_capacity}
+\setlength{\tabcolsep}{2pt}
+\scriptsize
+\begin{tabular}{lrrrc}
+\toprule
+Configuration & Stored MB & Params & Active & Impl. FLOPs/step \\
+\midrule
+Capacity: 1024 slots & 1.884$\pm$0.000 & 98,306 & 40,962 & 264,967 \\
+Capacity: 128 slots & 0.782$\pm$0.000 & 98,306 & 40,962 & 264,967 \\
+Capacity: 256 slots & 0.940$\pm$0.000 & 98,306 & 40,962 & 264,967 \\
+Capacity: 512 slots & 1.254$\pm$0.000 & 98,306 & 40,962 & 264,967 \\
+Capacity: 64 slots & 0.704$\pm$0.000 & 98,306 & 40,962 & 264,967 \\
+Dense TEM + episodic & 0.940$\pm$0.000 & 98,306 & 98,306 & 264,967 \\
+Dense TEM (Hebbian) & 0.688$\pm$0.000 & 98,306 & 98,306 & 295,879 \\
+GRU & 0.127$\pm$0.000 & 33,280 & 33,280 & 16,384 \\
+Hopfield Transformer & 4.962$\pm$0.000 & 1,218,370 & 1,218,370 & 68,103 \\
+Random-sparse + episodic & 0.940$\pm$0.000 & 98,306 & 41,018 & 264,967 \\
+Low-rank relations ($r=128$) & 1.201$\pm$0.000 & 166,786 & 109,442 & 17,074,951 \\
+Low-rank relations ($r=16$) & 0.972$\pm$0.000 & 106,866 & 49,522 & 2,366,215 \\
+Low-rank relations ($r=32$) & 1.005$\pm$0.000 & 115,426 & 58,082 & 4,467,463 \\
+Low-rank relations ($r=64$) & 1.070$\pm$0.000 & 132,546 & 75,202 & 8,669,959 \\
+Random low-rank ($r=64$) & 1.070$\pm$0.000 & 132,546 & 75,258 & 8,669,959 \\
+Low-rank relations ($r=8$) & 0.956$\pm$0.000 & 102,586 & 45,242 & 1,315,591 \\
+Full relation pathway & 6.690$\pm$0.000 & 1,605,634 & 229,378 & 264,967 \\
+SE-TEM (rel.-blind) & 0.940$\pm$0.000 & 98,306 & 40,962 & 264,967 \\
+Transformer & 0.412$\pm$0.000 & 108,032 & 108,032 & --- \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+{\footnotesize Capacity rows vary episodic slots; low-rank relation rows materialise $W_r$ per step.}
+\end{table}
+
