@@ -88,3 +88,18 @@ Raw metrics always live under `results/stage*/**/*_seed*/results.json`;
 - Documented topology-mask provenance for seeds 45--46 (mask seed 45 vs
   42 at identical degree/density) in `result_audit.md` and paper appendix.
 - Recompiled `paper/paper.pdf`: 14 pages, zero warnings/errors.
+
+## 2026-12-29 — Uniform five-seed rerun (mask seed 42 everywhere)
+- User rejected the topology-mask provenance caveat; instead reran seeds
+  45/46 from canonical five-seed configs so `seeds[0]=42` yields an
+  identical topology mask for all five seeds.
+- Verified uniform `sigma_sw` across seeds 42--46: Stage 11 `3.4278`,
+  Stage 13 `3.6477`, Stage 14 `3.6477`; Stage 12a completed with the
+  canonical five-seed config.
+- Chain stopped cleanly after Step 14 at user request (`STOPPED AFTER STEP
+  14`); resumed `--phase remaining` to complete Step 16 (7 multi-seed
+  arms seeds 45/46 + 8 sweep arms seeds 42--46), five-seed calibration
+  (Step 17), five-seed KGE (Step 18), and five-seed efficiency (Step 19).
+- Removed the provenance caveat from `paper/paper.tex`, `paper_tables.tex`,
+  and `result_audit.md`; removed the `Seeds` column from all main and
+  appendix tables; all metrics now mean $\pm$ SD over five seeds 42--46.

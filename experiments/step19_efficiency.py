@@ -303,10 +303,49 @@ def measure_train_seconds(model, x_seq, device, n_epochs=2):
     return (time.perf_counter() - t0) / n_epochs
 
 
-def main():
-    device = get_device()
-    OUT.mkdir(parents=True, exist_ok=True)
-    torch.manual_seed(42)
+
+SEEDS = [42, 43, 44, 45, 46]
+
+
+def _num_leaves(d, prefix=""):
+    out = {}
+    for k, v in d.items():
+        key = f"{prefix}/{k}" if prefix else k
+        if isinstance(v, dict):
+            out.update(_num_leaves(v, key))
+        elif isinstance(v, (int, float)) and not isinstance(v, bool):
+            out[key] = float(v)
+    return out
+
+
+def _put_num(d, key, val):
+    parts = key.split("/")
+    cur = d
+    for p in parts[:-1]:
+        cur = cur.setdefault(p, {})
+    cur[parts[-1]] = val
+
+
+def aggregate_seeds(per_seed):
+    """Return (mean-structure, sd-structure) over seed runs."""
+    names = sorted(set.intersection(*(set(v) for v in per_seed.values())))
+    mean_m, sd_m = {}, {}
+    for name in names:
+        leaves = [_num_leaves(per_seed[s][name]) for s in per_seed]
+        keys = set.intersection(*(set(l) for l in leaves))
+        mean_m[name], sd_m[name] = {}, {}
+        for k in sorted(keys):
+            vals = [l[k] for l in leaves]
+            mean_v = sum(vals) / len(vals)
+            sd_v = (sum((v - mean_v) ** 2 for v in vals)
+                    / (len(vals) - 1)) ** 0.5 if len(vals) > 1 else 0.0
+            _put_num(mean_m[name], k, mean_v)
+            _put_num(sd_m[name], k, sd_v)
+    return mean_m, sd_m
+
+
+def measure_for_seed(seed, device, OUT):
+    torch.manual_seed(seed)
     exp13 = load_config(str(ROOT / "configs" / "exp13_continual_baselines.yaml"))
     exp14 = load_config(str(ROOT / "configs" / "exp14_tem_variations.yaml"))
     b13 = exp13["wn18rr"]
@@ -332,7 +371,7 @@ def main():
             normalize_pred=tem_cfg["normalize_pred"],
             readout_mode=tem_cfg["readout_mode"],
             scale_match=tem_cfg["scale_match"],
-            proj_type="linear", seed=42,
+            proj_type="linear", seed=seed,
         )
         base.update(kw)
         return place(TEMCore(**base), device)
@@ -366,7 +405,7 @@ def main():
         memory_hint_weight=tem_cfg["memory_hint_weight"],
         normalize_pred=tem_cfg["normalize_pred"],
         readout_mode=tem_cfg["readout_mode"],
-        scale_match=tem_cfg["scale_match"], seed=42), device)
+        scale_match=tem_cfg["scale_match"], seed=seed), device)
 
     # relation-aware variants (WN18RR n_relations=23, rank sweep)
     n_rel = 23
@@ -459,11 +498,23 @@ def main():
                 rec["train_seconds_per_epoch"] * 100)
         results[name] = rec
 
+    return results
+
+
+def main():
+    device = get_device()
+    OUT.mkdir(parents=True, exist_ok=True)
+    per_seed = {}
+    for seed in SEEDS:
+        print(f"[efficiency] seed {seed}", flush=True)
+        per_seed[str(seed)] = measure_for_seed(seed, device, OUT)
+    mean_m, sd_m = aggregate_seeds(per_seed)
     summary = {
         "device": str(device),
         "device_name": torch.cuda.get_device_name(0) if device.type == "cuda" else "cpu",
-        "n_g": n_g, "n_x": n_x, "n_relations": n_rel,
-        "seed": 42,
+        "n_g": 256, "n_x": 64, "n_relations": 23,
+        "seeds": SEEDS, "n_seeds": len(SEEDS),
+        "per_seed": per_seed,
         "note": ("Current TEMCore stores W_a as a dense masked (n_g,n_g) "
                  "tensor and materialises the factorized relation matrix "
                  "W_r per step; active_params and active_step_flops_analytic "
@@ -472,10 +523,11 @@ def main():
                  "used. Stored MB, measured implementation FLOPs (matrix "
                  "products + elementwise ops), and latency are actual costs. "
                  "Stored MB counts parameters + buffers + memory tensors."),
-        "models": results,
+        "models": mean_m,
+        "models_sd": sd_m,
     }
     (OUT / "efficiency.json").write_text(json.dumps(summary, indent=1))
-    print(json.dumps(summary, indent=1))
+    print(f"efficiency complete: {len(SEEDS)} seeds, {len(mean_m)} models")
 
 
 if __name__ == "__main__":

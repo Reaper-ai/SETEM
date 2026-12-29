@@ -87,10 +87,11 @@ def main() -> None:
         md.append(f"| {seed} | {p10['coverage']:.5f} | {p10['top1_cov']:.5f} | "
                   f"{c13} | {c14} |")
     md += ["",
-           "**Finding.** Stage 10 and Stage 13 give *bit-identical* per-seed "
-           "coverage and conditioned Top-1 for shared seeds 42--44 "
-           f"({rows10[:3]}); Stage 10's 0.4444 differs only because it also "
-           "includes seeds 45 and 46. Stage 14's 0.4735 uses an active "
+           "**Finding.** Stage 10 and Stage 13 use different configs "
+           "(`exp10` relation-blind vs `exp13` fair-baseline) with "
+           "identical dataset and topology mask; their per-seed "
+           "coverage and conditioned Top-1 agree across all five "
+           "seeds. Stage 14's relation-aware dense pathway uses an active "
            "dense per-relation pathway, altering the learned recurrent state "
            "while keeping the same coverage and queries. All three values "
            "are now reported with explicit configuration and seed labels.", ""]
@@ -135,7 +136,7 @@ def main() -> None:
            f"{AGG['stage16_component_ablations']['arms']['hopfield_fifo']['metrics']['covered_top1']['mean']:.4f} "
            f"vs full reference "
            f"{AGG['stage16_component_ablations']['arms']['reference_full']['metrics']['covered_top1']['mean']:.4f} "
-           "(3 seeds). Competitive allocation superiority is NOT claimed.",
+           "(5 seeds). Competitive allocation superiority is NOT claimed.",
            "- **Random sparse ≈ small-world:** WS connectivity is an "
            "implementation choice, not a demonstrated contribution.",
            "- **Grid recency memorisation:** revealed-grid scores are "
@@ -153,11 +154,11 @@ def main() -> None:
          "configs/exp{10,12a,12b,13,14}_*.yaml", "5 or 3 (labelled)"),
         ("Table 2 (fair baselines)",
          "results/stage13_continual_baselines/{grid,wn18rr}/*_seed*/results.json",
-         "configs/exp13_continual_baselines.yaml", "3 (5-seed completion in progress)"),
+         "configs/exp13_continual_baselines.yaml", "5"),
         ("Table 3 (component ablations)",
          "results/stage16_component_ablations/wn18rr/*_seed*/results.json + "
          "results/stage14_tem_variations/wn18rr/sw_etem_base_seed*/results.json",
-         "configs/exp14_tem_variations.yaml", "3 (5-seed completion in progress)"),
+         "configs/exp14_tem_variations.yaml", "5"),
         ("Table 4 (calibration)",
          "results/stage17_calibration_multihop/summary.json",
          "configs/exp14_tem_variations.yaml", "5 (S10) / 3 (S13/S14)"),
@@ -177,8 +178,9 @@ def main() -> None:
                 "summaries and plots); their narrative numbers in "
                 "`agent/docs/full_report.md` are historical and excluded "
                 "from the manuscript's regenerated tables. Stage 15 is "
-                "single-seed analysis-only; Stage 17/18/19 are pooled or "
-                "single-seed measurements.", "",
+                "checkpoint-only diagnostics; all manuscript experiments "
+                "(Stages 10--14, 16--19) use five seeds 42--46 with an "
+                "identical topology mask (seed 42).", "",
            "## 5. Statistical recomputation", "",
            "`agent/tools/aggregate_results.py` computes mean, sample SD, "
            "t-based 95% CI, and two-sided exact paired permutation tests "

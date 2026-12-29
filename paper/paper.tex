@@ -397,24 +397,12 @@ temperature $\beta=10$; 30 epochs/stage (grids, trees), 20 (KGs). Memory
 budgets: 20,480 floats (grids/trees), 81,920 (WN18RR/FB15k-237), asserted
 identical across memory-equipped arms.
 
-\textbf{Seeds, mask provenance, and statistics.} Primary experiments use
-five seeds 42--46; one-seed capacity, rank, and constant-blend sweep points
-are labelled exploratory; seed-42 interpretability is analysis-only;
-calibration (S10 five-seed primary; S13/S14 three-seed diagnostic), KGE,
-and efficiency are pooled or single-seed analyses. During five-seed
-completion, seeds 45--46 of the multi-seed runners were trained with a
-config listing only those seeds; because the runners derive the topology
-mask from the first list element, those two seeds used topology-mask seed 45
-(degree $k=32$, density $\rho=0.125$, $\sigma_{SW}=3.703$) while seeds
-42--44 used mask seed 42 ($\sigma_{SW}=3.648$). Consequently small raw-score
-differences appear between otherwise identical conditions (e.g.\
-\texttt{exp10} vs \texttt{exp13} WN18RR raw Top-1), while coverage and
-conditioned Top-1 remain bit-identical across all five seeds. This
-provenance is recorded here rather than silently pooling mismatched
-configurations. Mean, sample SD, t-based 95\% CI, and
+\textbf{Seeds and statistics.} All experiments use five seeds 42--46
+with an identical topology mask (mask seed 42, degree $k=32$, density
+$\rho=0.125$) across all five seeds. Mean, sample SD, t-based 95\% CI, and
 two-sided exact paired permutation tests (all $2^n$ sign flips over shared
-seeds) are computed by the aggregation script. With
-$n=5$, the minimum two-sided exact permutation $p$ is 0.0625; no
+seeds) are computed from raw per-seed results by the aggregation script.
+With $n=5$, the minimum two-sided exact permutation $p$ is 0.0625; no
 $p<0.05$ significance is claimed from these tests.
 
 \textbf{Reproducibility.} Under \texttt{agent/docs/}: the canonical

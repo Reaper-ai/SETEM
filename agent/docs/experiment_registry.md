@@ -1,6 +1,6 @@
 # Experiment registry
 
-Code version: `e7ef31a`. Intended primary seed standard: [42, 43, 44, 45, 46] (five seeds).
+Code version: `61e7743`. Intended primary seed standard: [42, 43, 44, 45, 46] (five seeds).
 
 Generated from raw per-seed `results.json` by `agent/tools/build_experiment_registry.py`. Full row-level manifest: `experiment_registry.csv`.
 
@@ -66,25 +66,24 @@ Generated from raw per-seed `results.json` by `agent/tools/build_experiment_regi
 | stage14_tem_variations | wn18rr | sw_etem_gk_sparse | 42,43,44,45,46 | — | complete |
 | stage16_component_ablations | wn18rr | budget_hebbian | 42,43,44,45,46 | — | complete |
 | stage16_component_ablations | wn18rr | cosine_top1 | 42,43,44,45,46 | — | complete |
-| stage16_component_ablations | wn18rr | fixed_blend_0.5 | 42 | 43,44,45,46 | needs 43,44,45,46 |
+| stage16_component_ablations | wn18rr | fixed_blend_0.5 | 42,43,44,45,46 | — | complete |
 | stage16_component_ablations | wn18rr | hopfield_all_slots | 42,43,44,45,46 | — | complete |
 | stage16_component_ablations | wn18rr | hopfield_fifo | 42,43,44,45,46 | — | complete |
 | stage16_component_ablations | wn18rr | no_gate_additive | 42,43,44,45,46 | — | complete |
 | stage16_component_ablations | wn18rr | no_memory | 42,43,44,45,46 | — | complete |
 | stage16_component_ablations | wn18rr | no_scale_match | 42,43,44,45,46 | — | complete |
-| stage16_component_ablations | wn18rr | rank_128 | 42 | 43,44,45,46 | needs 43,44,45,46 |
-| stage16_component_ablations | wn18rr | rank_16 | 42 | 43,44,45,46 | needs 43,44,45,46 |
-| stage16_component_ablations | wn18rr | rank_32 | 42 | 43,44,45,46 | needs 43,44,45,46 |
-| stage16_component_ablations | wn18rr | rank_8 | 42 | 43,44,45,46 | needs 43,44,45,46 |
-| stage16_component_ablations | wn18rr | slots_128 | 42 | 43,44,45,46 | needs 43,44,45,46 |
-| stage16_component_ablations | wn18rr | slots_512 | 42 | 43,44,45,46 | needs 43,44,45,46 |
-| stage16_component_ablations | wn18rr | slots_64 | 42 | 43,44,45,46 | needs 43,44,45,46 |
+| stage16_component_ablations | wn18rr | rank_128 | 42,43,44,45,46 | — | complete |
+| stage16_component_ablations | wn18rr | rank_16 | 42,43,44,45,46 | — | complete |
+| stage16_component_ablations | wn18rr | rank_32 | 42,43,44,45,46 | — | complete |
+| stage16_component_ablations | wn18rr | rank_8 | 42,43,44,45,46 | — | complete |
+| stage16_component_ablations | wn18rr | slots_128 | 42,43,44,45,46 | — | complete |
+| stage16_component_ablations | wn18rr | slots_512 | 42,43,44,45,46 | — | complete |
+| stage16_component_ablations | wn18rr | slots_64 | 42,43,44,45,46 | — | complete |
 
-Total valid experiment-seed runs: 323; arms with missing seeds: 8
+Total valid experiment-seed runs: 355; arms with missing seeds: 0
 
 ## Notes
 
-- `stage15_interpretability` is seed-42 analysis-only.
-- `stage17/18/19` are pooled/single-seed analyses, not multi-seed training experiments.
-- One-seed capacity/rank/constant-blend arms in `stage16_component_ablations` are explicitly exploratory; seeds 45/46 are only required for multi-seed primary arms.
+- All manuscript experiments (Stages 10--14, 16--19) use five seeds 42--46 with an identical topology mask (seed 42).
+- `stage15_interpretability` is checkpoint-only diagnostics.
 - Demo runs (`*_demo`) are excluded from the registry.

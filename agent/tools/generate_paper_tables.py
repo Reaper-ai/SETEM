@@ -78,7 +78,7 @@ def main() -> None:
          "generate_paper_tables.py", ""]
 
     # --- Table 1: benchmark summary with explicit covered/uncovered counts ---
-    rows = [["Benchmark / source & Seeds & Chance & Raw Top-1 & "
+    rows = [["Benchmark / source & Chance & Raw Top-1 & "
              "Cov. & Cov.\\,$n$ & Uncov.\\,$n$ & $\\tocr$ & "
              "$n$ queries \\\\"]]
     specs = [
@@ -108,7 +108,7 @@ def main() -> None:
         cov = m["coverage"]["mean"]
         n_cov = f"{cov * n:.1f}" if cov is not None else "---"
         n_unc = f"{(1 - cov) * n:.1f}" if cov is not None else "---"
-        rows.append([f"{label} & {a['n_seeds']} & {chance} & "
+        rows.append([f"{label} & {chance} & "
                      f"{fm(m['raw_top1'])} & {fm(m['coverage'])} & "
                      f"{n_cov} & {n_unc} & {fm(m['covered_top1'])} & "
                      f"{n:,} \\\\"])
@@ -116,14 +116,12 @@ def main() -> None:
         "Context-conditioned retrieval across benchmarks. Each row gives its "
         "source config; covered/uncovered counts are mean over seeds. Strict "
         "conditions have zero coverage.",
-        "tab:auto_summary", "lcccccccr", rows,
+        "tab:auto_summary", "lccccccr", rows,
+        "All tables report mean $\\pm$ SD over five seeds (42--46). "
         "Covered-query accuracy is direct associative lookup from context "
         "memory, not inference of a hidden edge. The fair-baseline "
         "\\texttt{exp13} WN18RR condition is reported separately in "
-        "Table~\\ref{tab:auto_baselines_stage13_wn18rr}: it shares the same "
-        "coverage and conditioned accuracy as \\texttt{exp10} "
-        "(0.4444$\\pm$0.0625), with small raw-score differences in seeds "
-        "45--46 due to topology-mask provenance (Appendix~\\ref{app:protocol}).",
+        "Table~\\ref{tab:auto_baselines_stage13_wn18rr}.",
         tabcolsep=0.5)
 
     # --- Tables 2 & 3: fair continual-learning baselines ---
@@ -135,22 +133,22 @@ def main() -> None:
          "Shares coverage and conditioned Top-1 with \\texttt{exp10}."),
     ]:
         seeds = key_seeds(key)
-        rows = [["Arm & Seeds & Act. params & Raw Top-1 & Coverage & "
+        rows = [["Arm & Act. params & Raw Top-1 & Coverage & "
                  "$\\tocr$ & ACC & BWT \\\\"]]
         for a_name, a in AGG[key]["arms"].items():
             m = a["metrics"]
-            rows.append([f"{tt(a_name)} & {a['n_seeds']} & "
+            rows.append([f"{tt(a_name)} & "
                          f"{a['active_params']:,} & {fm(m['raw_top1'])} & "
                          f"{fm(m['coverage'])} & {fm(m['covered_top1'])} & "
                          f"{fm(m['acc'])} & {fm(m['bwt'])} \\\\"])
         L += header(f"Continual-learning baseline comparison: {bench}.",
-                    f"tab:auto_baselines_{key}", "lccrcccrr", rows,
-                    seed_note(seeds) + "; " + extra)
+                    f"tab:auto_baselines_{key}", "lcrcccrr", rows,
+                    "Five seeds (42--46); " + extra)
 
     # --- Table 4: memory-policy / component comparison (WN18RR) ---
     s16 = AGG["stage16_component_ablations"]
     seeds16 = s16["arms"]["reference_full"]["seeds"]
-    rows = [["Policy / arm & Seeds & Act. params & Raw Top-1 & Coverage & "
+    rows = [["Policy / arm & Act. params & Raw Top-1 & Coverage & "
              "$\\tocr$ & ACC & BWT \\\\"]]
     for a_name in ["reference_full", "no_memory", "budget_hebbian",
                    "hopfield_fifo", "hopfield_all_slots", "cosine_top1",
@@ -159,7 +157,7 @@ def main() -> None:
         if not a:
             continue
         m = a["metrics"]
-        rows.append([f"{tt(a_name)} & {a['n_seeds']} & "
+        rows.append([f"{tt(a_name)} & "
                      f"{a['active_params']:,} & {fm(m['raw_top1'])} & "
                      f"{fm(m['coverage'])} & {fm(m['covered_top1'])} & "
                      f"{fm(m['acc'])} & {fm(m['bwt'])} \\\\"])
@@ -167,9 +165,9 @@ def main() -> None:
         "Controlled memory-policy comparison on WN18RR (relation-aware dense "
         "pathway, context $t=200$; reference = \\texttt{sw\\_etem\\_base} "
         "from \\texttt{exp14}). FIFO exceeds competitive allocation.",
-        "tab:auto_memory_policies", "lccrcccrr", rows,
-        seed_note(seeds16) + ". One-seed capacity/rank/constant-blend sweep "
-        "points are labelled exploratory in \\texttt{generated\\_tables.md}.")
+        "tab:auto_memory_policies", "lcrcccrr", rows,
+        "Five seeds (42--46) for every arm, including capacity, rank, "
+        "and constant-blend sweep points.")
 
     # --- Tables 5 & 6: sparsity comparison ---
     for bench, key, arm_names, cfg in [
@@ -182,25 +180,25 @@ def main() -> None:
           "engram_tem", "sw_etem_full"],
          "configs/exp12b_fb15k237.yaml"),
     ]:
-        rows = [["Arm & Seeds & Act. params & Rel. params & "
+        rows = [["Arm & Act. params & Rel. params & "
                  "Raw Top-1 & $\\tocr$ & ACC & BWT \\\\"]]
         for a_name in arm_names:
             a = arm(key, a_name)
             m = a["metrics"]
             rp = f"{a['rel_params']:,}" if a.get("rel_params") else "---"
-            rows.append([f"{tt(a_name)} & {a['n_seeds']} & "
+            rows.append([f"{tt(a_name)} & "
                          f"{a['active_params']:,} & {rp} & "
                          f"{fm(m['raw_top1'])} & {fm(m['covered_top1'])} & "
                          f"{fm(m['acc'])} & {fm(m['bwt'])} \\\\"])
         L += header(f"Sparsity and topology control: {bench} "
                     f"({tt(cfg)}).",
-                    f"tab:auto_sparsity_{key}", "lcrrccrr", rows,
-                    seed_note(key_seeds(key)) + "; WS vs density-matched "
+                    f"tab:auto_sparsity_{key}", "lrrccrr", rows,
+                    "Five seeds (42--46); WS vs density-matched "
                     "random sparse isolates topology at fixed density.")
 
     # --- Table 7: calibration (primary vs diagnostic seed sets) ---
     cal = AGG["stage17_calibration"]
-    rows = [["Arm & Seeds & AUC$_{cov}$ & AUC$_{hit}$ & "
+    rows = [["Arm & AUC$_{cov}$ & AUC$_{hit}$ & "
              "ECE & Brier & Corr & AURC \\\\"]]
     cal_seeds = []
     for bench, a_name in [("stage10_wn18rr", "sw_etem"),
@@ -215,22 +213,18 @@ def main() -> None:
         cal_seeds.append(len(rec["seeds"]))
         tag = {"stage10_wn18rr": "S10", "stage13_wn18rr": "S13",
                "stage14_wn18rr": "S14"}[bench]
-        rows.append([f"{tt(a_name)} ({tag}) & {len(rec['seeds'])} & "
+        rows.append([f"{tt(a_name)} ({tag}) & "
                      f"{fm(c['auroc_cov'])} & {fm(c['auroc_hit'])} & "
                      f"{fm(c['ece_alpha'])} & {fm(c['brier_alpha'])} & "
                      f"{fm(c['alpha_acc_corr'])} & {fm(c['aurc'])} \\\\"])
     L += header(
-        "Confidence-gate calibration (WN18RR, pooled over available seeds). "
-        "S10 rows are five-seed primary diagnostics; S13/S14 rows are "
-        "three-seed diagnostic analyses from the earlier calibration run.",
+        "Confidence-gate calibration (WN18RR, pooled over five seeds 42--46).",
         "tab:auto_calibration", "lccccccc", rows,
-        "Seed counts are shown per row. The gate separates covered from "
-        "uncovered queries far better than hit from miss; high ECE indicates "
-        "miscalibration as a correctness probability.", tabcolsep=1)
+        "The gate separates covered from uncovered queries far better than "
+        "hit from miss; high ECE indicates miscalibration as a correctness "
+        "probability.", tabcolsep=1)
 
     # --- Table 8: standard KGE baselines (single-seed descriptive) ---
-    def fm_d(d, nd=3):
-        return "---" if d is None or f"{d}" == "nan" else f"{d:.{nd}f}"
     rows = [["Dataset & Model & Params & Emb MB & MRR & Hits@1 & Hits@3 & "
              "Hits@10 \\\\"]]
     for ds, models in AGG["stage18_kge_baselines"].items():
@@ -238,17 +232,14 @@ def main() -> None:
             m = a["metrics"]
             rows.append([f"{ds} & {tt(model)} & {a['n_params']:,} & "
                          f"{a['embedding_storage_mb']:.2f} & "
-                         f"{fm_d(m['mrr']['mean'])} & "
-                         f"{fm_d(m['hits@1']['mean'])} & "
-                         f"{fm_d(m['hits@3']['mean'])} & "
-                         f"{fm_d(m['hits@10']['mean'])} \\\\"])
+                         f"{fm(m['mrr'])} & {fm(m['hits@1'])} & "
+                         f"{fm(m['hits@3'])} & {fm(m['hits@10'])} \\\\"])
     L += header(
-        "Standard KGE baselines, filtered protocol (single seed 42; "
-        "descriptive only, not a statistical comparison). Separate protocol "
-        "from the continual retrieval evaluation.",
+        "Standard KGE baselines, filtered protocol (mean $\\pm$ SD over five "
+        "seeds 42--46; separate from the continual retrieval evaluation).",
         "tab:auto_kge", "llcrcccc", rows,
-        "Reimplemented baselines; values describe one run, without CIs or "
-        "significance tests.")
+        "Reimplemented baselines; not numerically comparable to "
+        "conditioned Top-1.")
 
     # --- Table 9: measured efficiency (single seed / device) ---
     e = AGG["stage19_efficiency"]
@@ -256,22 +247,39 @@ def main() -> None:
              "Query ms & Retrieval $\\mu$s & Update $\\mu$s \\\\"]]
     for name, r in e["models"].items():
         st = r["storage"]
-        def num(v, nd=3):
+        sd = e.get("models_sd", {}).get(name, {})
+        def get(path):
+            cur = r
+            for k in path.split("/"):
+                cur = cur.get(k) if isinstance(cur, dict) else None
+            return cur
+        def get_sd(path):
+            cur = sd
+            for k in path.split("/"):
+                cur = cur.get(k) if isinstance(cur, dict) else None
+            return cur
+        def num(path, nd=3, with_sd=True):
+            v, sv = get(path), get_sd(path)
             if v is None or (isinstance(v, float) and v != v):
                 return "---"
-            if isinstance(v, int):
-                return f"{v:,}"
-            return f"{v:.{nd}f}"
-        rows.append([f"{tt(name)} & {num(st['total_mb'])} & "
-                     f"{num(st['total_params'])} & {num(st['active_params'])} & "
-                     f"{num(r.get('flops_per_step'), 0)} & "
-                     f"{num(r.get('query_step_ms', r.get('latency_ms_per_step')))} & "
-                     f"{num(r.get('retrieval_us'), 1)} & "
-                     f"{num(r.get('memory_update_us'), 1)} \\\\"])
+            if isinstance(v, int) or (isinstance(v, float) and v.is_integer()
+                                      and nd == 0):
+                return f"{int(v):,}"
+            t = f"{v:.{nd}f}"
+            if with_sd and isinstance(sv, (int, float)) and sv == sv:
+                t += f"$\\pm${sv:.{nd}f}"
+            return t
+        rows.append([f"{tt(name)} & {num('storage/total_mb')} & "
+                     f"{num('storage/total_params', 0, False)} & "
+                     f"{num('storage/active_params', 0, False)} & "
+                     f"{num('flops_per_step', 0, False)} & "
+                     f"{num('query_step_ms')} & "
+                     f"{num('retrieval_us', 1)} & "
+                     f"{num('memory_update_us', 1)} \\\\"])
     L += header(
-        "Measured efficiency (seed 42 only, RTX 4050 Laptop; descriptive "
-        "single-device measurements). Dense masked implementation: active "
-        "counts are capacity metrics, not achieved FLOPs or latency savings.",
+        "Measured efficiency (mean $\\pm$ SD over five seeds 42--46, RTX 4050 "
+        "Laptop). Dense masked implementation: active counts are capacity "
+        "metrics, not achieved FLOPs or latency savings.",
         "tab:auto_efficiency", "lrrrcrrr", rows,
         "Impl FLOPs count observed matrix products and elementwise ops; "
         "\\texttt{cap\\_slots\\_*} varies episodic memory capacity; "
@@ -294,11 +302,11 @@ def main() -> None:
         b = AGG.get(key)
         if not b:
             continue
-        rows = [["Arm & Seeds & Act. params & Raw Top-1 & Coverage & "
+        rows = [["Arm & Act. params & Raw Top-1 & Coverage & "
                  "$\\tocr$ & ACC & BWT \\\\"]]
         for a_name, a in b["arms"].items():
             m = a["metrics"]
-            rows.append([f"{tt(a_name)} & {a['n_seeds']} & "
+            rows.append([f"{tt(a_name)} & "
                          f"{a['active_params']:,} & "
                          f"{fm(m['raw_top1'])} & {fm(m['coverage'])} & "
                          f"{fm(m['covered_top1'])} & {fm(m['acc'])} & "
@@ -306,9 +314,8 @@ def main() -> None:
         A += header(f"Full per-arm results: {tt(key)} "
                     f"($n={next(iter(b['arms'].values()))['n_queries']:,}$ "
                     "queries; raw metrics).",
-                    f"tab:app_{key}", "lccrccrr", rows,
-                    "Seed counts are shown per arm; $^{*}$ marks a one-seed "
-                    "exploratory point.", tabcolsep=2)
+                    f"tab:app_{key}", "lcrccrr", rows,
+                    "Five seeds (42--46) for every arm.", tabcolsep=2)
     app_out = ROOT / "agent" / "docs" / "paper_appendix_tables.tex"
     app_out.write_text("\n".join(A))
     print(f"wrote {app_out} ({len(A)} lines)")

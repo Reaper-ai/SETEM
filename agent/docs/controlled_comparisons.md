@@ -15,7 +15,7 @@ Identical float budget (81,920 floats = 256 slots × 320), identical training da
 | `cosine_top1` | 5 | 81,920 | 229,378 | 1,627 | 0.0535 | 0.0624 | 0.4726 | 0.0472 | -0.0042 |
 | `no_gate_additive` | 5 | 81,920 | 229,378 | 1,627 | 0.0329 | 0.0624 | 0.1003 | 0.0261 | -0.0368 |
 | `no_scale_match` | 5 | 81,920 | 229,378 | 1,627 | 0.0450 | 0.0624 | 0.0533 | 0.0344 | -0.0510 |
-| `reference_full` | 5 | 81,920 | 229,378 | 1,627 | 0.0551 | 0.0624 | 0.4480 | 0.0478 | -0.0114 |
+| `reference_full` | 5 | 81,920 | 229,378 | 1,627 | 0.0551 | 0.0624 | 0.4495 | 0.0479 | -0.0111 |
 
 **Result to report.** FIFO episodic memory matches or exceeds competitive allocation on WN18RR; competitive allocation is *not* established as superior. No-memory and budget-matched Hebbian arms perform near chance on covered queries, supporting the bounded episodic-memory claim rather than the specific competitive-allocation claim.
 

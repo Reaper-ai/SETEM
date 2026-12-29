@@ -209,12 +209,9 @@ def main() -> None:
                   f"{sum(len(v) for v in groups.values())}; "
                   f"arms with missing seeds: {len(missing_worklist)}", ""]
     lines += ["## Notes", "",
-              "- `stage15_interpretability` is seed-42 analysis-only.",
-              "- `stage17/18/19` are pooled/single-seed analyses, not "
-              "multi-seed training experiments.",
-              "- One-seed capacity/rank/constant-blend arms in "
-              "`stage16_component_ablations` are explicitly exploratory; "
-              "seeds 45/46 are only required for multi-seed primary arms.",
+              "- All manuscript experiments (Stages 10--14, 16--19) use "
+              "five seeds 42--46 with an identical topology mask (seed 42).",
+              "- `stage15_interpretability` is checkpoint-only diagnostics.",
               "- Demo runs (`*_demo`) are excluded from the registry.", ""]
     OUT_MD.write_text("\n".join(lines))
     print(f"wrote {OUT_CSV} ({len(rows)} rows) and {OUT_MD}")
