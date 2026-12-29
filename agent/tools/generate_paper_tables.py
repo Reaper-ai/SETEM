@@ -3,8 +3,9 @@
 
 Reads `results/aggregated_tables.json` (produced by `aggregate_results.py`
 directly from per-seed `results.json`) and writes:
-  agent/docs/paper_tables.tex           main manuscript tables
-  agent/docs/paper_appendix_tables.tex  full per-arm appendix tables
+  paper/tables/paper_tables.tex           main manuscript tables
+  paper/tables/paper_appendix_tables.tex  full per-arm appendix tables
+  paper/tables/paper_table_<name>.tex     self-contained table blocks
 
 All arm/config identifiers are translated to scientific condition descriptions
 via the map below (mirrored in `agent/docs/experiment_id_map.md`). Seed counts
@@ -22,7 +23,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 AGG = json.loads((ROOT / "results" / "aggregated_tables.json").read_text())
-OUT = ROOT / "agent" / "docs" / "paper_tables.tex"
+TABLES = ROOT / "paper" / "tables"
+OUT = TABLES / "paper_tables.tex"
 
 ARM_LABEL = {
     "vanilla_tem": "Dense TEM (Hebbian)",
@@ -152,7 +154,7 @@ def write_split(label, block):
     """Write one self-contained main-text table block for local placement."""
     if label.startswith("tab:app_"):
         return
-    path = ROOT / "agent" / "docs" / f"{label.replace('tab:', 'paper_table_')}.tex"
+    path = TABLES / f"{label.replace('tab:', 'paper_table_')}.tex"
     path.write_text("\n".join(block) + "\n")
 
 
@@ -412,7 +414,7 @@ def main() -> None:
                     "directly from raw per-seed results "
                     "(see Section~\\ref{sec:setup}).",
                     tabcolsep=2, longtable=True)
-    app_out = ROOT / "agent" / "docs" / "paper_appendix_tables.tex"
+    app_out = TABLES / "paper_appendix_tables.tex"
     app_out.write_text("\n".join(A))
     print(f"wrote {app_out} ({len(A)} lines)")
 

@@ -10,7 +10,7 @@ SW-ETEM unifies three neurobiological mechanisms for zero-shot structural genera
 - [Full Project Report](full_report.md) — comprehensive co-author report (all stages, protocols, results, reproducibility)
 - [arXiv Paper](../../paper/paper.tex) · [PDF](../../paper/paper.pdf)
 - [Generated Result Tables](generated_tables.md) — regenerated from per-seed raw logs
-- [Auto-generated Paper Tables (TeX)](paper_tables.tex) — manuscript tables from raw aggregates
+- [Auto-generated Paper Tables (TeX)](../../paper/tables/paper_tables.tex) — manuscript tables from raw aggregates
 - [Experiment Registry](experiment_registry.md) / [CSV manifest](experiment_registry.csv) — seed coverage and run status
 - [Experiment Changelog](experiment_changelog.md) — run batches, corrections, manuscript changes
 

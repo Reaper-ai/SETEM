@@ -62,7 +62,9 @@ the text.
   `placeins`, `caption`, `microtype`, `cleveref`, `hyperref`
   (with `cleveref` after `hyperref`); consistent `\Cref` cross-references,
   consistent notation, 9pt-derived `\footnotesize` captions.
-- Split the monolithic `\input` of all tables into individual local
+- Moved all generated LaTeX table files from `agent/docs/` into a dedicated
+  `paper/tables/` folder; the older draft was preserved in `paper/archive/`.
+  Split the monolithic `\input` of all tables into individual local
   `\input` blocks placed next to their first discussion, with
   `\FloatBarrier` at section boundaries and `[!ht]` placement (no `[H]`).
 - Used `longtable` for the three grouped appendix tables (spatial grid

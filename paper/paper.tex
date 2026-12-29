@@ -1,6 +1,6 @@
 % paper.tex — SE-TEM: Bounded Episodic Memory for a Sparse Tolman-Eichenbaum Machine
 % Compile: latexmk -pdf paper.tex (or pdflatex -> bibtex -> pdflatex x2)
-% Main and appendix tables are \input from auto-generated TeX files produced
+% Main and appendix tables are \input from tables/*.tex, auto-generated
 % by agent/tools/generate_paper_tables.py from raw per-seed results.json.
 \documentclass[11pt]{article}
 
@@ -474,7 +474,7 @@ covered-query Top-1 than these baselines on WN18RR
 while degrading covered-query retrieval on both benchmarks, and replay
 remains competitive on raw WN18RR Top-1.
 
-\input{../agent/docs/paper_table_overview.tex}
+\input{tables/paper_table_overview.tex}
 
 \begin{figure}[!ht]
 \centering
@@ -487,9 +487,9 @@ continual stages for the proposed model and memory/sequence controls.}
 \end{figure}
 \FloatBarrier
 
-\input{../agent/docs/paper_table_baselines_grid.tex}
+\input{tables/paper_table_baselines_grid.tex}
 
-\input{../agent/docs/paper_table_baselines_wn18rr.tex}
+\input{tables/paper_table_baselines_wn18rr.tex}
 
 \FloatBarrier
 \subsection{RQ2: Contribution of episodic memory versus ablations}
@@ -503,7 +503,7 @@ state alone. Removing scale matching ($\tocr = 0.053$) or replacing the
 confidence gate with a fixed additive blend ($\tocr = 0.100$) collapses
 retrieval, confirming both components are necessary in this implementation.
 
-\input{../agent/docs/paper_table_memory_policies.tex}
+\input{tables/paper_table_memory_policies.tex}
 
 The allocation policy is configurable rather than a fixed innovation:
 FIFO episodic allocation attains $\tocr = 0.5614 \pm 0.0854$ and
@@ -542,9 +542,9 @@ at equal density, so sparsity rather than small-world topology is the
 effective design choice, consistent with critical assessments of
 small-world metrics \cite{telesford2011omega}.
 
-\input{../agent/docs/paper_table_sparsity_wn18rr.tex}
+\input{tables/paper_table_sparsity_wn18rr.tex}
 
-\input{../agent/docs/paper_table_sparsity_fb15k237.tex}
+\input{tables/paper_table_sparsity_fb15k237.tex}
 
 \Cref{tab:efficiency_capacity,tab:efficiency_latency} report measured
 storage, operation counts and latency. The dense masked PyTorch
@@ -553,8 +553,8 @@ corresponding dense products: active parameter counts are a \emph{capacity}
 metric, not achieved FLOP or latency savings. Low-rank relation pathways
 reduce stored parameters but materialise $W_r$ per step, increasing
 observed FLOPs; a genuinely sparse kernel is future work.
-\input{../agent/docs/paper_table_efficiency_capacity.tex}
-\input{../agent/docs/paper_table_efficiency_latency.tex}
+\input{tables/paper_table_efficiency_capacity.tex}
+\input{tables/paper_table_efficiency_latency.tex}
 \FloatBarrier
 
 \subsection{RQ4: Behaviour across spatial and non-spatial environments}
@@ -591,7 +591,7 @@ better than it separates correct from incorrect predictions
 calibration. The gate is therefore best interpreted as a coverage/availability
 signal, not a calibrated confidence measure.
 
-\input{../agent/docs/paper_table_calibration.tex}
+\input{tables/paper_table_calibration.tex}
 
 \begin{figure}[!ht]
 \centering
@@ -633,7 +633,7 @@ continual-walk or context-memory constraints; their metrics are not
 numerically comparable to raw or covered-query Top-1 above and are not
 part of the central contribution.
 
-\input{../agent/docs/paper_table_kge.tex}
+\input{tables/paper_table_kge.tex}
 
 \section{Discussion}
 \label{sec:discussion}
@@ -707,7 +707,7 @@ grid worlds, relational graphs, and architectural variants/ablations.
 Headers repeat automatically across page breaks. Values are mean $\pm$
 sample SD over five random seeds, generated directly from raw per-seed
 results.
-\input{../agent/docs/paper_appendix_tables.tex}
+\input{tables/paper_appendix_tables.tex}
 
 \FloatBarrier
 \section{Diagnostic analyses and reproducibility}

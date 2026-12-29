@@ -55,8 +55,9 @@ cd paper && pdflatex paper && bibtex paper && pdflatex paper && pdflatex paper
 - `aggregate_results.py` is the single source of truth for all metrics: it
   reads per-seed `results.json`, computes mean, sample SD, t-based 95% CI,
   and exact paired permutation tests over shared seeds.
-- `generate_paper_tables.py` emits `agent/docs/paper_tables.tex`, which is
-  `\input` directly by the manuscript — no manually edited metric values.
+- `generate_paper_tables.py` emits `paper/tables/paper_tables.tex` and the
+  individual `paper/tables/paper_table_*.tex` blocks, which are `\input`
+  directly by the manuscript — no manually edited metric values.
 - `make_figures.py` generates all result figures from raw aggregates.
 
 ## W&B telemetry
