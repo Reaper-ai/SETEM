@@ -75,14 +75,6 @@ ARM_LABEL = {
     "rel_factorized_r64": "Low-rank relations ($r=64$)",
     "rel_factorized_r64_random": "Random low-rank ($r=64$)",
     "rel_factorized_r128": "Low-rank relations ($r=128$)",
-    "transe": "TransE",
-    "complex": "ComplEx",
-    "rotate": "RotatE",
-}
-
-DATASET_LABEL = {
-    "wn18rr": "WN18RR",
-    "fb15k237": "FB15k-237",
 }
 
 
@@ -199,19 +191,16 @@ def main() -> None:
         "Covered/uncovered counts are mean over seeds; strict conditions have "
         "zero coverage.",
         "tab:overview", "lccccccr", rows,
-        "Mean $\\pm$ SD over five random seeds is reported throughout "
-        "(see Section~\\ref{sec:setup}). $\\tocr$ is direct associative "
-        "lookup from context memory, not inference of a hidden edge.",
+        "$\\tocr$ is direct associative lookup from context memory, "
+        "not inference of a hidden edge.",
         tabcolsep=0.5)
 
     # --- Tables 2 & 3: fair continual-learning baselines ---
     for bench, key, label, extra in [
         ("Grid $10{\\times}10$, revealed", "stage13_grid_revealed",
-         "tab:baselines_grid", "Strict-walk coverage is zero."),
+         "tab:baselines_grid", ""),
         ("WN18RR, relation-blind", "stage13_wn18rr",
-         "tab:baselines_wn18rr",
-         "Shares coverage and covered-query Top-1 with the primary "
-         "relation-blind condition."),
+         "tab:baselines_wn18rr", ""),
     ]:
         rows = [["Architecture & Act. params & Raw Top-1 & Coverage & "
                  "$\\tocr$ & ACC & BWT \\\\"]]
@@ -243,9 +232,7 @@ def main() -> None:
         "Controlled episodic-memory and readout ablations on WN18RR "
         "(relation-aware pathway, context length $t=200$). FIFO allocation "
         "exceeds competitive allocation.",
-        "tab:memory_policies", "lcrccrr", rows,
-        "All arms share identical episodic-memory float budgets; ACC and BWT "
-        "summarise continual retention (see Section~\\ref{sec:setup}).")
+        "tab:memory_policies", "lcrccrr", rows)
 
     # --- Tables 5 & 6: sparsity comparison ---
     for bench, key, label, arm_names in [
@@ -267,10 +254,7 @@ def main() -> None:
                          f"{fm(m['raw_top1'])} & {fm(m['covered_top1'])} & "
                          f"{fm(m['acc'])} & {fm(m['bwt'])} \\\\"])
         L += header(f"Sparsity and topology control: {bench}.",
-                    label, "lrrccrr", rows,
-                    "Sparse and density-matched random-sparse masks isolate "
-                    "wiring pattern at fixed density "
-                    "($\\rho = 0.125$).")
+                    label, "lrrccrr", rows)
 
     # --- Table 7: gate calibration ---
     cal = AGG["stage17_calibration"]
@@ -291,32 +275,11 @@ def main() -> None:
                      f"{fm(c['ece_alpha'])} & {fm(c['brier_alpha'])} & "
                      f"{fm(c['alpha_acc_corr'])} & {fm(c['aurc'])} \\\\"])
     L += header(
-        "Confidence-gate calibration on WN18RR (five-seed pooled "
-        "predictions).",
+        "Confidence-gate calibration on WN18RR.",
         "tab:calibration", "lcccccc", rows,
         "AUC$_{cov}$ separates covered from uncovered queries; AUC$_{hit}$ "
-        "separates correct from incorrect predictions. High ECE shows the "
-        "gate is not calibrated as a correctness probability.",
+        "separates correct from incorrect predictions.",
         tabcolsep=1)
-
-    # --- Table 8: standard KGE baselines (separate protocol) ---
-    rows = [["Dataset & Model & Params & Emb. MB & MRR & Hits@1 & Hits@3 & "
-             "Hits@10 \\\\"]]
-    for ds, models in AGG["stage18_kge_baselines"].items():
-        for model, a in models.items():
-            m = a["metrics"]
-            rows.append([f"{DATASET_LABEL.get(ds, ds)} & {lab(model)} & "
-                         f"{a['n_params']:,} & "
-                         f"{a['embedding_storage_mb']:.2f} & "
-                         f"{fm(m['mrr'])} & {fm(m['hits@1'])} & "
-                         f"{fm(m['hits@3'])} & {fm(m['hits@10'])} \\\\"])
-    L += header(
-        "Standard filtered knowledge-graph embedding baselines under the "
-        "conventional static link-prediction protocol (separate from the "
-        "continual retrieval evaluation).",
-        "tab:kge", "llcrcccc", rows,
-        "Reimplemented baselines; these metrics are not numerically "
-        "comparable to covered-query Top-1.")
 
     # --- Tables 9 & 10: measured efficiency, split into two logical parts ---
     e = AGG["stage19_efficiency"]
@@ -351,17 +314,13 @@ def main() -> None:
                          f"{num('memory_update_us', 1)} \\\\"])
     L += header(
         "Measured storage, active capacity and implemented operation counts "
-        "on an RTX 4050 Laptop GPU (mean $\\pm$ SD over five seeds). Active "
-        "parameters are capacity metrics, not achieved FLOP savings.",
-        "tab:efficiency_capacity", "lrrrc", cap_rows,
-        "Capacity rows vary episodic slots; low-rank relation rows "
-        "materialise $W_r$ per step.")
+        "on an RTX 4050 Laptop GPU. Active parameters are capacity metrics, "
+        "not achieved FLOP savings.",
+        "tab:efficiency_capacity", "lrrrc", cap_rows)
     L += header(
         "Measured per-step query latency and episodic memory operation time "
-        "on the same device (mean $\\pm$ SD over five seeds).",
-        "tab:efficiency_latency", "lrrr", lat_rows,
-        "The dense masked implementation performs dense products, so active "
-        "parameter reductions do not translate into latency savings here.")
+        "on the same device.",
+        "tab:efficiency_latency", "lrrr", lat_rows)
 
     OUT.write_text("\n".join(L))
     print(f"wrote {OUT} ({len(L)} lines)")
@@ -409,11 +368,7 @@ def main() -> None:
                              f"{fm(m['covered_top1'])} & {fm(m['acc'])} & "
                              f"{fm(m['bwt'])} \\\\"])
         A += header("Full per-arm results: " + title + ".",
-                    label, cols, rows,
-                    "Mean $\\pm$ SD over five random seeds; derived "
-                    "directly from raw per-seed results "
-                    "(see Section~\\ref{sec:setup}).",
-                    tabcolsep=2, longtable=True)
+                    label, cols, rows, tabcolsep=2, longtable=True)
     app_out = TABLES / "paper_appendix_tables.tex"
     app_out.write_text("\n".join(A))
     print(f"wrote {app_out} ({len(A)} lines)")

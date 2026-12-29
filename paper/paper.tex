@@ -111,7 +111,7 @@ predictions. Our contributions are:
 \item A controlled continual-learning evaluation of context-conditioned
       retrieval against memory ablations and sequence-learning baselines,
       reporting raw accuracy, coverage, covered-query accuracy, query
-      counts and five-seed uncertainty (\Cref{sec:results}).
+      counts and seed-level uncertainty (\Cref{sec:results}).
 \item A secondary analysis of sparse recurrent connectivity as an
       active-parameter reduction, together with preserved negative results
       and explicit coverage limitations (\Cref{sec:results,sec:discussion}).
@@ -168,13 +168,8 @@ motivating regularisation \cite{kirkpatrick2017ewc} and experience replay
 \cite{delange2021continual}. Relational reasoning is also studied through
 rule learners \cite{yang2017neural,sadeghian2019drum}, inductive graph
 methods \cite{teru2020grail,zhu2021nbfnet,zhang2022red} and relational
-inductive biases \cite{battaglia2018relational}, as well as static
-knowledge-graph embedding (KGE) methods
-\cite{bordes2013transe,trouillon2016complex,sun2019rotate}. Our primary
-evaluation is a continual, context-conditioned retrieval protocol; standard
-filtered KGE results are reported separately in
-\Cref{sec:kge_anchor} and are not directly comparable to conditioned
-retrieval.
+inductive biases \cite{battaglia2018relational}. Our evaluation uses a
+continual, context-conditioned retrieval protocol.
 
 \section{Proposed Method}
 \label{sec:method}
@@ -251,14 +246,12 @@ do not constitute biological validation.
 \centering
 \includegraphics[width=\textwidth]{figures/fig2_engram_motivation.pdf}
 \caption{\textbf{Engram-inspired motivation and proposed mechanism.}
-Part A (upper) is conceptual biological motivation: experience-dependent
-ensemble activation, a memory-associated representation, and reactivation
-by a recall cue. Part B (lower) is the implemented \setem{} pipeline:
-context sequence, sparse relational state, conjunctive encoding,
-bounded episodic prototype bank, cue-dependent top-$k$ Hopfield retrieval,
-and a scale-matched confidence gate producing the predicted observation.
-The contrast strip distinguishes conventional TEM's transient Hebbian
-matrix from the proposed bounded slot bank and gated readout.}
+Part A (upper) shows biological motivation: ensemble activation, a
+memory-associated representation and reactivation by a recall cue.
+Part B (lower) shows the \setem{} pipeline: context sequence, sparse
+relational state, conjunctive encoding, bounded episodic prototype bank,
+cue-dependent retrieval and a scale-matched confidence gate. Biological
+motivation does not imply equivalence to a physical engram.}
 \label{fig:engram_motivation}
 \end{figure}
 
@@ -311,42 +304,31 @@ policies are directly manipulated in controlled ablations.
 
 \subsection{Environments and context-conditioned retrieval protocol}
 We evaluate on spatial grid worlds and non-spatial relational graphs,
-including the WN18RR \cite{dettmers2018wn18rr} and FB15k-237
-\cite{toutanova2015fb15k237} knowledge graphs in guided-path form.
-\Cref{fig:grid_environments} shows the four grid-world conditions drawn
-from the actual environment-6 layouts and seed-42 context walks, and
-\Cref{fig:family_trees} shows concrete queries from the hierarchical family
-trees and Habsburg royal pedigrees.
+including guided-path queries on WN18RR and FB15k-237.
+\Cref{fig:grid_environments} shows the four grid-world conditions, and
+\Cref{fig:family_trees} illustrates hierarchical family-tree and royal
+pedigree queries.
 
 \begin{figure}[!ht]
 \centering
 \includegraphics[width=0.78\textwidth]{figures/fig3_grid_environments.pdf}
-\caption{\textbf{Four grid-world evaluation conditions}, rendered from the
-actual environment-6 layouts and seed-42 context walks. Panels (a,b):
-$10{\times}10$ grid with strict (held-out edges closed, zero coverage) and
-revealed (held-out edge traversed in context) walks. Panels (c,d):
-$12{\times}12$ four-room doorway grid with strict (doorway gaps closed,
-zero coverage) and revealed (doorway gap crossed in context) walks.
-Light blue lines show available training transitions, teal shows the
-context walk (whose transitions are stored as episodic traces), dashed
-orange shows the held-out queried transition, and the star marks the
-target prediction. Reported coverage and conditioned Top-1 are five-seed
-means.}
+\caption{\textbf{Four grid-world evaluation conditions.} Panels (a,b):
+$10{\times}10$ grid under strict and revealed walks. Panels (c,d):
+$12{\times}12$ four-room doorway grid under strict and revealed walks.
+Blue lines show available training transitions, teal shows the context
+walk, dashed orange shows the held-out queried transition, and the star
+marks the target prediction.}
 \label{fig:grid_environments}
 \end{figure}
 
 \begin{figure}[!ht]
 \centering
 \includegraphics[width=\textwidth]{figures/fig4_family_trees.pdf}
-\caption{\textbf{Family-tree and royal-pedigree relational retrieval}, using
-actual generated family 6 and the Habsburg pedigree from the royal-family
-dataset. (a)~Grandparent and uncle/aunt queries on a hierarchical family
-tree: observed parent/child and sibling relations (blue), guided prefix
-(teal overlay), held-out shortcuts (dashed orange) and expected targets
-(orange rings). (b)~Great-grandparent query on real Wikidata entities from
-the Habsburg dynasty with the same edge conventions. In both panels the
-final hop defining the answer is a walkable training edge; the shortcut
-relation itself is withheld.}
+\caption{\textbf{Family-tree and royal-pedigree relational retrieval.}
+(a)~Hierarchical family tree with grandparent and uncle/aunt shortcuts;
+(b)~royal pedigree with a great-grandparent shortcut. Blue shows observed
+walkable relations, teal the guided prefix, dashed orange the held-out
+shortcut, and orange rings the expected targets.}
 \label{fig:family_trees}
 \end{figure}
 
@@ -400,23 +382,17 @@ state $k$-WTA sparsity, and attractor cleanup of chained predictions.
 \begin{figure}[!ht]
 \centering
 \includegraphics[width=\textwidth]{figures/fig5_memory_capacity.pdf}
-\caption{\textbf{Bounded episodic memory capacity and management}
-(implementation-derived schematic, not a measured occupancy trajectory).
-Upper panel: a fixed bank of $n_s$ prototype slots, each holding
-$[\operatorname{norm}(g_{t-1});\operatorname{norm}(x_t)]$; occupied and
-unoccupied capacity and the competitive update/recruitment rule are shown.
-Lower panels: exact float budgets used on knowledge graphs
-($256 \times 320 = 81{,}920$ floats) and grids/trees
-($128 \times (128 + n_x) = 20{,}480$ floats), the FIFO control and
-top-$k$ retrieval policy, and the bounded growth/replacement behaviour.}
+\caption{\textbf{Bounded episodic memory capacity and management.}
+Upper panel: fixed bank of $n_s$ prototype slots storing
+$[\operatorname{norm}(g_{t-1});\operatorname{norm}(x_t)]$, with occupied and
+unoccupied capacity and update/recruitment. Lower panels: float budgets
+($81{,}920$ on knowledge graphs; $20{,}480$ on grids/trees) and bounded
+occupancy under sequential experience.}
 \label{fig:memory_capacity}
 \end{figure}
 
-\Cref{fig:memory_capacity} summarises the implemented capacity and
-management rules. All memory-equipped arms assert identical float budgets on
-a given benchmark; the slot bank fills during sequential experience and
-then remains bounded by similarity-gated updates (competitive allocation)
-or cyclic overwrite of the oldest slot (FIFO control).
+\Cref{fig:memory_capacity} shows the fixed slot capacities and bounded
+growth under sequential experience.
 
 \subsection{Metrics, seeds and statistical reporting}
 We report raw Top-1 over all queries, query coverage, covered-query Top-1
@@ -451,7 +427,7 @@ Hopfield retrieval on knowledge graphs ($k=12$ on grids/trees).
 \section{Results}
 \label{sec:results}
 
-\subsection{RQ1: Continual learning and context-conditioned retrieval}
+\subsection{Context-conditioned retrieval and continual baselines}
 \Cref{tab:overview} reports context-conditioned retrieval across all
 environments with explicit covered/uncovered counts, and
 \Cref{fig:headline} visualises raw accuracy, coverage and first-task
@@ -479,8 +455,8 @@ remains competitive on raw WN18RR Top-1.
 \begin{figure}[!ht]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_headline.png}
-\caption{\textbf{Context-conditioned retrieval and continual retention}
-(five seeds, mean $\pm$ SD). (a)~Raw Top-1 against chance on a log scale;
+\caption{\textbf{Context-conditioned retrieval and continual retention.}
+(a)~Raw Top-1 against chance on a log scale;
 (b)~coverage versus $\tocr$; (c)~retention of the first WN18RR task across
 continual stages for the proposed model and memory/sequence controls.}
 \label{fig:headline}
@@ -492,7 +468,7 @@ continual stages for the proposed model and memory/sequence controls.}
 \input{tables/paper_table_baselines_wn18rr.tex}
 
 \FloatBarrier
-\subsection{RQ2: Contribution of episodic memory versus ablations}
+\subsection{Episodic memory versus memory and readout ablations}
 \Cref{tab:memory_policies} isolates the memory and readout mechanisms at a
 fixed float budget on WN18RR. Removing episodic memory gives $\tocr =
 0.039$ and a budget-matched Hebbian control gives $\tocr = 0.039$, both
@@ -520,17 +496,14 @@ substantially higher covered-query accuracy.
 \begin{figure}[!ht]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_fit_retrieve.png}
-\caption{\textbf{Validation fit versus covered-query retrieval} (five-seed
-means across arms). Low next-observation MSE does not imply successful
-context-conditioned retrieval, and conversely strong retrieval can coexist
-with higher fit error. The statistic in each panel is computed over
-distinct arm means (Spearman $\rho$ when at least four distinct means
-exist).}
+\caption{\textbf{Validation fit versus covered-query retrieval.} Low
+next-observation MSE does not imply successful context-conditioned
+retrieval, and strong retrieval can coexist with higher fit error.}
 \label{fig:fit_retrieve}
 \end{figure}
 
 \FloatBarrier
-\subsection{RQ3: Sparse recurrent connectivity and measured efficiency}
+\subsection{Sparse recurrent connectivity and measured efficiency}
 \label{sec:sparsity}
 \Cref{tab:sparsity_wn18rr} and \Cref{tab:sparsity_fb15k237} compare dense,
 Watts--Strogatz sparse and density-matched random-sparse operators on
@@ -557,7 +530,7 @@ observed FLOPs; a genuinely sparse kernel is future work.
 \input{tables/paper_table_efficiency_latency.tex}
 \FloatBarrier
 
-\subsection{RQ4: Behaviour across spatial and non-spatial environments}
+\subsection{Spatial and non-spatial relational environments}
 Across environments, episodic retrieval is most visible when the context
 walk frequently contains the final hop that answers a query. Family trees
 have high coverage ($0.633$) but moderate $\tocr$ ($0.208$), indicating
@@ -580,7 +553,7 @@ both outcomes: the proposed memory supports retrieval of observed context
 associations, but it does not dominate strong replay baselines on all
 knowledge graphs.
 
-\subsection{RQ5: Coverage, gate calibration and chaining limits}
+\subsection{Coverage, gate calibration and chaining limits}
 \label{sec:limits}
 \Cref{tab:calibration} and \Cref{fig:calibration} show that the retrieval
 confidence gate separates covered from uncovered queries substantially
@@ -617,23 +590,10 @@ grid periodicity.
 \centering
 \includegraphics[width=\textwidth]{figures/fig_path_length.png}
 \caption{\textbf{Guided-prefix retrieval versus autonomous chaining} on
-WN18RR (five-seed pooled data by query prefix depth). Guided retrieval
-remains well above chance across depths; autonomous chaining collapses
-toward chance beyond hop 1.}
+WN18RR by query prefix depth. Guided retrieval remains well above chance
+across depths; autonomous chaining collapses toward chance beyond hop 1.}
 \label{fig:pathlength}
 \end{figure}
-
-\subsection{Separate link-prediction anchor}
-\label{sec:kge_anchor}
-For reference only, \Cref{tab:kge} reports reimplemented TransE, ComplEx
-and RotatE \cite{bordes2013transe,trouillon2016complex,sun2019rotate}
-under the standard filtered static link-prediction protocol (MRR,
-Hits@$k$). These models are trained on the full graph without the
-continual-walk or context-memory constraints; their metrics are not
-numerically comparable to raw or covered-query Top-1 above and are not
-part of the central contribution.
-
-\input{tables/paper_table_kge.tex}
 
 \section{Discussion}
 \label{sec:discussion}
@@ -674,9 +634,8 @@ context walk.
 \item \textbf{Implementation sparsity.} Active parameter reductions are
       not yet realised as FLOP or latency savings because the current
       implementation multiplies dense matrices under a binary mask.
-\item \textbf{Baseline scope.} Standard filtered KGE baselines use a
-      separate protocol; specialised inductive graph and rule-learning
-      baselines are not evaluated under this continual split.
+\item \textbf{Baseline scope.} Specialised inductive graph and
+      rule-learning baselines are not evaluated under this continual split.
 \end{itemize}
 
 \section{Conclusion}
@@ -702,38 +661,21 @@ TEM rather than a general relational-reasoning or biological-engram model.
 \FloatBarrier
 \section{Full per-arm results}
 \label{app:full}
-The following longtables collect every experiment arm, grouped by spatial
-grid worlds, relational graphs, and architectural variants/ablations.
-Headers repeat automatically across page breaks. Values are mean $\pm$
-sample SD over five random seeds, generated directly from raw per-seed
-results.
+Full per-arm results grouped by spatial grid worlds, relational graphs,
+and architectural variants/ablations.
 \input{tables/paper_appendix_tables.tex}
 
 \FloatBarrier
-\section{Diagnostic analyses and reproducibility}
+\section{Diagnostic analyses}
 \label{app:diagnostics}
 \begin{figure}[!ht]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_interpretability.png}
-\caption{\textbf{Mechanistic diagnostics (checkpoint-only analysis).}
-(a)~AUROC of the confidence gate for covered vs uncovered queries across
-architectures; (b)~mean cosine similarity between episodic slot keys
-associated with different continual tasks (near zero, indicating weak
-cross-task interference); (c)~multi-hop rollout drift showing autonomous
-chaining decay; (d)~place-like spatial information and gridness scores,
-showing spatially informative but non-periodic recurrent fields.}
+\caption{\textbf{Mechanistic diagnostics.} (a)~AUROC of the confidence
+gate for covered vs uncovered queries; (b)~slot-key cosine across continual
+tasks; (c)~multi-hop rollout drift; (d)~spatial information and gridness
+scores.}
 \label{fig:diagnostics}
 \end{figure}
-
-All reported tables and figures are regenerated from raw per-seed result
-files by the project's aggregation and plotting scripts, with a canonical
-seed/configuration manifest, a protocol audit, a result reconciliation, a
-controlled-comparison audit, an efficiency report and a chronological run
-log maintained in the accompanying reproducibility package. The same
-topology mask is used for all five seeds in every experiment. Exact
-hyperparameters, evaluation walks, query counts and the mapping between
-scientific condition names and implementation identifiers are documented
-there; no additional experiments or post-hoc corrections were introduced
-for this manuscript.
 
 \end{document}

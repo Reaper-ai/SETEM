@@ -115,9 +115,6 @@ def fig1_original_tem():
         fc="#f3eefb", ec=C_MEM, fs=8.5, bold=True)
     arrow(ax, 3.32, 4.46, 3.92, 4.46, color=C_MUTED)
     arrow(ax, 7.22, 4.46, 7.82, 4.46, color=C_MUTED)
-    ax.text(0.2, 3.87, "Biological motivation (correspondence, not identity)",
-            fontsize=7.4, color=C_MUTED, style="italic")
-
     # Bottom band: computational architecture
     box(ax, 0.2, 1.62, 1.35, 1.45,
         "Observation\n$x_t$\n(one-hot /\nfeature vector)",
@@ -151,16 +148,6 @@ def fig1_original_tem():
         fc=C_BG, ec=C_MUTED, fs=7.4)
     arrow(ax, 2.68, 1.44, 2.68, 1.59, color=C_OBS, lw=1.0)
 
-    # bottom annotation
-    ax.text(0.2, 0.48,
-            "Key property: $g_t$ integrates the walk; the Hebbian matrix binds visited state–observation pairs "
-            "and is rebuilt (reset) between episodes.",
-            fontsize=7.5, color=C_DARK)
-    ax.text(0.2, 0.18,
-            "The proposed SE-TEM retains the state–memory split but replaces dense recurrence and transient "
-            "Hebbian storage with a sparse recurrent operator and a bounded episodic prototype bank.",
-            fontsize=7.5, color=C_MUTED, style="italic")
-
     save(fig, "fig1_original_tem")
 
 
@@ -175,14 +162,10 @@ def fig2_engram_motivation():
 
     ax.text(0.15, 6.18, "Engram-inspired motivation and the proposed computational mechanism",
             fontsize=11.5, fontweight="bold", color=C_DARK)
-    ax.text(0.15, 5.95,
-            "Part A provides biological design motivation only; Part B is the implemented model, "
-            "not a physical engram or a claim of biological equivalence.",
-            fontsize=8.0, color=C_MUTED, style="italic")
 
     # ---- Part A
     box(ax, 0.2, 4.28, 11.0, 1.48, "", fc="#fbf7f2", ec="#d6c3ad", lw=1.0)
-    ax.text(0.36, 5.50, "A  Biological motivation (conceptual, not a validation target)",
+    ax.text(0.36, 5.50, "A  Biological motivation",
             fontsize=9.2, fontweight="bold", color="#9a5b16")
 
     # neuron ensemble drawing
@@ -222,7 +205,7 @@ def fig2_engram_motivation():
 
     # ---- Part B
     box(ax, 0.2, 0.55, 11.0, 3.52, "", fc="#f6f8fc", ec="#b9c7dc", lw=1.0)
-    ax.text(0.36, 3.82, "B  Proposed computational implementation (SE-TEM)",
+    ax.text(0.36, 3.82, "B  Computational implementation (SE-TEM)",
             fontsize=9.2, fontweight="bold", color=C_OBS)
 
     # Row 1: experience -> state -> encoding
@@ -237,13 +220,13 @@ def fig2_engram_motivation():
     arrow(ax, 2.15, 3.14, 2.52, 3.14)
     arrow(ax, 4.72, 3.14, 5.09, 3.14)
     arrow(ax, 7.49, 3.14, 7.87, 3.14)
-    ax.text(5.20, 2.52, "memory write (detached; fixed float budget)",
-            fontsize=6.8, color=C_MEM,
+    ax.text(5.20, 2.52, "memory write",
+            fontsize=7.0, color=C_MEM,
             bbox=dict(facecolor="#f6f8fc", edgecolor="none", pad=0.4))
 
     # Row 2: retrieval and readout
-    box(ax, 0.38, 1.02, 2.1, 1.05, "query cue: guided prefix\nreplayed through $g_t$\n(no memory writes)",
-        fc=C_BG, ec=C_MUTED, fs=7.6, bold=True)
+    box(ax, 0.38, 1.02, 2.1, 1.05, "query cue\n(guided prefix)",
+        fc=C_BG, ec=C_MUTED, fs=8.0, bold=True)
     box(ax, 2.95, 1.02, 2.55, 1.05,
         "cue-dependent retrieval\ntop-$k$ Modern Hopfield attention\n$c_t = \\max_i \\mathrm{softmax}(\\beta E q)_i$",
         fc="#ede9fe", ec=C_MEM, fs=7.4, bold=True)
@@ -257,14 +240,6 @@ def fig2_engram_motivation():
     arrow(ax, 8.52, 1.54, 8.92, 1.54)
     # memory -> retrieval vertical connection
     arrow(ax, 9.45, 2.70, 4.75, 2.11, color=C_MEM, lw=1.0, rad=0.05)
-
-    # Contrast strip
-    box(ax, 0.38, 0.62, 5.35, 0.32,
-        "Conventional TEM: transient dense Hebbian $M$ (no slot bank or gate)",
-        fc="#f1f5f9", ec=C_HEB, fs=6.6)
-    box(ax, 5.95, 0.62, 5.05, 0.32,
-        "Proposed SE-TEM: bounded slot bank $E$ + gated scale-matched readout",
-        fc="#ede9fe", ec=C_MEM, fs=6.6)
 
     save(fig, "fig2_engram_motivation")
 
@@ -282,7 +257,9 @@ def _draw_grid(ax, cells, edges, walls, walk, query_edge, title, subtitle,
     ax.axis("off")
     ax.set_title(title, loc="left", fontsize=9.3, fontweight="bold",
                  color=C_DARK, pad=18)
-    ax.text(-0.5, -0.45, subtitle, fontsize=7.0, color=C_MUTED)
+    ax.text(-0.5, -0.52, subtitle, fontsize=9.4, color=C_DARK,
+            fontweight="bold",
+            bbox=dict(facecolor="white", edgecolor="none", alpha=0.8, pad=0.4))
 
     for r in range(g):
         for c in range(g):
@@ -327,9 +304,6 @@ def _draw_grid(ax, cells, edges, walls, walk, query_edge, title, subtitle,
                    edgecolor=C_QUERY, lw=1.5, zorder=6)
         ax.scatter([cv], [g - 1 - rv], s=45, marker="*", color=C_TARGET,
                    edgecolor="white", lw=0.5, zorder=8)
-    ax.text(1.0, 1.02, cov_text, transform=ax.transAxes,
-            fontsize=6.8, color=C_QUERY, ha="right", va="bottom",
-            fontweight="bold")
 
 
 def fig3_grid_environments():
@@ -396,28 +370,28 @@ def fig3_grid_environments():
                [(u, v) for u, row in enumerate(d10.adjacency_train.tolist())
                 for v, val in enumerate(row) if val > 0],
                walls=set(), walk=w10_strict[:100], query_edge=None,
-               title="(a) $10{\\times}10$ grid — strict walk",
-               subtitle="held-out edges closed; no final-hop edge walked",
-               cov_text="coverage 0.000 | raw Top-1 0.004")
+               title="(a) $10{\\times}10$ grid — strict",
+               subtitle="Strict: held-out edges closed",
+               cov_text="")
     _draw_grid(axes[0, 1], 10,
                [(u, v) for u, row in enumerate(d10.adjacency_train.tolist())
                 for v, val in enumerate(row) if val > 0],
                walls=set(), walk=w10_revealed[:100], query_edge=q10,
-               title="(b) $10{\\times}10$ grid — revealed walk",
-               subtitle="held-out edge crossed in context (recency lookup)",
-               cov_text="coverage 0.194 | Top-1|cov 0.412")
+               title="(b) $10{\\times}10$ grid — revealed",
+               subtitle="Revealed: held-out edge crossed",
+               cov_text="")
     _draw_grid(axes[1, 0], 12, edges_strict,
                walls=base_walls | obs6, walk=ws_seg,
                query_edge=None, gaps=dc.gap_cells.tolist(), obstacles=obs6,
-               title="(c) Four-room doorway grid — strict walk",
-               subtitle="doorway gaps closed; training confined to rooms",
-               cov_text="coverage 0.000 | raw Top-1 0.000")
+               title="(c) Four-room doorway grid — strict",
+               subtitle="Strict: doorway gaps closed",
+               cov_text="")
     _draw_grid(axes[1, 1], 12, edges_full,
                walls=base_walls | obs6, walk=wr_seg,
                query_edge=qc, gaps=dc.gap_cells.tolist(), obstacles=obs6,
-               title="(d) Four-room doorway grid — revealed walk",
-               subtitle="doorway gap crossed in context (recency lookup)",
-               cov_text="coverage 0.144 | Top-1|cov 0.292")
+               title="(d) Four-room doorway grid — revealed",
+               subtitle="Revealed: doorway gap crossed",
+               cov_text="")
 
     # Shared legend strip
     handles = [
@@ -433,8 +407,8 @@ def fig3_grid_environments():
     ]
     fig.legend(handles=handles, loc="lower center", ncol=5,
                bbox_to_anchor=(0.5, -0.005), frameon=False,
-               handlelength=1.7, columnspacing=1.2)
-    fig.suptitle("Four grid-world conditions (actual environment 6 layouts and seed-42 context walks)",
+               handlelength=1.7, columnspacing=1.2, fontsize=8.2)
+    fig.suptitle("Four grid-world evaluation conditions",
                  fontsize=10.5, fontweight="bold", y=0.995)
     fig.tight_layout(rect=(0, 0.032, 1, 0.975), h_pad=1.6, w_pad=1.6)
     save(fig, "fig3_grid_environments")
@@ -458,7 +432,7 @@ def fig4_family_trees():
 
     fig, axes = plt.subplots(1, 2, figsize=(11.4, 5.0))
     ax = axes[0]
-    ax.set_title("(a) Hierarchical family trees — real family 6",
+    ax.set_title("(a) Hierarchical family tree",
                  loc="left", fontsize=9.5, fontweight="bold")
     # positions for family-tree subgraph
     pos = {0: (0.6, 3.6), 1: (1.8, 3.6), 4: (3.0, 3.6), 5: (4.2, 3.6),
@@ -483,12 +457,14 @@ def fig4_family_trees():
         arrow(ax, x1 - 0.07, y1 + 0.04, x2 - 0.07, y2 + 0.04,
               color=C_WALK, lw=1.0, style="-|>", ms=8)
     # held-out shortcuts
-    for (u, v), lab in [((10, 0), "grandparent"), ((10, 1), "grandparent"),
+    for (u, v), rel in [((10, 0), "grandparent"), ((10, 1), "grandparent"),
                         ((11, 4), "uncle/aunt"), ((11, 5), "uncle/aunt")]:
         x1, y1 = pos[u]
         x2, y2 = pos[v]
         arrow(ax, x1, y1, x2, y2, color=C_QUERY, lw=1.5, ls="--", ms=9,
               rad=0.18 if u == 10 else -0.18)
+    ax.text(0.30, 2.35, "grandparent", fontsize=6.6, color=C_QUERY,
+            bbox=dict(facecolor="white", edgecolor="none", pad=0.3, alpha=0.85))
     for n, (x, y) in pos.items():
         ax.add_patch(Circle((x, y), 0.22, facecolor="white",
                             edgecolor=C_DARK, lw=1.1, zorder=6))
@@ -498,15 +474,9 @@ def fig4_family_trees():
         x, y = pos[t]
         ax.add_patch(Circle((x, y), 0.29, facecolor="none",
                             edgecolor=C_TARGET, lw=2.0, zorder=5))
-    ax.text(0.05, -0.22,
-            "Grandparent query: prefix [n10, n6]  →  targets {n0, n1};  "
-            "uncle/aunt: [n11, n6]  →  {n4, n5}\n"
-            "Final hop (n6→n0/n1, n6→n4/n5) is walkable; shortcut is held out.  "
-            "5-seed coverage 0.633 | Top-1|cov 0.208",
-            fontsize=6.9, color=C_DARK, va="top",
-            bbox=dict(boxstyle="round,pad=0.30", fc=C_BG, ec="#cbd5e1"))
     ax.set_xlim(-0.1, 4.85)
-    ax.set_ylim(-1.0, 4.3)
+    ax.set_ylim(-0.25, 4.3)
+    ax.set_aspect("equal", adjustable="box")
     ax.axis("off")
 
     # ---- Panel b: Royal pedigrees (Habsburg, real Wikidata QIDs)
@@ -516,7 +486,7 @@ def fig4_family_trees():
     q = next(q for q in rp.queries[0] if q.rel == "great_grandparent"
              and q.prefix == [0, 1, 4])
     ax = axes[1]
-    ax.set_title("(b) Royal pedigrees — Habsburg dynasty, real Wikidata entities",
+    ax.set_title("(b) Royal pedigree",
                  loc="left", fontsize=9.5, fontweight="bold")
     pos2 = {9: (0.55, 3.5), 13: (2.75, 3.5), 4: (1.65, 2.35),
             1: (1.0, 1.15), 0: (0.25, 0.2)}
@@ -541,31 +511,20 @@ def fig4_family_trees():
         x2, y2 = pos2[v]
         arrow(ax, x1, y1, x2, y2, color=C_QUERY, lw=1.6, ls="--", ms=10,
               rad=0.22 if v == 9 else -0.18)
+    ax.text(0.02, 2.20, "great-grandparent", fontsize=6.6, color=C_QUERY,
+            bbox=dict(facecolor="white", edgecolor="none", pad=0.3, alpha=0.85))
     for n, (x, y) in pos2.items():
-        ax.add_patch(Circle((x, y), 0.24, facecolor="white",
+        ax.add_patch(Circle((x, y), 0.30, facecolor="white",
                             edgecolor=C_DARK, lw=1.1, zorder=6))
-        ax.text(x, y, lab[n], ha="center", va="center", fontsize=6.1,
+        ax.text(x, y, lab[n], ha="center", va="center", fontsize=5.9,
                 color=C_DARK, zorder=7)
     for t in q.targets:
         x, y = pos2[t]
-        ax.add_patch(Circle((x, y), 0.31, facecolor="none",
+        ax.add_patch(Circle((x, y), 0.37, facecolor="none",
                             edgecolor=C_TARGET, lw=2.0, zorder=5))
-    ax.text(3.05, 2.35,
-            "Great-grandparent query:\n"
-            "prefix [Q51056, Q156659, Q164504]\n"
-            "targets {Q312325, Q158229}\n\n"
-            "Final hop (Q164504→target) is\n"
-            "walkable; great-grandparent\n"
-            "shortcut is held out.\n\n"
-            "5-seed coverage 0.076 |\n"
-            "Top-1|cov 0.603",
-            fontsize=7.2, color=C_DARK, va="center",
-            bbox=dict(boxstyle="round,pad=0.35", fc=C_BG, ec="#cbd5e1"))
-    ax.text(0.1, -0.35,
-            "Guided prefixes are overlaid in teal on both panels.",
-            fontsize=6.6, color=C_MUTED)
-    ax.set_xlim(-0.2, 5.5)
-    ax.set_ylim(-0.5, 4.25)
+    ax.set_xlim(-0.3, 3.7)
+    ax.set_ylim(-0.25, 4.25)
+    ax.set_aspect("equal", adjustable="box")
     ax.axis("off")
 
     handles = [
@@ -595,10 +554,6 @@ def fig5_memory_capacity():
     ax.axis("off")
     ax.text(0.15, 6.16, "Bounded episodic memory: slots, occupancy and replacement",
             fontsize=11.2, fontweight="bold", color=C_DARK)
-    ax.text(0.15, 5.92,
-            "Implementation-derived schematic (no fabricated occupancy time series): "
-            "fixed slot bank, competitive/FIFO replacement, and top-$k$ cue-dependent retrieval.",
-            fontsize=7.7, color=C_MUTED, style="italic")
 
     # ---- Slot bank visualisation
     n_slots = 24
@@ -607,9 +562,8 @@ def fig5_memory_capacity():
     ax.text(0.42, 5.46, "Episodic prototype bank $E \\in \\mathbb{R}^{n_s \\times (n_g + n_x)}$",
             fontsize=9.0, fontweight="bold", color=C_MEM)
     ax.text(0.42, 5.18,
-            "Each slot stores a conjunctive trace $p_t = [\\mathrm{norm}(g_{t-1});\\,\\mathrm{norm}(x_t)]$; "
-            "darker slots were updated on the current experience.",
-            fontsize=7.3, color=C_DARK)
+            "Slot $i$: $p_t = [\\mathrm{norm}(g_{t-1});\\,\\mathrm{norm}(x_t)]$",
+            fontsize=7.8, color=C_DARK)
 
     x0, y0, sw, sh, gap = 0.42, 4.18, 0.40, 0.56, 0.045
     for i in range(n_slots):
@@ -623,69 +577,41 @@ def fig5_memory_capacity():
                                edgecolor=ec, linewidth=0.9, zorder=3))
         ax.text(x + sw / 2, y0 + sh / 2, str(i), ha="center", va="center",
                 fontsize=6.4, color=C_DARK if i in occ else C_MUTED, zorder=4)
-    ax.annotate("most similar active slot updated\n(cosine > 0.5, lr 0.1)",
+    ax.annotate("update",
                 xy=(x0 + 6.2 * (sw + gap), y0 + sh),
-                xytext=(x0 + 1.6 * (sw + gap), 5.09),
-                fontsize=6.4, color=C_MEM, va="top",
+                xytext=(x0 + 4.4 * (sw + gap), 5.02),
+                fontsize=7.4, color=C_MEM, va="top",
                 arrowprops=dict(arrowstyle="->", color=C_MEM, lw=0.9))
-    ax.annotate("else recruit inactive slot, or\nleast-relevant active slot",
+    ax.annotate("recruit / replace",
                 xy=(x0 + 14.2 * (sw + gap), y0 + sh),
-                xytext=(x0 + 12.8 * (sw + gap), 5.09),
-                fontsize=6.4, color=C_MEM, va="top",
+                xytext=(x0 + 12.4 * (sw + gap), 5.02),
+                fontsize=7.4, color=C_MEM, va="top",
                 arrowprops=dict(arrowstyle="->", color=C_MEM, lw=0.9))
     ax.text(x0, 3.78,
             f"occupied: {len(occ)} / {n_slots} (schematic)      "
-            f"unoccupied: {n_slots - len(occ)} / {n_slots}      "
-            "fixed float budget, asserted identical across memory-equipped arms",
-            fontsize=7.2, color=C_DARK)
+            f"unoccupied: {n_slots - len(occ)} / {n_slots}",
+            fontsize=7.6, color=C_DARK)
 
-    # ---- Lower row: three independent panels
-    box(ax, 0.25, 0.35, 3.65, 2.90, "", fc=C_BG, ec="#cbd5e1")
-    ax.text(0.42, 2.96, "Fixed capacities in the experiments",
-            fontsize=8.6, fontweight="bold", color=C_DARK)
-    ax.text(0.42, 2.64,
-            "Knowledge graphs\n"
-            "(WN18RR, FB15k-237)\n"
-            "  $n_s = 256$,  $n_g = 256$,  $n_x = 64$\n"
-            "  $256 \\times 320 = 81{,}920$ floats\n\n"
-            "Grids and family trees\n"
-            "  $n_s = 128$,  $n_g = 128$,  $n_x \\in \\{32, 48\\}$\n"
-            "  $128 \\times (128 + n_x) = 20{,}480$ floats",
-            fontsize=7.3, color=C_DARK, linespacing=1.25, va="top")
+    # ---- Lower row: capacities and bounded growth
+    box(ax, 0.25, 0.35, 5.30, 2.90, "", fc=C_BG, ec="#cbd5e1")
+    ax.text(0.42, 2.96, "Fixed capacities",
+            fontsize=9.0, fontweight="bold", color=C_DARK)
+    ax.text(0.42, 2.58,
+            "Knowledge graphs:  $n_s = 256$,  $256 \\times 320 = 81{,}920$ floats\n\n"
+            "Grids and trees:  $n_s = 128$,  $128 \\times (128 + n_x) = 20{,}480$ floats",
+            fontsize=8.2, color=C_DARK, linespacing=1.3, va="top")
 
-    box(ax, 4.10, 0.35, 3.55, 2.90, "", fc=C_BG, ec="#cbd5e1")
-    ax.text(4.27, 2.96, "Capacity management and retrieval",
-            fontsize=8.6, fontweight="bold", color=C_DARK)
-    ax.text(4.27, 2.64,
-            "Competitive allocation\n"
-            "  update most similar active slot\n"
-            "  ($\\cos > 0.5$), else recruit an\n"
-            "  inactive or least-relevant slot\n\n"
-            "FIFO control\n"
-            "  cyclic overwrite ($i = t$ modulo $n_s$)\n\n"
-            "Cue-dependent retrieval\n"
-            "  top-$k$ Hopfield attention\n"
-            "  ($k = 16$, $\\beta = 10$) + confidence gate",
-            fontsize=7.2, color=C_DARK, linespacing=1.22, va="top")
-
-    box(ax, 7.85, 0.35, 3.30, 2.90, "", fc=C_BG, ec="#cbd5e1")
-    ax.text(8.02, 2.96, "Occupancy is bounded by construction",
-            fontsize=8.5, fontweight="bold", color=C_DARK)
-    ax.text(8.02, 2.64,
-            "Schematic evolution of occupied slots\n"
-            "as sequential experience accumulates:",
-            fontsize=7.2, color=C_DARK, va="top")
-    ax.plot([8.20, 8.85, 9.60, 10.85], [1.02, 1.52, 1.92, 1.92],
-            color=C_MEM, lw=2.2, zorder=3)
-    ax.plot([8.20, 10.95], [1.92, 1.92], color=C_QUERY, lw=1.0, ls="--")
-    ax.text(10.92, 1.99, "capacity $n_s$", ha="right", fontsize=6.9,
+    box(ax, 5.85, 0.35, 5.30, 2.90, "", fc=C_BG, ec="#cbd5e1")
+    ax.text(6.02, 2.96, "Bounded occupancy",
+            fontsize=9.0, fontweight="bold", color=C_DARK)
+    ax.plot([6.20, 7.20, 8.20, 10.85], [0.95, 1.60, 2.10, 2.10],
+            color=C_MEM, lw=2.4, zorder=3)
+    ax.plot([6.20, 10.95], [2.10, 2.10], color=C_QUERY, lw=1.0, ls="--")
+    ax.text(10.90, 2.18, "capacity $n_s$", ha="right", fontsize=7.4,
             color=C_QUERY)
-    ax.text(8.20, 0.92, "empty", fontsize=6.8, color=C_MUTED)
-    ax.text(10.92, 0.92, "sequential experience $t$", ha="right",
-            fontsize=6.8, color=C_MUTED)
-    ax.text(8.02, 0.42, "Fill → bounded replacement. No measured\n"
-            "occupancy time series is claimed.",
-            fontsize=6.8, color=C_MUTED, linespacing=1.2, va="bottom")
+    ax.text(6.20, 0.75, "empty", fontsize=7.2, color=C_MUTED)
+    ax.text(10.90, 0.75, "sequential experience $t$", ha="right",
+            fontsize=7.2, color=C_MUTED)
 
     save(fig, "fig5_memory_capacity")
 

@@ -24,7 +24,7 @@ Four-room doorway, strict & 0.0083 & 0.0000 & 0.0000 & 0.0 & 64.0 & --- & 64 \\
 \bottomrule
 \end{tabular}
 \\[2pt]
-{\footnotesize Mean $\pm$ SD over five random seeds is reported throughout (see Section~\ref{sec:setup}). $\tocr$ is direct associative lookup from context memory, not inference of a hidden edge.}
+{\footnotesize $\tocr$ is direct associative lookup from context memory, not inference of a hidden edge.}
 \end{table}
 
 \begin{table}[!ht]
@@ -47,8 +47,6 @@ Transformer + replay & 103,904 & 0.0056$\pm$0.0058 & 0.1944$\pm$0.0202 & 0.0286$
 Transformer & 103,904 & 0.0111$\pm$0.0062 & 0.1944$\pm$0.0202 & 0.0294$\pm$0.0301 & 0.0102$\pm$0.0053 & 0.0050$\pm$0.0053 \\
 \bottomrule
 \end{tabular}
-\\[2pt]
-{\footnotesize Strict-walk coverage is zero.}
 \end{table}
 
 \begin{table}[!ht]
@@ -71,8 +69,6 @@ Transformer + replay & 108,032 & 0.0654$\pm$0.0143 & 0.0624$\pm$0.0197 & 0.0631$
 Transformer & 108,032 & 0.0376$\pm$0.0164 & 0.0624$\pm$0.0197 & 0.0155$\pm$0.0098 & 0.0323$\pm$0.0154 & -0.0621$\pm$0.0326 \\
 \bottomrule
 \end{tabular}
-\\[2pt]
-{\footnotesize Shares coverage and covered-query Top-1 with the primary relation-blind condition.}
 \end{table}
 
 \begin{table}[!ht]
@@ -96,8 +92,6 @@ No gate (fixed blend) & 229,378 & 0.0329$\pm$0.0071 & 0.0624$\pm$0.0197 & 0.1003
 No scale matching & 229,378 & 0.0450$\pm$0.0026 & 0.0624$\pm$0.0197 & 0.0533$\pm$0.0485 & 0.0344$\pm$0.0018 & -0.0510$\pm$0.0037 \\
 \bottomrule
 \end{tabular}
-\\[2pt]
-{\footnotesize All arms share identical episodic-memory float budgets; ACC and BWT summarise continual retention (see Section~\ref{sec:setup}).}
 \end{table}
 
 \begin{table}[!ht]
@@ -119,8 +113,6 @@ SE-TEM (rel.-blind) & 40,962 & --- & 0.0597$\pm$0.0079 & 0.4444$\pm$0.0625 & 0.0
 Random-sparse + episodic & 41,018 & --- & 0.0573$\pm$0.0135 & 0.4416$\pm$0.0889 & 0.0505$\pm$0.0115 & -0.0061$\pm$0.0040 \\
 \bottomrule
 \end{tabular}
-\\[2pt]
-{\footnotesize Sparse and density-matched random-sparse masks isolate wiring pattern at fixed density ($\rho = 0.125$).}
 \end{table}
 
 \begin{table}[!ht]
@@ -141,14 +133,12 @@ Dense TEM + episodic & 161,474 & 63,168 & 0.0326$\pm$0.0014 & 0.1294$\pm$0.0254 
 SE-TEM (full rel. matrices) & 3,932,162 & 31,129,600 & 0.0279$\pm$0.0030 & 0.1429$\pm$0.0214 & 0.0282$\pm$0.0032 & -0.0589$\pm$0.0038 \\
 \bottomrule
 \end{tabular}
-\\[2pt]
-{\footnotesize Sparse and density-matched random-sparse masks isolate wiring pattern at fixed density ($\rho = 0.125$).}
 \end{table}
 
 \begin{table}[!ht]
 \centering
 \small
-\caption{Confidence-gate calibration on WN18RR (five-seed pooled predictions).}
+\caption{Confidence-gate calibration on WN18RR.}
 \label{tab:calibration}
 \setlength{\tabcolsep}{1pt}
 \scriptsize
@@ -166,36 +156,13 @@ Dense TEM (Hebbian) & 0.5446$\pm$0.0401 & 0.4993$\pm$0.1517 & 0.1891$\pm$0.0126 
 \bottomrule
 \end{tabular}
 \\[2pt]
-{\footnotesize AUC$_{cov}$ separates covered from uncovered queries; AUC$_{hit}$ separates correct from incorrect predictions. High ECE shows the gate is not calibrated as a correctness probability.}
+{\footnotesize AUC$_{cov}$ separates covered from uncovered queries; AUC$_{hit}$ separates correct from incorrect predictions.}
 \end{table}
 
 \begin{table}[!ht]
 \centering
 \small
-\caption{Standard filtered knowledge-graph embedding baselines under the conventional static link-prediction protocol (separate from the continual retrieval evaluation).}
-\label{tab:kge}
-\setlength{\tabcolsep}{2pt}
-\scriptsize
-\begin{tabular}{llcrcccc}
-\toprule
-Dataset & Model & Params & Emb. MB & MRR & Hits@1 & Hits@3 & Hits@10 \\
-\midrule
-FB15k-237 & ComplEx & 2,955,600 & 11.27 & 0.1959$\pm$0.0028 & 0.1080$\pm$0.0028 & 0.2185$\pm$0.0039 & 0.3800$\pm$0.0027 \\
-FB15k-237 & RotatE & 2,931,900 & 11.18 & 0.1629$\pm$0.0012 & 0.0996$\pm$0.0010 & 0.1738$\pm$0.0020 & 0.2877$\pm$0.0024 \\
-FB15k-237 & TransE & 1,477,800 & 5.64 & 0.1600$\pm$0.0025 & 0.1002$\pm$0.0023 & 0.1690$\pm$0.0036 & 0.2761$\pm$0.0024 \\
-WN18RR & ComplEx & 8,190,800 & 31.25 & 0.3837$\pm$0.0032 & 0.3692$\pm$0.0038 & 0.3897$\pm$0.0026 & 0.4101$\pm$0.0037 \\
-WN18RR & RotatE & 8,189,700 & 31.24 & 0.4021$\pm$0.0059 & 0.3399$\pm$0.0068 & 0.4380$\pm$0.0058 & 0.5167$\pm$0.0050 \\
-WN18RR & TransE & 4,095,400 & 15.62 & 0.1801$\pm$0.0054 & 0.0399$\pm$0.0028 & 0.2702$\pm$0.0086 & 0.4372$\pm$0.0120 \\
-\bottomrule
-\end{tabular}
-\\[2pt]
-{\footnotesize Reimplemented baselines; these metrics are not numerically comparable to covered-query Top-1.}
-\end{table}
-
-\begin{table}[!ht]
-\centering
-\small
-\caption{Measured storage, active capacity and implemented operation counts on an RTX 4050 Laptop GPU (mean $\pm$ SD over five seeds). Active parameters are capacity metrics, not achieved FLOP savings.}
+\caption{Measured storage, active capacity and implemented operation counts on an RTX 4050 Laptop GPU. Active parameters are capacity metrics, not achieved FLOP savings.}
 \label{tab:efficiency_capacity}
 \setlength{\tabcolsep}{2pt}
 \scriptsize
@@ -224,14 +191,12 @@ SE-TEM (rel.-blind) & 0.940$\pm$0.000 & 98,306 & 40,962 & 264,967 \\
 Transformer & 0.412$\pm$0.000 & 108,032 & 108,032 & --- \\
 \bottomrule
 \end{tabular}
-\\[2pt]
-{\footnotesize Capacity rows vary episodic slots; low-rank relation rows materialise $W_r$ per step.}
 \end{table}
 
 \begin{table}[!ht]
 \centering
 \small
-\caption{Measured per-step query latency and episodic memory operation time on the same device (mean $\pm$ SD over five seeds).}
+\caption{Measured per-step query latency and episodic memory operation time on the same device.}
 \label{tab:efficiency_latency}
 \setlength{\tabcolsep}{2pt}
 \scriptsize
@@ -260,6 +225,4 @@ SE-TEM (rel.-blind) & 0.431$\pm$0.004 & 54.8$\pm$0.2 & 301.3$\pm$2.2 \\
 Transformer & --- & --- & --- \\
 \bottomrule
 \end{tabular}
-\\[2pt]
-{\footnotesize The dense masked implementation performs dense products, so active parameter reductions do not translate into latency savings here.}
 \end{table}
