@@ -2,10 +2,6 @@
 
 **Author:** Gaurav Upreti · Indian Institute of Information Technology Una
 
-> Formerly named SW-ETEM. The research pivot narrows the claim to sparse
-> recurrent relational representations plus bounded episodic memory for
-> **context-conditioned retrieval under continual learning**; see
-> `agent/instructions/REVISION_v2.md` and the audits in `agent/docs/`.
 
 ## General introduction
 
